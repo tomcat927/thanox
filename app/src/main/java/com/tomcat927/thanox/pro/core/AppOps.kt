@@ -29,29 +29,33 @@ object AppOps {
         return out
     }
 
+    /** 压：后台运行忽略 + 待机桶受限 + 立即强停。 */
     fun restrict(pkgs: List<String>): Int {
-        var ok = 0
         for (p in pkgs) {
             Shell.exec("cmd appops set $p RUN_IN_BACKGROUND ignore")
             Shell.exec("cmd appops set $p RUN_ANY_IN_BACKGROUND ignore")
             Shell.exec("am set-standby-bucket $p restricted")
             Shell.exec("am force-stop $p")
-            ok++
         }
-        return ok
+        return pkgs.size
     }
 
+    /** 放：恢复默认 + 待机桶 active。 */
     fun allow(pkgs: List<String>): Int {
-        var ok = 0
         for (p in pkgs) {
             Shell.exec("cmd appops set $p RUN_IN_BACKGROUND default")
             Shell.exec("cmd appops set $p RUN_ANY_IN_BACKGROUND default")
             Shell.exec("am set-standby-bucket $p active")
-            ok++
         }
-        return ok
+        return pkgs.size
     }
 
+    fun forceStop(pkgs: List<String>): Int {
+        for (p in pkgs) Shell.exec("am force-stop $p")
+        return pkgs.size
+    }
+
+    /** 读回某 App 的后台/待机状态，用于校验。 */
     fun readState(pkg: String): String = Shell.exec(
         "cmd appops get $pkg RUN_IN_BACKGROUND; am get-standby-bucket $pkg"
     )
