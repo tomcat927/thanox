@@ -62,7 +62,7 @@ fun AppsScreen() {
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text("应用管理", style = MaterialTheme.typography.titleMedium)
-        Text("压名单 $restrictedCount 个 · $status", fontSize = 13.sp)
+        Text("已选 ${selected.size} · 压名单 $restrictedCount · $status", fontSize = 13.sp)
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { selected = shown.map { it.pkg }.toSet() }) { Text("全选") }
