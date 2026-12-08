@@ -29,10 +29,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tomcat927.thanox.pro.core.Backup
+import com.tomcat927.thanox.pro.core.Rules
 import com.tomcat927.thanox.pro.core.Shell
 import com.tomcat927.thanox.pro.core.ShizukuManager
+import com.tomcat927.thanox.pro.core.Stats
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.File
 
 private fun backendLabelText(): String = when {
     ShizukuManager.canExec() -> "Shizuku ✓"
@@ -83,10 +86,30 @@ fun SettingsScreen() {
                     fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { ioText = Backup.export(); msg = "已导出到下方文本框" }) { Text("导出") }
+                    val backupFile = File(ctx.filesDir, "thanox_backup.json")
                     Button(onClick = {
-                        val ok = Backup.import(ioText)
-                        msg = if (ok) "导入成功（回到应用页刷新查看）" else "导入失败：JSON 无效"
+                        val j = Backup.export()
+                        ioText = j
+                        msg = try {
+                            backupFile.writeText(j)
+                            "已导出到 files/thanox_backup.json"
+                        } catch (e: Throwable) {
+                            "写文件失败：${e.message}"
+                        }
+                    }) { Text("导出") }
+                    Button(onClick = {
+                        val j = if (ioText.isNotBlank()) ioText
+                        else if (backupFile.exists()) backupFile.readText() else ""
+                        val ok = Backup.import(j)
+                        if (ok) {
+                            msg = "导入成功，正在重放规则…"
+                            Thread {
+                                val n = Rules.reapplyAll()
+                                Stats.log("导入后重放 $n 个")
+                            }.start()
+                        } else {
+                            msg = "导入失败：无可用 JSON"
+                        }
                     }) { Text("导入") }
                     Button(onClick = { copyToClipboard(ctx, ioText); msg = "已复制到剪贴板" }) { Text("复制") }
                 }
