@@ -1,19 +1,23 @@
 package com.tomcat927.thanox.pro.core
 
+import android.content.pm.PackageManager
 import rikka.shizuku.Shizuku
 
-/** Shizuku 连接/授权状态封装。 */
+/** Shizuku 连接/授权/执行能力封装。 */
 object ShizukuManager {
-    fun status(): String {
-        return try {
-            if (Shizuku.pingBinder()) "已连接 (uid=${Shizuku.getUid()})" else "未连接"
-        } catch (t: Throwable) {
-            "未就绪 (${t.javaClass.simpleName})"
-        }
+    fun status(): String = try {
+        if (Shizuku.pingBinder()) "已连接 (uid=${Shizuku.getUid()})" else "未连接"
+    } catch (t: Throwable) {
+        "未就绪 (${t.javaClass.simpleName})"
     }
 
     fun hasPermission(): Boolean = try {
-        Shizuku.checkSelfPermission() == android.content.pm.PackageManager.PERMISSION_GRANTED
+        Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+    } catch (_: Throwable) { false }
+
+    /** 是否可用 Shizuku 执行命令。 */
+    fun canExec(): Boolean = try {
+        Shizuku.pingBinder() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
     } catch (_: Throwable) { false }
 
     fun requestPermission(onResult: ((Boolean) -> Unit)? = null) {
@@ -23,7 +27,7 @@ object ShizukuManager {
             if (hasPermission()) { onResult?.invoke(true); return }
             Shizuku.addRequestPermissionResultListener(object : Shizuku.OnRequestPermissionResultListener {
                 override fun onRequestPermissionResult(requestCode: Int, grantResult: Int) {
-                    onResult?.invoke(grantResult == android.content.pm.PackageManager.PERMISSION_GRANTED)
+                    onResult?.invoke(grantResult == PackageManager.PERMISSION_GRANTED)
                     Shizuku.removeRequestPermissionResultListener(this)
                 }
             })
