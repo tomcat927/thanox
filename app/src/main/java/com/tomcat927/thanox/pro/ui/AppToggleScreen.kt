@@ -59,6 +59,7 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit) {
     var query by remember { mutableStateOf("") }
     var states by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
     var master by remember { mutableStateOf(true) }
+    var searchMode by remember { mutableStateOf(false) }
     var typeFilter by remember { mutableStateOf("三方") }
     var sortBy by remember { mutableStateOf("默认") }
 
@@ -84,7 +85,7 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit) {
             TextButton(onClick = onBack) { Text("←", fontSize = 22.sp) }
             Spacer(Modifier.weight(1f))
             Text("⚙", fontSize = 20.sp, modifier = Modifier.padding(12.dp))
-            Text("🔍", fontSize = 18.sp, modifier = Modifier.padding(12.dp))
+            TextButton(onClick = { searchMode = !searchMode }) { Text("🔍", fontSize = 18.sp) }
         }
         Text(title, fontSize = 30.sp, fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
@@ -106,11 +107,13 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit) {
             DropChip("≡", sortBy, listOf("默认", "名称", "包名")) { sortBy = it }
         }
 
-        OutlinedTextField(
-            value = query, onValueChange = { query = it },
-            label = { Text("搜索") }, singleLine = true,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
-        )
+        if (searchMode) {
+            OutlinedTextField(
+                value = query, onValueChange = { query = it },
+                label = { Text("搜索") }, singleLine = true,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
+            )
+        }
 
         LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
             items(shown, key = { it.pkg }) { a ->

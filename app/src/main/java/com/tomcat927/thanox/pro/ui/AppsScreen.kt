@@ -57,6 +57,7 @@ fun AppsScreen(onBack: () -> Unit = {}) {
     var apps by remember { mutableStateOf<List<AppEntry>>(emptyList()) }
     var selected by remember { mutableStateOf<Set<String>>(Prefs.restricted()) }
     var query by remember { mutableStateOf("") }
+    var searchMode by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("准备就绪") }
     var restrictedCount by remember { mutableStateOf(Prefs.restricted().size) }
     var detailPkg by remember { mutableStateOf<String?>(null) }
@@ -83,9 +84,11 @@ fun AppsScreen(onBack: () -> Unit = {}) {
         modifier = Modifier.fillMaxSize().padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text("←", fontSize = 22.sp) }
             Text("全部应用", style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = { searchMode = !searchMode }) { Text("🔍", fontSize = 18.sp) }
         }
         Text("已选 ${selected.size} · 压名单 $restrictedCount · $status", fontSize = 13.sp)
 
@@ -125,13 +128,15 @@ fun AppsScreen(onBack: () -> Unit = {}) {
             }) { Text("立即清理") }
         }
 
-        OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            label = { Text("搜索应用名或包名") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
+        if (searchMode) {
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                label = { Text("搜索应用名或包名") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
 
         LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f)) {
             items(shown, key = { it.pkg }) { a ->
