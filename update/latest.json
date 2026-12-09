@@ -1,0 +1,7 @@
+{
+  "version_code": 10,
+  "tag_name": "v0.10.0",
+  "apk": "https://github.com/OWNER/REPO/releases/latest/download/app-release.apk",
+  "apk_sha256": "",
+  "release_notes": "热更新模板：把 apk 换成你的 APK 直链，apk_sha256 填该 APK 的小写 SHA-256。"
+}

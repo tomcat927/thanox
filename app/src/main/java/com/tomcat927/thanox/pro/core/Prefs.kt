@@ -20,6 +20,7 @@ object Prefs {
     const val KEY_BOOT_REPLAY = "boot_replay_enabled"
     const val KEY_PROFILES = "profiles_json"
     const val KEY_STATS = "stats_json"
+    const val KEY_UPDATE_MANIFEST = "update_manifest_url"
 
     fun init(ctx: Context) {
         if (!::sp.isInitialized) {

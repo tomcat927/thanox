@@ -4,9 +4,9 @@
 
 > 仅 Android 构建由 GitHub Actions 完成；本仓库不要求在本地搭建 Android 环境。
 
-## 当前版本 v0.9.0
+## 当前版本 v0.10.0
 
-> **v0.9 新增**：自适应应用图标；构建流程同时产出 debug 与 **release APK**（未配置正式密钥时回退 debug 签名，保证可安装；配置 `THANOX_KEYSTORE` 等 Secret 后即用正式密钥签名）。
+> **v0.10 新增（参考 notion-app-android）**：应用内**热更新**——设置页「检查更新」读取 manifest（`version_code` 对比当前）→ 下载 APK 并流式 SHA-256 校验 → `PackageInstaller` 调起系统安装；未授权时引导「安装未知应用」。
 
 ### 应用管理（v0.2 / v0.6 / v0.7 / v0.8）
 - 读取可启动应用列表，搜索、多选、全选/清空
