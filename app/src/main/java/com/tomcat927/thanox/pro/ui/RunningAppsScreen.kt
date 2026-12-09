@@ -1,0 +1,106 @@
+package com.tomcat927.thanox.pro.ui
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.tomcat927.thanox.pro.core.AppEntry
+import com.tomcat927.thanox.pro.core.AppOps
+import com.tomcat927.thanox.pro.core.Shell
+import com.tomcat927.thanox.pro.core.Stats
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+@Composable
+fun RunningAppsScreen(onBack: () -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var rows by remember { mutableStateOf<List<AppEntry>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+
+    suspend fun refresh() {
+        val list = withContext(Dispatchers.IO) {
+            val ps = Shell.exec("ps -A -o NAME").lineSequence()
+                .map { it.trim().substringBefore(":") }.filter { it.contains(".") }.toSet()
+            AppOps.listLaunchable(ctx).filter { it.pkg in ps }
+        }
+        rows = list
+        loading = false
+    }
+
+    LaunchedEffect(Unit) { refresh() }
+
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onBack) { Text("←", fontSize = 22.sp) }
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = { scope.launch { loading = true; refresh() } }) { Text("刷新") }
+        }
+        Text("正在运行 ${rows.size}", fontSize = 30.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+        Text("仅统计有进程的第三方应用", fontSize = 12.sp, color = Color(0xFF9AA0B4),
+            modifier = Modifier.padding(horizontal = 16.dp))
+
+        if (loading) {
+            Text("读取中…", fontSize = 13.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(16.dp))
+        } else {
+            LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
+                items(rows, key = { it.pkg }) { a ->
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        androidx.compose.foundation.layout.Box(
+                            Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFEDEFF6)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            val icon = remember(a.pkg) { loadAppIcon(ctx, a.pkg) }
+                            if (icon != null) Image(bitmap = icon, contentDescription = a.label, modifier = Modifier.size(34.dp))
+                            else Text(a.label.take(1), fontSize = 16.sp)
+                        }
+                        Spacer(Modifier.width(14.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(a.label, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(a.pkg, fontSize = 11.sp, color = Color(0xFF9AA0B4), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        TextButton(onClick = {
+                            scope.launch {
+                                withContext(Dispatchers.IO) { AppOps.forceStop(listOf(a.pkg)) }
+                                Stats.log("运行中强停 ${a.pkg}")
+                                refresh()
+                            }
+                        }) { Text("强停") }
+                    }
+                }
+            }
+        }
+    }
+}

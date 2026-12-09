@@ -31,6 +31,8 @@ import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -81,12 +83,14 @@ private data class HomeStats(
 fun HomeScreen(onTab: (Int) -> Unit) {
     val ctx = LocalContext.current
     var sub by remember { mutableStateOf<String?>(null) }
+    var showStats by remember { mutableStateOf(false) }
     if (sub != null) {
         when (sub) {
             "run" -> AppToggleScreen("后台运行", "run", onBack = { sub = null })
             "freeze" -> AppToggleScreen("智能冻结", "freeze", onBack = { sub = null })
             "boot" -> AppToggleScreen("后台启动", "boot", onBack = { sub = null })
             "perm" -> PermissionScreen(onBack = { sub = null })
+            "running" -> RunningAppsScreen(onBack = { sub = null })
             else -> sub = null
         }
         return
@@ -109,7 +113,7 @@ fun HomeScreen(onTab: (Int) -> Unit) {
         Text("Thanox", fontSize = 30.sp, fontWeight = FontWeight.Bold)
 
         // 状态卡：CPU 环 + Mem/Swap 环
-        Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+        Card(modifier = Modifier.fillMaxWidth().clickable { showStats = true }, shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(18.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -127,7 +131,7 @@ fun HomeScreen(onTab: (Int) -> Unit) {
         }
 
         // 正在运行
-        Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+        Card(modifier = Modifier.fillMaxWidth().clickable { sub = "running" }, shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -189,6 +193,16 @@ fun HomeScreen(onTab: (Int) -> Unit) {
 
         if (status.isNotBlank()) Text(status, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
         Spacer(Modifier.height(4.dp))
+    }
+
+    if (showStats) {
+        AlertDialog(
+            onDismissRequest = { showStats = false },
+            title = { Text("系统状态") },
+            text = { Text("CPU ${stats.cpu}%\nMem ${stats.memPct}%（可用 ${stats.availGb}）\nSwap ${stats.swapPct}%\n正在运行 ${stats.running} 个第三方应用") },
+            confirmButton = { TextButton(onClick = { showStats = false; sub = "running" }) { Text("运行中应用") } },
+            dismissButton = { TextButton(onClick = { showStats = false }) { Text("关闭") } }
+        )
     }
 }
 
