@@ -4,9 +4,9 @@
 
 > 仅 Android 构建由 GitHub Actions 完成；本仓库不要求在本地搭建 Android 环境。
 
-## 当前版本 v0.10.0
+## 当前版本 v0.11.0
 
-> **v0.10 新增（参考 notion-app-android）**：应用内**热更新**——设置页「检查更新」读取 manifest（`version_code` 对比当前）→ 下载 APK 并流式 SHA-256 校验 → `PackageInstaller` 调起系统安装；未授权时引导「安装未知应用」。
+> **v0.11 热更新（对齐 notion-app-android）**：manifest/APK 走 **GitHub Release 资产**（`releases/latest/download/...`）；下载交给**系统 DownloadManager**（进程冻结/被杀不中断），流式 **SHA-256** 校验后落盘并发「更新就绪」通知；安装走 **FileProvider + 系统安装器**，未授权时引导「安装未知应用」、返回 App 自动续装。
 
 ### 应用管理（v0.2 / v0.6 / v0.7 / v0.8）
 - 读取可启动应用列表，搜索、多选、全选/清空

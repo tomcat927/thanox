@@ -13,6 +13,8 @@ import androidx.compose.ui.Modifier
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import com.tomcat927.thanox.pro.core.Prefs
+import com.tomcat927.thanox.pro.core.UpdateDownloadManager
+import com.tomcat927.thanox.pro.core.UpdateManager
 import com.tomcat927.thanox.pro.ui.ThanoxApp
 
 class MainActivity : ComponentActivity() {
@@ -20,11 +22,20 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         Prefs.init(this)
         maybeRequestNotif()
+        if (intent?.getBooleanExtra("install_update", false) == true) {
+            val f = UpdateDownloadManager.canonicalApk(this)
+            if (f.exists()) UpdateManager.installUpdate(this, f)
+        }
         setContent {
             MaterialTheme {
                 Surface(modifier = Modifier.fillMaxSize()) { ThanoxApp() }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        UpdateManager.resumePendingInstall(this)
     }
 
     private fun maybeRequestNotif() {
