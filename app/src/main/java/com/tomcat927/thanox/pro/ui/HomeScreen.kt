@@ -115,6 +115,9 @@ fun HomeScreen(onTab: (Int) -> Unit) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = { sub = "menu" }) { Text("☰", fontSize = 22.sp) }
             Spacer(Modifier.weight(1f))
+            Box(Modifier.size(34.dp).clip(CircleShape).background(Color(0xFFE3E6F2)), contentAlignment = Alignment.Center) {
+                Text("◐", fontSize = 16.sp, color = Color(0xFF3A3F66))
+            }
         }
         Text("Thanox", fontSize = 30.sp, fontWeight = FontWeight.Bold)
 
@@ -124,9 +127,9 @@ fun HomeScreen(onTab: (Int) -> Unit) {
                 modifier = Modifier.fillMaxWidth().padding(18.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Ring(stats.cpu / 100f, Color(0xFF5B6CFF), 116.dp, 14.dp, "${stats.cpu}%", "CPU")
+                Ring(stats.cpu / 100f, Color(0xFF3B3F8F), 116.dp, 14.dp, "${stats.cpu}%", "CPU")
                 Spacer(Modifier.size(18.dp))
-                Ring(stats.memPct / 100f, Color(0xFF7C5BFF), 104.dp, 12.dp, "${stats.memPct}%", "Mem")
+                DoubleRing(stats.memPct / 100f, stats.swapPct / 100f, 118.dp)
                 Spacer(Modifier.size(14.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Legend(Color(0xFF7C5BFF), "Mem ${stats.memPct}%")
@@ -284,6 +287,28 @@ private fun Ring(pct: Float, ringColor: Color, size: Dp, stroke: Dp, center: Str
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(center, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF3A3F66))
             Text(sub, fontSize = 11.sp, color = Color(0xFF9AA0B4))
+        }
+    }
+}
+
+@Composable
+private fun DoubleRing(mem: Float, swap: Float, box: Dp) {
+    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(box)) {
+        Canvas(Modifier.size(box)) {
+            val sw = 12.dp.toPx(); val sw2 = 8.dp.toPx()
+            val inset = Offset(sw / 2, sw / 2)
+            val size1 = Size(this.size.width - sw, this.size.height - sw)
+            drawArc(Color(0xFFE9ECF7), 0f, 360f, false, style = Stroke(sw, cap = StrokeCap.Round), topLeft = inset, size = size1)
+            drawArc(Color(0xFF6B5B95), -90f, 360f * mem.coerceIn(0f, 1f), false, style = Stroke(sw, cap = StrokeCap.Round), topLeft = inset, size = size1)
+            val pad = sw + 6.dp.toPx() + sw2 / 2
+            val inset2 = Offset(pad, pad)
+            val size2 = Size(this.size.width - 2 * pad, this.size.height - 2 * pad)
+            drawArc(Color(0xFFE9ECF7), 0f, 360f, false, style = Stroke(sw2, cap = StrokeCap.Round), topLeft = inset2, size = size2)
+            drawArc(Color(0xFFB9C0DD), -90f, 360f * swap.coerceIn(0f, 1f), false, style = Stroke(sw2, cap = StrokeCap.Round), topLeft = inset2, size = size2)
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("Mem", fontSize = 11.sp, color = Color(0xFF9AA0B4))
+            Text("${(mem * 100).toInt()}%", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF3A3F66))
         }
     }
 }
