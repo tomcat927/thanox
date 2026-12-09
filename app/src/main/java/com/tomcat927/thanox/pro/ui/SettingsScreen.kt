@@ -106,6 +106,8 @@ fun SettingsScreen() {
     ) {
         Text("设置", fontSize = 30.sp, fontWeight = FontWeight.Bold)
 
+        Text("更新", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
         Card {
             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("应用更新", fontSize = 15.sp)
@@ -162,6 +164,8 @@ fun SettingsScreen() {
             }
         }
 
+        Text("通用", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
         Card {
             Column(Modifier.fillMaxWidth().padding(12.dp)) {
                 Text("执行后端：$backend", fontSize = 14.sp)
@@ -174,6 +178,8 @@ fun SettingsScreen() {
                 }) { Text("请求 Shizuku 授权 / 刷新") }
             }
         }
+
+        Text("数据 / 迁移", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
         Card {
             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

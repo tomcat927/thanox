@@ -91,6 +91,7 @@ fun HomeScreen(onTab: (Int) -> Unit) {
             "boot" -> AppToggleScreen("后台启动", "boot", onBack = { sub = null })
             "perm" -> PermissionScreen(onBack = { sub = null })
             "running" -> RunningAppsScreen(onBack = { sub = null })
+            "menu" -> MenuScreen(onSelect = { t -> sub = null; onTab(t) }, onBack = { sub = null })
             else -> sub = null
         }
         return
@@ -110,6 +111,10 @@ fun HomeScreen(onTab: (Int) -> Unit) {
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = { sub = "menu" }) { Text("☰", fontSize = 22.sp) }
+            Spacer(Modifier.weight(1f))
+        }
         Text("Thanox", fontSize = 30.sp, fontWeight = FontWeight.Bold)
 
         // 状态卡：CPU 环 + Mem/Swap 环
@@ -186,7 +191,7 @@ fun HomeScreen(onTab: (Int) -> Unit) {
                 when (label) {
                     "权限管理" -> sub = "perm"
                     "应用锁" -> onTab(1)
-                    else -> status = "$label：暂未实现"
+                    else -> status = "$label：需 Xposed，本版不支持"
                 }
             }
         }
