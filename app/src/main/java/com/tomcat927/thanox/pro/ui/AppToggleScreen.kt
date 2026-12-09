@@ -60,13 +60,6 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit) {
     LaunchedEffect(Unit) {
         val list = withContext(Dispatchers.IO) { AppOps.listLaunchable(ctx) }
         apps = list
-        states = withContext(Dispatchers.IO) {
-            list.associate { a ->
-                a.pkg to if (mode == "run")
-                    AppOps.readOp(a.pkg, "RUN_IN_BACKGROUND").contains("ignore")
-                else AppOps.isSuspended(a.pkg)
-            }
-        }
     }
 
     val shown = remember(apps, query) {

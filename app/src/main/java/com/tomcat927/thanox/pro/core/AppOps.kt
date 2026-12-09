@@ -28,7 +28,7 @@ object AppOps {
     fun listLaunchable(context: Context): List<AppEntry> {
         val pm = context.packageManager
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        val ris = pm.queryIntentActivities(intent, 0)
+        val ris = try { pm.queryIntentActivities(intent, 0) } catch (e: Exception) { emptyList() }
         val seen = HashSet<String>()
         val out = ArrayList<AppEntry>()
         for (ri in ris) {
@@ -40,6 +40,19 @@ object AppOps {
             } else pkg
             val sys = ((ai?.flags ?: 0) and ApplicationInfo.FLAG_SYSTEM) != 0
             out.add(AppEntry(pkg, label.ifBlank { pkg }, sys))
+        }
+        if (out.isEmpty()) {
+            val raw = try { Shell.exec("pm list packages") } catch (e: Throwable) { "" }
+            for (line in raw.lineSequence()) {
+                val pkg = line.removePrefix("package:").trim()
+                if (pkg.isBlank() || pkg == "android" || !seen.add(pkg)) continue
+                val ai: ApplicationInfo? = try { pm.getApplicationInfo(pkg, 0) } catch (e: Exception) { null }
+                val label = if (ai != null) {
+                    try { pm.getApplicationLabel(ai).toString() } catch (e: Exception) { pkg }
+                } else pkg
+                val sys = ((ai?.flags ?: 0) and ApplicationInfo.FLAG_SYSTEM) != 0
+                out.add(AppEntry(pkg, label.ifBlank { pkg }, sys))
+            }
         }
         out.sortBy { it.label.lowercase() }
         return out
