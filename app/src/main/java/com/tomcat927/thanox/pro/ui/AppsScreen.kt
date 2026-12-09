@@ -1,6 +1,15 @@
 package com.tomcat927.thanox.pro.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -74,7 +83,7 @@ fun AppsScreen() {
         modifier = Modifier.fillMaxSize().padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Text("应用管理", style = MaterialTheme.typography.titleMedium)
+        Text("全部应用", style = MaterialTheme.typography.titleMedium)
         Text("已选 ${selected.size} · 压名单 $restrictedCount · $status", fontSize = 13.sp)
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -134,6 +143,15 @@ fun AppsScreen() {
                     Checkbox(checked = checked, onCheckedChange = { c ->
                         selected = if (c) selected + a.pkg else selected - a.pkg
                     })
+                    Box(
+                        Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFFEDEFF6)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        val icon = remember(a.pkg) { loadAppIcon(ctx, a.pkg) }
+                        if (icon != null) Image(bitmap = icon, contentDescription = a.label, modifier = Modifier.size(30.dp))
+                        else Text(a.label.take(1), fontSize = 15.sp)
+                    }
+                    Spacer(Modifier.width(10.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(a.label + if (a.system) "  [系统]" else "", fontSize = 15.sp,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)

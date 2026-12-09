@@ -80,6 +80,15 @@ private data class HomeStats(
 @Composable
 fun HomeScreen(onTab: (Int) -> Unit) {
     val ctx = LocalContext.current
+    var sub by remember { mutableStateOf<String?>(null) }
+    if (sub != null) {
+        AppToggleScreen(
+            title = if (sub == "run") "后台运行" else "智能冻结",
+            mode = sub!!,
+            onBack = { sub = null }
+        )
+        return
+    }
     var stats by remember { mutableStateOf(HomeStats()) }
     var status by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
@@ -151,6 +160,8 @@ fun HomeScreen(onTab: (Int) -> Unit) {
                             status = "已$label：强停 $n 个"
                         }
                     }
+                    "后台运行" -> sub = "run"
+                    "智能冻结" -> sub = "freeze"
                     else -> onTab(1)
                 }
             }
