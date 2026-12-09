@@ -1,0 +1,278 @@
+package com.tomcat927.thanox.pro.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AcUnit
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Autorenew
+import androidx.compose.material.icons.filled.BlurOn
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.tomcat927.thanox.pro.core.Prefs
+import com.tomcat927.thanox.pro.core.Rules
+import com.tomcat927.thanox.pro.core.Shell
+import com.tomcat927.thanox.pro.core.Stats
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+private data class HomeStats(
+    val cpu: Int = 0,
+    val memPct: Int = 0,
+    val availGb: String = "-",
+    val swapPct: Int = 0,
+    val running: Int = 0,
+    val restricted: Int = 0
+)
+
+@Composable
+fun HomeScreen(onTab: (Int) -> Unit) {
+    var stats by remember { mutableStateOf(HomeStats()) }
+    var status by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            stats = withContext(Dispatchers.IO) { readStats() }
+            delay(3000)
+        }
+    }
+
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text("Thanox", fontSize = 30.sp, fontWeight = FontWeight.Bold)
+
+        // 状态卡：CPU 环 + Mem/Swap 环
+        Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(18.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Ring(stats.cpu / 100f, Color(0xFF5B6CFF), 116.dp, 14.dp, "${stats.cpu}%", "CPU")
+                Spacer(Modifier.size(18.dp))
+                Ring(stats.memPct / 100f, Color(0xFF7C5BFF), 104.dp, 12.dp, "${stats.memPct}%", "Mem")
+                Spacer(Modifier.size(14.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Legend(Color(0xFF7C5BFF), "Mem ${stats.memPct}%")
+                    Text("(可用 ${stats.availGb})", fontSize = 11.sp, color = Color(0xFF9AA0B4))
+                    Legend(Color(0xFF6B5B95), "Swap ${stats.swapPct}%")
+                }
+            }
+        }
+
+        // 正在运行
+        Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier.clip(RoundedCornerShape(20.dp))
+                        .background(Color(0xFFD9DCF7)).padding(horizontal = 18.dp, vertical = 10.dp)
+                ) { Text("正在运行  ${stats.running}", fontSize = 16.sp, fontWeight = FontWeight.Medium, color = Color(0xFF3A3F66)) }
+                Spacer(Modifier.size(12.dp))
+                Text("压名单 ${stats.restricted} 个", fontSize = 12.sp, color = Color(0xFF9AA0B4))
+            }
+        }
+
+        // 加速
+        SectionCard("加速") {
+            val items = listOf(
+                Tile("一键加速", Icons.Filled.PlayArrow, Color(0xFFCDEBD3), Color(0xFF2E7D32)),
+                Tile("后台启动", Icons.Filled.Refresh, Color(0xFFF7D6D6), Color(0xFFC0392B)),
+                Tile("后台运行", Icons.Filled.Autorenew, Color(0xFFCCE7E3), Color(0xFF00796B)),
+                Tile("任务清理", Icons.Filled.Delete, Color(0xFFE7D6F5), Color(0xFF7B1FA2)),
+                Tile("智能冻结", Icons.Filled.AcUnit, Color(0xFFD6E5F7), Color(0xFF1565C0)),
+                Tile("最近打开", Icons.Filled.History, Color(0xFFF7E6C8), Color(0xFFB26A00)),
+                Tile("查看全部应用", Icons.Filled.Apps, Color(0xFFF5F0C8), Color(0xFF9E8A00))
+            )
+            TileGrid(items) { label ->
+                when (label) {
+                    "一键加速", "任务清理" -> {
+                        scope.launch {
+                            val n = withContext(Dispatchers.IO) { Rules.killAll() }
+                            Stats.log("首页 $label 清理 $n 个")
+                            stats = withContext(Dispatchers.IO) { readStats() }
+                            status = "已$label：强停 $n 个"
+                        }
+                    }
+                    else -> onTab(1)
+                }
+            }
+        }
+
+        // 隐私
+        SectionCard("隐私") {
+            val items = listOf(
+                Tile("隐匿", Icons.Filled.VisibilityOff, Color(0xFFE7D6F5), Color(0xFF6A1B9A)),
+                Tile("权限管理", Icons.Filled.Security, Color(0xFFD6EAD8), Color(0xFF2E7D32)),
+                Tile("应用锁", Icons.Filled.Lock, Color(0xFFD3EBD6), Color(0xFF1B5E20)),
+                Tile("卡片模糊", Icons.Filled.BlurOn, Color(0xFFF7D6E4), Color(0xFFAD1457))
+            )
+            TileGrid(items) { label ->
+                when (label) {
+                    "权限管理", "应用锁" -> onTab(1)
+                    else -> status = "$label：暂未实现"
+                }
+            }
+        }
+
+        if (status.isNotBlank()) Text(status, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.height(4.dp))
+    }
+}
+
+@Composable
+private fun SectionCard(title: String, content: @Composable () -> Unit) {
+    Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(title, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+            content()
+        }
+    }
+}
+
+@Composable
+private fun TileGrid(items: List<Tile>, onClick: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        items.chunked(4).forEach { row ->
+            Row(Modifier.fillMaxWidth()) {
+                row.forEach { (label, icon, bg, fg) ->
+                    Column(
+                        modifier = Modifier.weight(1f).clickable { onClick(label) },
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Box(
+                            modifier = Modifier.size(56.dp).clip(CircleShape).background(bg),
+                            contentAlignment = Alignment.Center
+                        ) { Icon(icon, contentDescription = label, tint = fg, modifier = Modifier.size(28.dp)) }
+                        Text(label, fontSize = 12.sp, textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(top = 6.dp), maxLines = 2)
+                    }
+                }
+                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+private data class Tile(val label: String, val icon: ImageVector, val bg: Color, val fg: Color)
+
+// 修正 TileGrid 的类型：用 4 元组
+@Composable
+private fun Legend(color: Color, text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(10.dp).clip(CircleShape).background(color))
+        Spacer(Modifier.size(6.dp))
+        Text(text, fontSize = 12.sp, color = Color(0xFF3A3F66))
+    }
+}
+
+@Composable
+private fun Ring(pct: Float, ringColor: Color, size: Dp, stroke: Dp, center: String, sub: String) {
+    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(size)) {
+        Canvas(Modifier.size(size)) {
+            val sw = stroke.toPx()
+            val inset = Offset(sw / 2, sw / 2)
+            val sz = Size(this.size.width - sw, this.size.height - sw)
+            drawArc(Color(0xFFE9ECF7), 0f, 360f, false, style = Stroke(sw, cap = StrokeCap.Round), topLeft = inset, size = sz)
+            drawArc(ringColor, -90f, 360f * pct.coerceIn(0f, 1f), false,
+                style = Stroke(sw, cap = StrokeCap.Round), topLeft = inset, size = sz)
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(center, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF3A3F66))
+            Text(sub, fontSize = 11.sp, color = Color(0xFF9AA0B4))
+        }
+    }
+}
+
+private fun readStats(): HomeStats {
+    var memPct = 0; var availGb = "-"; var swapPct = 0
+    try {
+        val mi = Shell.exec("cat /proc/meminfo")
+        fun kb(key: String): Long = Regex("$key:\\s+(\\d+)").find(mi)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
+        val total = kb("MemTotal"); val avail = kb("MemAvailable")
+        val st = kb("SwapTotal"); val sf = kb("SwapFree")
+        if (total > 0) memPct = ((total - avail) * 100 / total).toInt()
+        availGb = String.format("%.1f GB", avail / 1024.0 / 1024.0)
+        if (st > 0) swapPct = ((st - sf) * 100 / st).toInt()
+    } catch (_: Throwable) {}
+    // CPU：两次采样 /proc/stat
+    var cpu = 0
+    try {
+        fun sample(): Pair<Long, Long> {
+            val l = Shell.exec("head -1 /proc/stat")
+            val p = l.trim().split(Regex("\\s+"))
+            var total = 0L; var idle = 0L
+            for (i in 1 until p.size) {
+                val v = p[i].toLongOrNull() ?: 0L
+                total += v
+                if (i == 4 || i == 5) idle += v // idle + iowait
+            }
+            return total to idle
+        }
+        val a = sample()
+        Thread.sleep(300)
+        val b = sample()
+        val dt = b.first - a.first; val di = b.second - a.second
+        if (dt > 0) cpu = ((dt - di) * 100 / dt).toInt().coerceIn(0, 100)
+    } catch (_: Throwable) {}
+    var running = 0
+    try {
+        val ps = Shell.exec("ps -A -o NAME")
+        running = ps.lineSequence().map { it.trim() }.filter { it.contains(".") }.toSet().size
+    } catch (_: Throwable) {}
+    var restricted = 0
+    try { restricted = Prefs.restricted().size } catch (_: Throwable) {}
+    return HomeStats(cpu, memPct, availGb, swapPct, running, restricted)
+}
