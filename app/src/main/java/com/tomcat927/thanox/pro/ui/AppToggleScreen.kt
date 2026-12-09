@@ -2,6 +2,9 @@ package com.tomcat927.thanox.pro.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -56,16 +59,23 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit) {
     var query by remember { mutableStateOf("") }
     var states by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
     var master by remember { mutableStateOf(true) }
+    var typeFilter by remember { mutableStateOf("三方") }
+    var sortBy by remember { mutableStateOf("默认") }
 
     LaunchedEffect(Unit) {
         val list = withContext(Dispatchers.IO) { AppOps.listLaunchable(ctx) }
         apps = list
     }
 
-    val shown = remember(apps, query) {
-        if (query.isBlank()) apps else apps.filter {
-            it.label.contains(query, true) || it.pkg.contains(query, true)
-        }
+    val shown = remember(apps, query, typeFilter, sortBy) {
+        apps.filter { a ->
+            (query.isBlank() || a.label.contains(query, true) || a.pkg.contains(query, true)) &&
+                when (typeFilter) {
+                    "三方" -> !a.system
+                    "系统" -> a.system
+                    else -> true
+                }
+        }.sortedBy { if (sortBy == "包名") it.pkg else it.label.lowercase() }
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -92,8 +102,8 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit) {
 
         // 筛选 chips（样式复刻）
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Chip("▽ 三方")
-            Chip("≡ 默认")
+            DropChip("▽", typeFilter, listOf("三方", "系统", "全部")) { typeFilter = it }
+            DropChip("≡", sortBy, listOf("默认", "名称", "包名")) { sortBy = it }
         }
 
         OutlinedTextField(
@@ -146,4 +156,20 @@ private fun Chip(text: String) {
         Modifier.clip(RoundedCornerShape(14.dp)).background(Color(0xFFE3E6F2))
             .padding(horizontal = 16.dp, vertical = 9.dp)
     ) { Text(text, fontSize = 14.sp, color = Color(0xFF3A3F66)) }
+}
+
+@Composable
+private fun DropChip(prefix: String, current: String, options: List<String>, onPick: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Box(
+            Modifier.clip(RoundedCornerShape(14.dp)).background(Color(0xFFE3E6F2))
+                .clickable { open = true }.padding(horizontal = 16.dp, vertical = 9.dp)
+        ) { Text("$prefix $current", fontSize = 14.sp, color = Color(0xFF3A3F66)) }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            options.forEach { o ->
+                DropdownMenuItem(text = { Text(o) }, onClick = { onPick(o); open = false })
+            }
+        }
+    }
 }
