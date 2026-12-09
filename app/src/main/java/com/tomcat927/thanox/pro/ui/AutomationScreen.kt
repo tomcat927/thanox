@@ -1,5 +1,6 @@
 package com.tomcat927.thanox.pro.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,6 +11,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Checkbox
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -37,6 +43,8 @@ import com.tomcat927.thanox.pro.core.Profiles
 import com.tomcat927.thanox.pro.core.Rules
 import com.tomcat927.thanox.pro.core.ServiceControl
 import com.tomcat927.thanox.pro.core.Stats
+import com.tomcat927.thanox.pro.core.AppEntry
+import com.tomcat927.thanox.pro.core.AppOps
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -84,7 +92,13 @@ fun AutomationScreen() {
     var swipeOn by remember { mutableStateOf(Prefs.getBool(Prefs.KEY_SWIPE_ENABLED, false)) }
     var bootOn by remember { mutableStateOf(Prefs.getBool(Prefs.KEY_BOOT_REPLAY, true)) }
     var profiles by remember { mutableStateOf(Profiles.load()) }
-    var showDialog by remember { mutableStateOf(false) }
+    var apps by remember { mutableStateOf<List<AppEntry>>(emptyList()) }
+    var editorOpen by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<Profile?>(null) }
+
+    LaunchedEffect(Unit) {
+        apps = withContext(Dispatchers.IO) { AppOps.listLaunchable(ctx) }
+    }
 
     fun ensureService() {
         if (!serviceOn) {
@@ -150,7 +164,7 @@ fun AutomationScreen() {
             )
         }
         profiles.forEach { p ->
-            Card {
+            Card(modifier = Modifier.fillMaxWidth().clickable { editing = p; editorOpen = true }) {
                 Row(
                     Modifier.fillMaxWidth().padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -170,47 +184,57 @@ fun AutomationScreen() {
                 }
             }
         }
-        Button(onClick = { showDialog = true }, modifier = Modifier.fillMaxWidth()) { Text("添加场景") }
+        Button(onClick = { editing = null; editorOpen = true }, modifier = Modifier.fillMaxWidth()) { Text("添加场景") }
         Spacer(Modifier.height(4.dp))
     }
 
-    if (showDialog) {
-        ProfileDialog(
-            onDismiss = { showDialog = false },
-            onSave = { p -> Profiles.add(p); profiles = Profiles.load(); showDialog = false }
+    if (editorOpen) {
+        ProfileEditor(
+            initial = editing,
+            apps = apps,
+            onDismiss = { editorOpen = false },
+            onSave = { p ->
+                if (editing == null) Profiles.add(p) else Profiles.update(p)
+                profiles = Profiles.load()
+                editorOpen = false
+            }
         )
     }
 }
 
 @Composable
-private fun ProfileDialog(onDismiss: () -> Unit, onSave: (Profile) -> Unit) {
-    var name by remember { mutableStateOf("") }
-    var trigger by remember { mutableStateOf("screen_off") }
-    var action by remember { mutableStateOf("cleanup") }
-    var fgPkg by remember { mutableStateOf("") }
-    var pkgsText by remember { mutableStateOf("") }
+private fun ProfileEditor(
+    initial: Profile?,
+    apps: List<AppEntry>,
+    onDismiss: () -> Unit,
+    onSave: (Profile) -> Unit
+) {
+    var name by remember { mutableStateOf(initial?.name ?: "") }
+    var trigger by remember { mutableStateOf(initial?.trigger ?: "screen_off") }
+    var action by remember { mutableStateOf(initial?.action ?: "cleanup") }
+    var fgPkg by remember { mutableStateOf(initial?.foregroundPkg ?: "") }
+    var selected by remember { mutableStateOf<Set<String>>(initial?.pkgs?.toSet() ?: emptySet()) }
+    var pickerOpen by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
             TextButton(onClick = {
-                val pkgs = pkgsText.split('\n', ',', '，', ' ')
-                    .map { it.trim() }.filter { it.isNotBlank() }.distinct()
                 val nm = name.ifBlank { triggerLabel(trigger) + "-" + actionLabel(action) }
                 onSave(
                     Profile(
-                        id = System.currentTimeMillis().toString(),
+                        id = initial?.id ?: System.currentTimeMillis().toString(),
                         name = nm,
                         trigger = trigger,
                         foregroundPkg = if (trigger == "foreground") fgPkg.trim() else "",
                         action = action,
-                        pkgs = pkgs
+                        pkgs = selected.toList()
                     )
                 )
             }) { Text("保存") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
-        title = { Text("添加场景") },
+        title = { Text(if (initial == null) "添加场景" else "编辑场景") },
         text = {
             Column(
                 Modifier.verticalScroll(rememberScrollState()),
@@ -238,10 +262,73 @@ private fun ProfileDialog(onDismiss: () -> Unit, onSave: (Profile) -> Unit) {
                     ChipBtn("放", action == "allow") { action = "allow" }
                     ChipBtn("强停", action == "cleanup") { action = "cleanup" }
                 }
+                Text("目标 App：已选 ${selected.size} 个", fontSize = 13.sp)
+                Button(onClick = { pickerOpen = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text("图形化选择 App")
+                }
+            }
+        }
+    )
+
+    if (pickerOpen) {
+        AppPicker(
+            apps = apps,
+            initial = selected,
+            onDismiss = { pickerOpen = false },
+            onConfirm = { selected = it; pickerOpen = false }
+        )
+    }
+}
+
+@Composable
+private fun AppPicker(
+    apps: List<AppEntry>,
+    initial: Set<String>,
+    onDismiss: () -> Unit,
+    onConfirm: (Set<String>) -> Unit
+) {
+    var sel by remember { mutableStateOf(initial) }
+    var query by remember { mutableStateOf("") }
+    val shown = remember(apps, query) {
+        if (query.isBlank()) apps else apps.filter {
+            it.label.contains(query, true) || it.pkg.contains(query, true)
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = { TextButton(onClick = { onConfirm(sel) }) { Text("确定(${sel.size})") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+        title = { Text("选择 App") },
+        text = {
+            Column {
                 OutlinedTextField(
-                    value = pkgsText, onValueChange = { pkgsText = it },
-                    label = { Text("目标包名（每行一个）") }, minLines = 3
+                    value = query, onValueChange = { query = it },
+                    label = { Text("搜索") }, singleLine = true, modifier = Modifier.fillMaxWidth()
                 )
+                LazyColumn(modifier = Modifier.height(300.dp)) {
+                    items(shown, key = { it.pkg }) { a ->
+                        val checked = sel.contains(a.pkg)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { sel = if (checked) sel - a.pkg else sel + a.pkg }
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(checked = checked, onCheckedChange = {
+                                sel = if (it) sel + a.pkg else sel - a.pkg
+                            })
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(a.label, fontSize = 14.sp, maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis)
+                                Text(a.pkg, fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
             }
         }
     )

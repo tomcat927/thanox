@@ -7,10 +7,23 @@ import android.content.pm.ApplicationInfo
 data class AppEntry(val pkg: String, val label: String, val system: Boolean)
 
 /**
- * 列表 + 批量/单个 AppOps 应用（后台运行、后台任意、唤醒锁、待机桶、强停）。
+ * 列表 + 单/批量 AppOps 应用（后台运行、后台任意、唤醒锁、待机桶、强停、停用/启用）。
  * 执行后端：Shizuku 优先，su 兜底（见 Shell）。
  */
 object AppOps {
+
+    /** 受保护、不允许停用的包（系统关键 + 自身）。 */
+    private val guard = setOf(
+        "com.tomcat927.thanox.pro",
+        "com.android.systemui",
+        "com.android.settings",
+        "com.android.phone",
+        "com.android.launcher3",
+        "com.google.android.gms",
+        "android"
+    )
+
+    fun canDisable(pkg: String): Boolean = !guard.contains(pkg)
 
     fun listLaunchable(context: Context): List<AppEntry> {
         val pm = context.packageManager
@@ -55,18 +68,42 @@ object AppOps {
         return pkgs.size
     }
 
+    // ---- 逐项 AppOps（v0.7 详情页勾选） ----
+    fun setOp(pkg: String, op: String, mode: String) {
+        Shell.exec("cmd appops set $pkg $op $mode")
+    }
+
+    fun setStandby(pkg: String, bucket: String) {
+        Shell.exec("am set-standby-bucket $pkg $bucket")
+    }
+
+    fun readOp(pkg: String, op: String): String = Shell.exec("cmd appops get $pkg $op")
+
+    fun readBucket(pkg: String): String = Shell.exec("am get-standby-bucket $pkg")
+
     fun forceStop(pkgs: List<String>): Int {
         for (p in pkgs) Shell.exec("am force-stop $p")
         return pkgs.size
     }
 
-    /** 读回某 App 的后台/唤醒锁/待机状态，用于校验与详情页展示。 */
+    /** 读回多行状态（用于详情展示）。 */
     fun readState(pkg: String): String = Shell.exec(
         "cmd appops get $pkg RUN_IN_BACKGROUND; " +
         "cmd appops get $pkg RUN_ANY_IN_BACKGROUND; " +
         "cmd appops get $pkg WAKE_LOCK; " +
         "am get-standby-bucket $pkg"
     )
+
+    // ---- 组件/应用禁用（v0.7） ----
+    fun disableApp(pkg: String): String {
+        if (!canDisable(pkg)) return "受保护，拒绝停用"
+        return Shell.exec("pm disable-user --user 0 $pkg")
+    }
+
+    fun enableApp(pkg: String): String = Shell.exec("pm enable $pkg")
+
+    fun isDisabled(pkg: String): Boolean =
+        Shell.exec("pm list packages -d").contains(":$pkg")
 
     /** 打开该 App。 */
     fun launch(context: Context, pkg: String): Boolean {

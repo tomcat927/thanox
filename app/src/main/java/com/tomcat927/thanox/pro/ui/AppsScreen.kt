@@ -15,6 +15,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -144,21 +146,46 @@ fun AppsScreen() {
 }
 
 @Composable
+private fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(title, fontSize = 15.sp, modifier = Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+@Composable
 private fun AppDetail(pkg: String, label: String, onBack: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var state by remember { mutableStateOf("读取中…") }
+    var bgIgn by remember { mutableStateOf(false) }
+    var anyIgn by remember { mutableStateOf(false) }
+    var wakeIgn by remember { mutableStateOf(false) }
+    var standbyRestricted by remember { mutableStateOf(false) }
+    var disabled by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
+    var confirmDisable by remember { mutableStateOf(false) }
 
     suspend fun refresh() {
-        state = withContext(Dispatchers.IO) { AppOps.readState(pkg) }
+        withContext(Dispatchers.IO) {
+            state = AppOps.readState(pkg)
+            bgIgn = AppOps.readOp(pkg, "RUN_IN_BACKGROUND").contains("ignore")
+            anyIgn = AppOps.readOp(pkg, "RUN_ANY_IN_BACKGROUND").contains("ignore")
+            wakeIgn = AppOps.readOp(pkg, "WAKE_LOCK").contains("ignore")
+            val b = AppOps.readBucket(pkg)
+            standbyRestricted = b.contains("restricted") || b.trim().contains("45")
+            disabled = AppOps.isDisabled(pkg)
+        }
     }
 
     LaunchedEffect(pkg) { refresh() }
 
     Column(
         modifier = Modifier.fillMaxSize().padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text("← 返回") }
@@ -170,6 +197,33 @@ private fun AppDetail(pkg: String, label: String, onBack: () -> Unit) {
         Text("当前状态（读回）", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(state, fontSize = 13.sp)
 
+        Text("逐项控制", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        SwitchRow("后台运行（忽略）", bgIgn) { v ->
+            scope.launch {
+                withContext(Dispatchers.IO) { AppOps.setOp(pkg, "RUN_IN_BACKGROUND", if (v) "ignore" else "default") }
+                status = "后台运行 = " + (if (v) "忽略" else "默认"); refresh()
+            }
+        }
+        SwitchRow("后台任意（忽略）", anyIgn) { v ->
+            scope.launch {
+                withContext(Dispatchers.IO) { AppOps.setOp(pkg, "RUN_ANY_IN_BACKGROUND", if (v) "ignore" else "default") }
+                status = "后台任意 = " + (if (v) "忽略" else "默认"); refresh()
+            }
+        }
+        SwitchRow("唤醒锁（忽略）", wakeIgn) { v ->
+            scope.launch {
+                withContext(Dispatchers.IO) { AppOps.setOp(pkg, "WAKE_LOCK", if (v) "ignore" else "allow") }
+                status = "唤醒锁 = " + (if (v) "忽略" else "允许"); refresh()
+            }
+        }
+        SwitchRow("待机桶受限", standbyRestricted) { v ->
+            scope.launch {
+                withContext(Dispatchers.IO) { AppOps.setStandby(pkg, if (v) "restricted" else "active") }
+                status = "待机桶 = " + (if (v) "受限" else "active"); refresh()
+            }
+        }
+
+        Text("快捷操作", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = {
                 scope.launch {
@@ -177,29 +231,59 @@ private fun AppDetail(pkg: String, label: String, onBack: () -> Unit) {
                     val r = Prefs.restricted(); r.add(pkg); Prefs.setRestricted(r)
                     Stats.log("详情压 $pkg"); status = "已压（加入压名单）"; refresh()
                 }
-            }) { Text("压此 App") }
+            }) { Text("压全部") }
             Button(onClick = {
                 scope.launch {
                     withContext(Dispatchers.IO) { AppOps.allow(listOf(pkg)) }
                     val r = Prefs.restricted(); r.remove(pkg); Prefs.setRestricted(r)
                     Stats.log("详情放 $pkg"); status = "已放行（移出压名单）"; refresh()
                 }
-            }) { Text("放此 App") }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            }) { Text("放全部") }
             Button(onClick = {
                 scope.launch {
                     withContext(Dispatchers.IO) { AppOps.forceStop(listOf(pkg)) }
                     Stats.log("详情强停 $pkg"); status = "已强停"; refresh()
                 }
             }) { Text("强停") }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = {
                 val ok = AppOps.launch(ctx, pkg)
                 status = if (ok) "已请求打开" else "打开失败"
             }) { Text("打开") }
+            if (disabled) {
+                Button(onClick = {
+                    scope.launch {
+                        withContext(Dispatchers.IO) { AppOps.enableApp(pkg) }
+                        Stats.log("启用 $pkg"); status = "已启用"; refresh()
+                    }
+                }) { Text("启用应用") }
+            } else {
+                Button(onClick = { confirmDisable = true }) { Text("停用应用") }
+            }
         }
         if (status.isNotBlank()) Text(status, fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
-        Text("提示：压=后台运行/任意/唤醒锁 忽略 + 待机受限 + 强停；放=恢复默认 + 唤醒锁允许 + 待机 active。",
-            fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            "提示：压全部=后台运行/任意/唤醒锁 忽略 + 待机受限 + 强停；停用应用=pm disable-user（可在此启用）。",
+            fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+
+    if (confirmDisable) {
+        AlertDialog(
+            onDismissRequest = { confirmDisable = false },
+            title = { Text("停用应用？") },
+            text = { Text("将执行 pm disable-user 停用 $pkg，可随时在此启用；系统关键应用已受保护。") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDisable = false
+                    scope.launch {
+                        withContext(Dispatchers.IO) { AppOps.disableApp(pkg) }
+                        Stats.log("停用 $pkg"); status = "已请求停用"; refresh()
+                    }
+                }) { Text("停用") }
+            },
+            dismissButton = { TextButton(onClick = { confirmDisable = false }) { Text("取消") } }
+        )
     }
 }

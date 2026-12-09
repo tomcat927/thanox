@@ -68,4 +68,8 @@ object Profiles {
     fun remove(id: String) {
         save(load().filter { it.id != id })
     }
+
+    fun update(p: Profile) {
+        save(load().map { if (it.id == p.id) p else it })
+    }
 }
