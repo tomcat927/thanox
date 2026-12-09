@@ -1,5 +1,6 @@
 package com.tomcat927.thanox.pro.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,6 +14,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -44,11 +46,18 @@ fun AppsScreen() {
     var query by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("准备就绪") }
     var restrictedCount by remember { mutableStateOf(Prefs.restricted().size) }
+    var detailPkg by remember { mutableStateOf<String?>(null) }
+    var detailLabel by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
         val list = withContext(Dispatchers.IO) { AppOps.listLaunchable(ctx) }
         apps = list
         status = "共 ${list.size} 个可启动应用"
+    }
+
+    if (detailPkg != null) {
+        AppDetail(detailPkg!!, detailLabel, onBack = { detailPkg = null; restrictedCount = Prefs.restricted().size })
+        return
     }
 
     val shown = remember(apps, query) {
@@ -74,9 +83,7 @@ fun AppsScreen() {
                 scope.launch {
                     status = "压制 ${sel.size} 个…"
                     withContext(Dispatchers.IO) { AppOps.restrict(sel) }
-                    val r = Prefs.restricted()
-                    r.addAll(sel)
-                    Prefs.setRestricted(r)
+                    val r = Prefs.restricted(); r.addAll(sel); Prefs.setRestricted(r)
                     restrictedCount = r.size
                     Stats.log("压制 ${sel.size} 个并加入压名单")
                     status = "已压 ${sel.size} 个（加入压名单）"
@@ -87,9 +94,7 @@ fun AppsScreen() {
                 scope.launch {
                     status = "放行 ${sel.size} 个…"
                     withContext(Dispatchers.IO) { AppOps.allow(sel) }
-                    val r = Prefs.restricted()
-                    r.removeAll(sel.toSet())
-                    Prefs.setRestricted(r)
+                    val r = Prefs.restricted(); r.removeAll(sel.toSet()); Prefs.setRestricted(r)
                     restrictedCount = r.size
                     Stats.log("放行 ${sel.size} 个并移出压名单")
                     status = "已放行 ${sel.size} 个（移出压名单）"
@@ -116,7 +121,10 @@ fun AppsScreen() {
             items(shown, key = { it.pkg }) { a ->
                 val checked = selected.contains(a.pkg)
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { detailPkg = a.pkg; detailLabel = a.label }
+                        .padding(vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Checkbox(checked = checked, onCheckedChange = { c ->
@@ -128,8 +136,70 @@ fun AppsScreen() {
                         Text(a.pkg, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
+                    Text("›", fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun AppDetail(pkg: String, label: String, onBack: () -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var state by remember { mutableStateOf("读取中…") }
+    var status by remember { mutableStateOf("") }
+
+    suspend fun refresh() {
+        state = withContext(Dispatchers.IO) { AppOps.readState(pkg) }
+    }
+
+    LaunchedEffect(pkg) { refresh() }
+
+    Column(
+        modifier = Modifier.fillMaxSize().padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onBack) { Text("← 返回") }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(label, fontSize = 18.sp)
+                Text(pkg, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Text("当前状态（读回）", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(state, fontSize = 13.sp)
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = {
+                scope.launch {
+                    withContext(Dispatchers.IO) { AppOps.restrict(listOf(pkg)) }
+                    val r = Prefs.restricted(); r.add(pkg); Prefs.setRestricted(r)
+                    Stats.log("详情压 $pkg"); status = "已压（加入压名单）"; refresh()
+                }
+            }) { Text("压此 App") }
+            Button(onClick = {
+                scope.launch {
+                    withContext(Dispatchers.IO) { AppOps.allow(listOf(pkg)) }
+                    val r = Prefs.restricted(); r.remove(pkg); Prefs.setRestricted(r)
+                    Stats.log("详情放 $pkg"); status = "已放行（移出压名单）"; refresh()
+                }
+            }) { Text("放此 App") }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = {
+                scope.launch {
+                    withContext(Dispatchers.IO) { AppOps.forceStop(listOf(pkg)) }
+                    Stats.log("详情强停 $pkg"); status = "已强停"; refresh()
+                }
+            }) { Text("强停") }
+            Button(onClick = {
+                val ok = AppOps.launch(ctx, pkg)
+                status = if (ok) "已请求打开" else "打开失败"
+            }) { Text("打开") }
+        }
+        if (status.isNotBlank()) Text(status, fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
+        Text("提示：压=后台运行/任意/唤醒锁 忽略 + 待机受限 + 强停；放=恢复默认 + 唤醒锁允许 + 待机 active。",
+            fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

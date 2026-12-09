@@ -4,13 +4,14 @@
 
 > 仅 Android 构建由 GitHub Actions 完成；本仓库不要求在本地搭建 Android 环境。
 
-## 当前版本 v0.5.0
+## 当前版本 v0.6.0
 
-### 应用管理（v0.2）
+### 应用管理（v0.2 / v0.6）
 - 读取可启动应用列表，搜索、多选、全选/清空
-- **压所选**：`cmd appops set <pkg> RUN_IN_BACKGROUND ignore` + `RUN_ANY_IN_BACKGROUND ignore` + `am set-standby-bucket <pkg> restricted` + `am force-stop`
-- **放所选**：恢复 `default` + 待机桶 `active`
+- **压所选**：`cmd appops set <pkg> RUN_IN_BACKGROUND ignore` + `RUN_ANY_IN_BACKGROUND ignore` + `WAKE_LOCK ignore` + `am set-standby-bucket <pkg> restricted` + `am force-stop`
+- **放所选**：恢复 `default` + 唤醒锁 `allow` + 待机桶 `active`
 - **立即清理**：强停「压名单」内所有 App
+- **应用详情页（v0.6）**：点单个 App 进入，读回当前 AppOps/待机状态，支持对该 App 单独「压/放/强停/打开」并加入/移出压名单
 - 执行后端：Shizuku(shell) 优先、`su` 兜底（顶部与设置页显示状态）
 
 ### 自动化（v0.3）

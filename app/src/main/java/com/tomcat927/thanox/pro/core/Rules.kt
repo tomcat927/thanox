@@ -9,6 +9,7 @@ object Rules {
         for (p in pkgs) {
             Shell.exec("cmd appops set $p RUN_IN_BACKGROUND ignore")
             Shell.exec("cmd appops set $p RUN_ANY_IN_BACKGROUND ignore")
+            Shell.exec("cmd appops set $p WAKE_LOCK ignore")
             Shell.exec("am set-standby-bucket $p restricted")
         }
         return pkgs.size
