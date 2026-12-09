@@ -1,6 +1,8 @@
 package com.tomcat927.thanox.pro.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -85,6 +87,7 @@ fun HomeScreen(onTab: (Int) -> Unit) {
     var sub by remember { mutableStateOf<String?>(null) }
     var showStats by remember { mutableStateOf(false) }
     var accelMsg by remember { mutableStateOf("") }
+    var runIcons by remember { mutableStateOf<List<ImageBitmap>>(emptyList()) }
     if (sub != null) {
         when (sub) {
             "run" -> AppToggleScreen("后台运行", "run", onBack = { sub = null })
@@ -104,6 +107,7 @@ fun HomeScreen(onTab: (Int) -> Unit) {
     LaunchedEffect(Unit) {
         while (true) {
             stats = withContext(Dispatchers.IO) { readStats(ctx) }
+            runIcons = withContext(Dispatchers.IO) { topRunningIcons(ctx) }
             delay(3000)
         }
     }
@@ -149,8 +153,13 @@ fun HomeScreen(onTab: (Int) -> Unit) {
                     modifier = Modifier.clip(RoundedCornerShape(20.dp))
                         .background(Color(0xFFD9DCF7)).padding(horizontal = 18.dp, vertical = 10.dp)
                 ) { Text("正在运行  ${stats.running}", fontSize = 16.sp, fontWeight = FontWeight.Medium, color = Color(0xFF3A3F66)) }
-                Spacer(Modifier.size(12.dp))
-                Text("压名单 ${stats.restricted} 个", fontSize = 12.sp, color = Color(0xFF9AA0B4))
+                Spacer(Modifier.weight(1f))
+                Row {
+                    runIcons.forEach { ic ->
+                        Image(bitmap = ic, contentDescription = null,
+                            modifier = Modifier.padding(start = 4.dp).size(26.dp))
+                    }
+                }
             }
         }
 
@@ -359,4 +368,17 @@ private fun readStats(context: Context): HomeStats {
     var restricted = 0
     try { restricted = Prefs.restricted().size } catch (_: Throwable) {}
     return HomeStats(cpu, memPct, availGb, swapPct, running, restricted)
+}
+
+private fun topRunningIcons(ctx: android.content.Context): List<ImageBitmap> {
+    return try {
+        val ps = Shell.exec("ps -A -o NAME").lineSequence()
+            .map { it.trim().substringBefore(":") }.filter { it.contains(".") }.toSet()
+        val third = Shell.exec("pm list packages -3").lineSequence()
+            .map { it.removePrefix("package:").trim() }.toSet()
+        ps.intersect(third).filter { it != ctx.packageName }.take(6)
+            .mapNotNull { loadAppIcon(ctx, it) }
+    } catch (_: Throwable) {
+        emptyList()
+    }
 }
