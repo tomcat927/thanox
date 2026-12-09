@@ -211,6 +211,15 @@ private fun AppDetail(pkg: String, label: String, onBack: () -> Unit) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text("← 返回") }
+            Box(
+                Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFEDEFF6)),
+                contentAlignment = Alignment.Center
+            ) {
+                val ic = remember(pkg) { loadAppIcon(ctx, pkg) }
+                if (ic != null) Image(bitmap = ic, contentDescription = label, modifier = Modifier.size(32.dp))
+                else Text(label.take(1), fontSize = 16.sp)
+            }
+            Spacer(Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(label, fontSize = 18.sp)
                 Text(pkg, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
