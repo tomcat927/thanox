@@ -64,6 +64,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import android.app.ActivityManager
+import android.content.Context
+import androidx.compose.ui.platform.LocalContext
 
 private data class HomeStats(
     val cpu: Int = 0,
@@ -76,13 +79,14 @@ private data class HomeStats(
 
 @Composable
 fun HomeScreen(onTab: (Int) -> Unit) {
+    val ctx = LocalContext.current
     var stats by remember { mutableStateOf(HomeStats()) }
     var status by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
         while (true) {
-            stats = withContext(Dispatchers.IO) { readStats() }
+            stats = withContext(Dispatchers.IO) { readStats(ctx) }
             delay(3000)
         }
     }
@@ -143,7 +147,7 @@ fun HomeScreen(onTab: (Int) -> Unit) {
                         scope.launch {
                             val n = withContext(Dispatchers.IO) { Rules.killAll() }
                             Stats.log("首页 $label 清理 $n 个")
-                            stats = withContext(Dispatchers.IO) { readStats() }
+                            stats = withContext(Dispatchers.IO) { readStats(ctx) }
                             status = "已$label：强停 $n 个"
                         }
                     }
@@ -236,22 +240,26 @@ private fun Ring(pct: Float, ringColor: Color, size: Dp, stroke: Dp, center: Str
     }
 }
 
-private fun readStats(): HomeStats {
+private fun readStats(context: Context): HomeStats {
     var memPct = 0; var availGb = "-"; var swapPct = 0
+    try {
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        val m = ActivityManager.MemoryInfo()
+        am.getMemoryInfo(m)
+        if (m.totalMem > 0) memPct = ((m.totalMem - m.availMem) * 100 / m.totalMem).toInt()
+        availGb = String.format("%.1f GB", m.availMem / 1024.0 / 1024.0 / 1024.0)
+    } catch (_: Throwable) {}
     try {
         val mi = Shell.exec("cat /proc/meminfo")
         fun kb(key: String): Long = Regex("$key:\\s+(\\d+)").find(mi)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
-        val total = kb("MemTotal"); val avail = kb("MemAvailable")
         val st = kb("SwapTotal"); val sf = kb("SwapFree")
-        if (total > 0) memPct = ((total - avail) * 100 / total).toInt()
-        availGb = String.format("%.1f GB", avail / 1024.0 / 1024.0)
         if (st > 0) swapPct = ((st - sf) * 100 / st).toInt()
     } catch (_: Throwable) {}
     // CPU：两次采样 /proc/stat
     var cpu = 0
     try {
         fun sample(): Pair<Long, Long> {
-            val l = Shell.exec("head -1 /proc/stat")
+            val l = try { java.io.File("/proc/stat").readLines().firstOrNull() ?: "" } catch (_: Throwable) { "" }
             val p = l.trim().split(Regex("\\s+"))
             var total = 0L; var idle = 0L
             for (i in 1 until p.size) {
