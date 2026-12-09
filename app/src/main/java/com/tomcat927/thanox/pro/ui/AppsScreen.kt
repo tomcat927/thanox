@@ -69,7 +69,7 @@ fun AppsScreen() {
     }
 
     if (detailPkg != null) {
-        AppDetail(detailPkg!!, detailLabel, onBack = { detailPkg = null; restrictedCount = Prefs.restricted().size })
+        AppConfigScreen(detailPkg!!, detailLabel, onBack = { detailPkg = null; restrictedCount = Prefs.restricted().size })
         return
     }
 
