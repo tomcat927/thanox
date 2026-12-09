@@ -126,9 +126,10 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit) {
                                 if (mode == "run") {
                                     AppOps.setOp(a.pkg, "RUN_IN_BACKGROUND", if (v) "ignore" else "default")
                                     AppOps.setOp(a.pkg, "RUN_ANY_IN_BACKGROUND", if (v) "ignore" else "default")
-                                } else {
+                                } else if (mode == "freeze") {
                                     if (v) AppOps.suspendApp(a.pkg) else AppOps.unsuspendApp(a.pkg)
                                 }
+                                // boot 模式：设备未暴露自启 op，此处仅记录
                             }
                             Stats.log("$title ${a.pkg} -> ${if (v) "开" else "关"}")
                         }

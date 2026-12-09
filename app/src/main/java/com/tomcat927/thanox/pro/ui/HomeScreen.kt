@@ -82,11 +82,13 @@ fun HomeScreen(onTab: (Int) -> Unit) {
     val ctx = LocalContext.current
     var sub by remember { mutableStateOf<String?>(null) }
     if (sub != null) {
-        AppToggleScreen(
-            title = if (sub == "run") "后台运行" else "智能冻结",
-            mode = sub!!,
-            onBack = { sub = null }
-        )
+        when (sub) {
+            "run" -> AppToggleScreen("后台运行", "run", onBack = { sub = null })
+            "freeze" -> AppToggleScreen("智能冻结", "freeze", onBack = { sub = null })
+            "boot" -> AppToggleScreen("后台启动", "boot", onBack = { sub = null })
+            "perm" -> PermissionScreen(onBack = { sub = null })
+            else -> sub = null
+        }
         return
     }
     var stats by remember { mutableStateOf(HomeStats()) }
@@ -162,6 +164,7 @@ fun HomeScreen(onTab: (Int) -> Unit) {
                     }
                     "后台运行" -> sub = "run"
                     "智能冻结" -> sub = "freeze"
+                    "后台启动" -> sub = "boot"
                     else -> onTab(1)
                 }
             }
@@ -177,7 +180,8 @@ fun HomeScreen(onTab: (Int) -> Unit) {
             )
             TileGrid(items) { label ->
                 when (label) {
-                    "权限管理", "应用锁" -> onTab(1)
+                    "权限管理" -> sub = "perm"
+                    "应用锁" -> onTab(1)
                     else -> status = "$label：暂未实现"
                 }
             }
