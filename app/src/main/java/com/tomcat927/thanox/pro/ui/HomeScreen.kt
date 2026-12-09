@@ -84,6 +84,7 @@ fun HomeScreen(onTab: (Int) -> Unit) {
     val ctx = LocalContext.current
     var sub by remember { mutableStateOf<String?>(null) }
     var showStats by remember { mutableStateOf(false) }
+    var accelMsg by remember { mutableStateOf("") }
     if (sub != null) {
         when (sub) {
             "run" -> AppToggleScreen("后台运行", "run", onBack = { sub = null })
@@ -172,6 +173,7 @@ fun HomeScreen(onTab: (Int) -> Unit) {
                             Stats.log("首页 $label 清理后台 $n 个")
                             stats = withContext(Dispatchers.IO) { readStats(ctx) }
                             status = "已$label：清理后台 $n 个"
+                            accelMsg = "已经清理部分后台任务（$n 个）"
                         }
                     }
                     "后台运行" -> sub = "run"
@@ -210,6 +212,15 @@ fun HomeScreen(onTab: (Int) -> Unit) {
             text = { Text("CPU ${stats.cpu}%\nMem ${stats.memPct}%（可用 ${stats.availGb}）\nSwap ${stats.swapPct}%\n正在运行 ${stats.running} 个第三方应用") },
             confirmButton = { TextButton(onClick = { showStats = false; sub = "running" }) { Text("运行中应用") } },
             dismissButton = { TextButton(onClick = { showStats = false }) { Text("关闭") } }
+        )
+    }
+
+    if (accelMsg.isNotBlank()) {
+        AlertDialog(
+            onDismissRequest = { accelMsg = "" },
+            title = { Text("加速完成") },
+            text = { Text(accelMsg) },
+            confirmButton = { TextButton(onClick = { accelMsg = "" }) { Text("关闭") } }
         )
     }
 }
