@@ -21,4 +21,21 @@ object Rules {
         for (p in pkgs) Shell.exec("am force-stop $p")
         return pkgs.size
     }
+
+    /** 一键加速：清理有进程的第三方后台应用（排除当前前台 App 与自身），返回清理个数。 */
+    fun cleanBackground(): Int {
+        val running = try { Shell.exec("ps -A -o NAME") } catch (e: Throwable) { "" }
+            .lineSequence().map { it.trim().substringBefore(":") }.filter { it.contains(".") }.toSet()
+        val third = try { Shell.exec("pm list packages -3") } catch (e: Throwable) { "" }
+            .lineSequence().map { it.removePrefix("package:").trim() }.filter { it.isNotBlank() }.toSet()
+        val fgLine = try { Shell.exec("dumpsys activity activities") } catch (e: Throwable) { "" }
+        val fg = Regex("topResumedActivity[^\\n]*?([A-Za-z0-9_.]+)/").find(fgLine)?.groupValues?.get(1) ?: ""
+        var n = 0
+        for (p in running.intersect(third)) {
+            if (p == fg || p == "com.tomcat927.thanox.pro") continue
+            Shell.exec("am force-stop $p")
+            n++
+        }
+        return n
+    }
 }

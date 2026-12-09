@@ -165,10 +165,13 @@ fun HomeScreen(onTab: (Int) -> Unit) {
                 when (label) {
                     "一键加速", "任务清理" -> {
                         scope.launch {
-                            val n = withContext(Dispatchers.IO) { Rules.killAll() }
-                            Stats.log("首页 $label 清理 $n 个")
+                            val n = withContext(Dispatchers.IO) { Rules.cleanBackground() }
+                            android.widget.Toast.makeText(
+                                ctx, "已经清理部分后台任务", android.widget.Toast.LENGTH_SHORT
+                            ).show()
+                            Stats.log("首页 $label 清理后台 $n 个")
                             stats = withContext(Dispatchers.IO) { readStats(ctx) }
-                            status = "已$label：强停 $n 个"
+                            status = "已$label：清理后台 $n 个"
                         }
                     }
                     "后台运行" -> sub = "run"
