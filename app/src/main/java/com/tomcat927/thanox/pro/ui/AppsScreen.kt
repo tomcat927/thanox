@@ -168,6 +168,7 @@ private fun AppDetail(pkg: String, label: String, onBack: () -> Unit) {
     var wakeIgn by remember { mutableStateOf(false) }
     var standbyRestricted by remember { mutableStateOf(false) }
     var disabled by remember { mutableStateOf(false) }
+    var suspended by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
     var confirmDisable by remember { mutableStateOf(false) }
 
@@ -180,6 +181,7 @@ private fun AppDetail(pkg: String, label: String, onBack: () -> Unit) {
             val b = AppOps.readBucket(pkg)
             standbyRestricted = b.contains("restricted") || b.trim().contains("45")
             disabled = AppOps.isDisabled(pkg)
+            suspended = AppOps.isSuspended(pkg)
         }
     }
 
@@ -263,6 +265,24 @@ private fun AppDetail(pkg: String, label: String, onBack: () -> Unit) {
             } else {
                 Button(onClick = { confirmDisable = true }) { Text("停用应用") }
             }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (suspended) {
+                Button(onClick = {
+                    scope.launch {
+                        withContext(Dispatchers.IO) { AppOps.unsuspendApp(pkg) }
+                        Stats.log("解冻 $pkg"); status = "已解冻"; refresh()
+                    }
+                }) { Text("解冻") }
+            } else {
+                Button(onClick = {
+                    scope.launch {
+                        withContext(Dispatchers.IO) { AppOps.suspendApp(pkg) }
+                        Stats.log("冻结 $pkg"); status = "已冻结"; refresh()
+                    }
+                }) { Text("冻结") }
+            }
+            Text(if (suspended) "当前：已冻结" else "当前：正常", fontSize = 13.sp)
         }
         if (status.isNotBlank()) Text(status, fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
         Text(

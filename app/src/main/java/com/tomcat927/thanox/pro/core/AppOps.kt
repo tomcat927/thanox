@@ -105,6 +105,17 @@ object AppOps {
     fun isDisabled(pkg: String): Boolean =
         Shell.exec("pm list packages -d").contains(":$pkg")
 
+    // ---- 冻结 / 解冻（v0.8，pm suspend/unsuspend） ----
+    fun suspendApp(pkg: String): String {
+        if (!canDisable(pkg)) return "受保护，拒绝冻结"
+        return Shell.exec("pm suspend --user 0 $pkg")
+    }
+
+    fun unsuspendApp(pkg: String): String = Shell.exec("pm unsuspend --user 0 $pkg")
+
+    fun isSuspended(pkg: String): Boolean =
+        Shell.exec("dumpsys package $pkg").contains("suspended=true")
+
     /** 打开该 App。 */
     fun launch(context: Context, pkg: String): Boolean {
         return try {

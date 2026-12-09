@@ -123,7 +123,7 @@ fun SettingsScreen() {
 
         Card {
             Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                Text("Thanox v0.7.0", fontSize = 15.sp)
+                Text("Thanox v0.8.0", fontSize = 15.sp)
                 Text("github.com/tomcat927/thanox", fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("纯 GitHub Actions 构建 · 无本地 Android 环境", fontSize = 12.sp,
