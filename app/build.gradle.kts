@@ -12,14 +12,30 @@ android {
         applicationId = "com.tomcat927.thanox.pro"
         minSdk = 26
         targetSdk = 35
-        versionCode = 8
-        versionName = "0.8.0"
+        versionCode = 9
+        versionName = "0.9.0"
+    }
+
+    signingConfigs {
+        create("release") {
+            val ksPath = System.getenv("THANOX_KEYSTORE")
+            if (!ksPath.isNullOrBlank()) {
+                storeFile = file(ksPath)
+                storePassword = System.getenv("THANOX_KEYSTORE_PASSWORD") ?: ""
+                keyAlias = System.getenv("THANOX_KEY_ALIAS") ?: ""
+                keyPassword = System.getenv("THANOX_KEY_PASSWORD") ?: ""
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = if (System.getenv("THANOX_KEYSTORE").isNullOrBlank())
+                signingConfigs.getByName("debug")
+            else
+                signingConfigs.getByName("release")
         }
     }
 
