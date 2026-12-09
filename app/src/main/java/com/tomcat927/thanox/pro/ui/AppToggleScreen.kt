@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tomcat927.thanox.pro.core.AppEntry
 import com.tomcat927.thanox.pro.core.AppOps
+import com.tomcat927.thanox.pro.core.Prefs
 import com.tomcat927.thanox.pro.core.Stats
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -141,6 +142,10 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit) {
                                     AppOps.setOp(a.pkg, "RUN_ANY_IN_BACKGROUND", if (v) "ignore" else "default")
                                 } else if (mode == "freeze") {
                                     if (v) AppOps.suspendApp(a.pkg) else AppOps.unsuspendApp(a.pkg)
+                                } else if (mode == "clean") {
+                                    val r = Prefs.restricted()
+                                    if (v) r.add(a.pkg) else r.remove(a.pkg)
+                                    Prefs.setRestricted(r)
                                 }
                                 // boot 模式：设备未暴露自启 op，此处仅记录
                             }

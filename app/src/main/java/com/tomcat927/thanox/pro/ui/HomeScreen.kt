@@ -92,6 +92,7 @@ fun HomeScreen(onTab: (Int) -> Unit) {
             "run" -> AppToggleScreen("后台运行", "run", onBack = { sub = null })
             "freeze" -> AppToggleScreen("智能冻结", "freeze", onBack = { sub = null })
             "boot" -> AppToggleScreen("后台启动", "boot", onBack = { sub = null })
+            "clean" -> AppToggleScreen("任务清理", "clean", onBack = { sub = null })
             "perm" -> PermissionScreen(onBack = { sub = null })
             "running" -> RunningAppsScreen(onBack = { sub = null })
             "menu" -> MenuScreen(onSelect = { t -> sub = null; onTab(t) }, onBack = { sub = null })
@@ -175,7 +176,7 @@ fun HomeScreen(onTab: (Int) -> Unit) {
             )
             TileGrid(items) { label ->
                 when (label) {
-                    "一键加速", "任务清理" -> {
+                    "一键加速" -> {
                         scope.launch {
                             val n = withContext(Dispatchers.IO) { Rules.cleanBackground() }
                             android.widget.Toast.makeText(
@@ -189,6 +190,7 @@ fun HomeScreen(onTab: (Int) -> Unit) {
                     "后台运行" -> sub = "run"
                     "智能冻结" -> sub = "freeze"
                     "后台启动" -> sub = "boot"
+                    "任务清理" -> sub = "clean"
                     else -> onTab(1)
                 }
             }
