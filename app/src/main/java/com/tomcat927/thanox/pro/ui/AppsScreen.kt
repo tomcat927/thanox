@@ -51,7 +51,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-fun AppsScreen() {
+fun AppsScreen(onBack: () -> Unit = {}) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var apps by remember { mutableStateOf<List<AppEntry>>(emptyList()) }
@@ -83,7 +83,10 @@ fun AppsScreen() {
         modifier = Modifier.fillMaxSize().padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Text("全部应用", style = MaterialTheme.typography.titleMedium)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onBack) { Text("←", fontSize = 22.sp) }
+            Text("全部应用", style = MaterialTheme.typography.titleMedium)
+        }
         Text("已选 ${selected.size} · 压名单 $restrictedCount · $status", fontSize = 13.sp)
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

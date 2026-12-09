@@ -25,7 +25,7 @@ fun ThanoxApp() {
     var tab by remember { mutableStateOf(0) }
     Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFFF2F3F7)) {
         Column(Modifier.fillMaxSize()) {
-            if (tab != 0) {
+            if (tab >= 2) {
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -36,7 +36,7 @@ fun ThanoxApp() {
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 when (tab) {
                     0 -> HomeScreen(onTab = { tab = it })
-                    1 -> AppsScreen()
+                    1 -> AppsScreen(onBack = { tab = 0 })
                     2 -> AutomationScreen()
                     3 -> LogsScreen()
                     else -> SettingsScreen()
