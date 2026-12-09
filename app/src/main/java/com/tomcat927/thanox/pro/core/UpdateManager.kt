@@ -26,13 +26,17 @@ object UpdateManager {
     fun check(manifestUrl: String, currentVersionCode: Int): Info? {
         val text = try {
             val conn = (URL(manifestUrl).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 15000; readTimeout = 25000; requestMethod = "GET"
+                connectTimeout = 12000; readTimeout = 25000; requestMethod = "GET"
                 setRequestProperty("User-Agent", "thanox-update")
                 instanceFollowRedirects = true
             }
+            Stats.log("update: http=" + conn.responseCode)
             if (conn.responseCode != 200) null
             else conn.inputStream.bufferedReader().use { it.readText() }
-        } catch (_: Throwable) { null } ?: return null
+        } catch (t: Throwable) {
+            Stats.log("update fetch err: " + t.javaClass.simpleName + ": " + (t.message ?: ""))
+            null
+        } ?: return null
         return try {
             val o = JSONObject(text)
             val vc = o.optInt("version_code", 0)
