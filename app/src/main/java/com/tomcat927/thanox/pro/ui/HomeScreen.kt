@@ -259,7 +259,7 @@ private fun readStats(context: Context): HomeStats {
     var cpu = 0
     try {
         fun sample(): Pair<Long, Long> {
-            val l = try { java.io.File("/proc/stat").readLines().firstOrNull() ?: "" } catch (_: Throwable) { "" }
+            val l = try { Shell.exec("head -1 /proc/stat").trim() } catch (_: Throwable) { "" }
             val p = l.trim().split(Regex("\\s+"))
             var total = 0L; var idle = 0L
             for (i in 1 until p.size) {
@@ -277,8 +277,11 @@ private fun readStats(context: Context): HomeStats {
     } catch (_: Throwable) {}
     var running = 0
     try {
-        val ps = Shell.exec("ps -A -o NAME")
-        running = ps.lineSequence().map { it.trim() }.filter { it.contains(".") }.toSet().size
+        val names = Shell.exec("ps -A -o NAME").lineSequence()
+            .map { it.trim().substringBefore(":") }.filter { it.contains(".") }.toSet()
+        val third = Shell.exec("pm list packages -3").lineSequence()
+            .map { it.removePrefix("package:").trim() }.filter { it.isNotBlank() }.toSet()
+        running = names.count { it in third }
     } catch (_: Throwable) {}
     var restricted = 0
     try { restricted = Prefs.restricted().size } catch (_: Throwable) {}
