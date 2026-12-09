@@ -42,7 +42,7 @@ object AppOps {
             out.add(AppEntry(pkg, label.ifBlank { pkg }, sys))
         }
         if (out.isEmpty()) {
-            val raw = try { Shell.exec("pm list packages") } catch (e: Throwable) { "" }
+            val raw = try { Shell.exec("pm list packages -3") } catch (e: Throwable) { "" }
             for (line in raw.lineSequence()) {
                 val pkg = line.removePrefix("package:").trim()
                 if (pkg.isBlank() || pkg == "android" || !seen.add(pkg)) continue
