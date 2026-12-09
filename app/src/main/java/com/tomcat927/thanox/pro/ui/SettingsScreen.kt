@@ -18,12 +18,14 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -65,6 +67,14 @@ private fun copyToClipboard(ctx: Context, text: String) {
 }
 
 @Composable
+private fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, fontSize = 14.sp, modifier = Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+@Composable
 fun SettingsScreen() {
     val ctx = LocalContext.current
     var backend by remember { mutableStateOf("检测中…") }
@@ -75,9 +85,18 @@ fun SettingsScreen() {
     var upInfo by remember { mutableStateOf<UpdateManager.Info?>(null) }
     var upStatus by remember { mutableStateOf("") }
     var upProgress by remember { mutableStateOf(0) }
+    var autoChk by remember { mutableStateOf(UpdateManager.isAuto(ctx)) }
+    var directUp by remember { mutableStateOf(UpdateManager.isDirect(ctx)) }
+    var notifUp by remember { mutableStateOf(UpdateManager.isNotif(ctx)) }
 
     LaunchedEffect(Unit) {
         backend = withContext(Dispatchers.IO) { backendLabelText() }
+        if (UpdateManager.isAuto(ctx)) {
+            val vc = currentVersionCode(ctx)
+            val info = withContext(Dispatchers.IO) { UpdateManager.checkForUpdate(ctx, vc) }
+            upInfo = info
+            if (info != null) upStatus = "发现新版本 v${info.versionCode}（当前 $vc）"
+        }
     }
 
     Column(
@@ -89,18 +108,15 @@ fun SettingsScreen() {
         Card {
             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("应用更新", fontSize = 15.sp)
-                OutlinedTextField(
-                    value = manifest,
-                    onValueChange = { manifest = it; Prefs.putStr(Prefs.KEY_UPDATE_MANIFEST, it) },
-                    label = { Text("manifest 地址（latest.json）") },
-                    modifier = Modifier.fillMaxWidth()
-                )
+                SwitchRow("自动检查更新", autoChk) { v -> autoChk = v; UpdateManager.setBool(ctx, UpdateManager.KEY_AUTO, v) }
+                SwitchRow("更新直连（绕过系统代理）", directUp) { v -> directUp = v; UpdateManager.setBool(ctx, UpdateManager.KEY_DIRECT, v) }
+                SwitchRow("下载完成通知", notifUp) { v -> notifUp = v; UpdateManager.setBool(ctx, UpdateManager.KEY_NOTIF, v) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = {
                         updateScope.launch {
                             upStatus = "检查中…"
                             val vc = currentVersionCode(ctx)
-                            val info = withContext(Dispatchers.IO) { UpdateManager.check(manifest, vc) }
+                            val info = withContext(Dispatchers.IO) { UpdateManager.checkForUpdate(ctx, vc) }
                             upInfo = info
                             upStatus = if (info != null) "发现新版本 v${info.versionCode}（当前 $vc）" else "已是最新（当前 $vc）"
                         }
@@ -110,22 +126,29 @@ fun SettingsScreen() {
                             updateScope.launch {
                                 val info = upInfo ?: return@launch
                                 upStatus = "下载中…"; upProgress = 0
-                                val id = withContext(Dispatchers.IO) {
-                                    UpdateDownloadManager.enqueue(ctx, info.apkUrl, info.sha256, "Thanox v${info.versionCode}")
-                                }
-                                if (id <= 0) { upStatus = "下载器启动失败"; return@launch }
-                                while (true) {
-                                    val q = withContext(Dispatchers.IO) { UpdateDownloadManager.query(ctx, id) }
-                                    val total = q["total"] as Long
-                                    val bytes = q["bytes"] as Long
-                                    if (total > 0) upProgress = ((bytes * 100) / total).toInt().coerceIn(0, 100)
-                                    if (q["ready"] as Boolean) break
-                                    if ((q["status"] as Int) == DownloadManager.STATUS_FAILED) {
-                                        upStatus = "系统下载失败"; return@launch
+                                suspend fun attempt(url: String, sha: String): Long? {
+                                    if (url.isBlank()) return null
+                                    val id = withContext(Dispatchers.IO) {
+                                        UpdateDownloadManager.enqueue(ctx, url, sha, "Thanox v${info.versionCode}")
                                     }
-                                    delay(700)
+                                    if (id <= 0) return null
+                                    while (true) {
+                                        val q = withContext(Dispatchers.IO) { UpdateDownloadManager.query(ctx, id) }
+                                        val total = q["total"] as Long
+                                        val bytes = q["bytes"] as Long
+                                        if (total > 0) upProgress = ((bytes * 100) / total).toInt().coerceIn(0, 100)
+                                        if (q["ready"] as Boolean) return id
+                                        if ((q["status"] as Int) == DownloadManager.STATUS_FAILED) return null
+                                        delay(700)
+                                    }
                                 }
-                                withContext(Dispatchers.IO) { UpdateDownloadManager.processCompleted(ctx, id) }
+                                var id = attempt(info.downloadUrl, info.sha256)
+                                if (id == null && info.fallbackDownloadUrl.isNotBlank()) {
+                                    upStatus = "主通道失败，试备用直连…"
+                                    id = attempt(info.fallbackDownloadUrl, info.fallbackSha256)
+                                }
+                                if (id == null) { upStatus = "下载失败（主/备通道均不可用）"; return@launch }
+                                withContext(Dispatchers.IO) { UpdateDownloadManager.processCompleted(ctx, id!!) }
                                 upStatus = "下载完成·SHA 校验通过，准备安装"
                                 upStatus = UpdateManager.installUpdate(ctx, UpdateDownloadManager.canonicalApk(ctx))
                             }
