@@ -20,6 +20,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -146,6 +148,12 @@ fun AppSetsScreen(onBack: () -> Unit) {
                                             Stats.log("应用集[${g.name}] 清理 ${g.pkgs.size} 个"); status = "已清理 ${g.pkgs.size} 个"
                                         }
                                     }) { Text("清理", fontSize = 13.sp) }
+                                    TextButton(onClick = {
+                                        scope.launch {
+                                            withContext(Dispatchers.IO) { for (p in g.pkgs) AppOps.suspendApp(p) }
+                                            Stats.log("应用集[${g.name}] 冻结 ${g.pkgs.size} 个"); status = "已冻结 ${g.pkgs.size} 个"
+                                        }
+                                    }) { Text("冻结", fontSize = 13.sp) }
                                     TextButton(onClick = { AppSets.remove(g.name); expanded = null; reload() }) { Text("删除", fontSize = 13.sp) }
                                 }
                             }
@@ -181,13 +189,23 @@ private fun AppPicker(group: String, onBack: () -> Unit) {
     var apps by remember { mutableStateOf<List<AppEntry>>(emptyList()) }
     var query by remember { mutableStateOf("") }
     var members by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var typeFilter by remember { mutableStateOf("三方") }
+    var sortBy by remember { mutableStateOf("默认") }
 
     LaunchedEffect(Unit) {
         apps = withContext(Dispatchers.IO) { AppOps.listLaunchable(ctx) }
         members = AppSets.load().firstOrNull { it.name == group }?.pkgs?.toSet() ?: emptySet()
     }
-    val shown = remember(apps, query) {
-        if (query.isBlank()) apps else apps.filter { it.label.contains(query, true) || it.pkg.contains(query, true) }
+    val shown = remember(apps, query, typeFilter, sortBy) {
+        val f = apps.filter { a ->
+            (query.isBlank() || a.label.contains(query, true) || a.pkg.contains(query, true)) &&
+                when (typeFilter) { "系统" -> a.system; "全部" -> true; else -> !a.system }
+        }
+        when (sortBy) {
+            "名称" -> f.sortedBy { it.label.lowercase() }
+            "包名" -> f.sortedBy { it.pkg }
+            else -> f
+        }
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -197,6 +215,11 @@ private fun AppPicker(group: String, onBack: () -> Unit) {
         }
         OutlinedTextField(value = query, onValueChange = { query = it }, label = { Text("搜索") }, singleLine = true,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp))
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            DropChip("▽", typeFilter, listOf("三方", "系统", "全部")) { typeFilter = it }
+            DropChip("≡", sortBy, listOf("默认", "名称", "包名")) { sortBy = it }
+        }
         LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
             items(shown, key = { it.pkg }) { a ->
                 val checked = members.contains(a.pkg)
@@ -228,4 +251,20 @@ private fun appLabel(ctx: android.content.Context, pkg: String): String {
         val ai = pm.getApplicationInfo(pkg, 0)
         pm.getApplicationLabel(ai).toString()
     } catch (_: Throwable) { pkg }
+}
+
+@Composable
+private fun DropChip(prefix: String, current: String, options: List<String>, onPick: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Box(
+            Modifier.clip(RoundedCornerShape(14.dp)).background(Color(0xFFE3E6F2))
+                .clickable { open = true }.padding(horizontal = 16.dp, vertical = 9.dp)
+        ) { Text("$prefix $current", fontSize = 14.sp, color = Color(0xFF3A3F66)) }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            options.forEach { o ->
+                DropdownMenuItem(text = { Text(o) }, onClick = { onPick(o); open = false })
+            }
+        }
+    }
 }
