@@ -133,7 +133,8 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
             val r = Prefs.restricted()
             if (v) r.add(pkg) else r.remove(pkg)
             Prefs.setRestricted(r)
-            Stats.log("详情 任务清理 ${pkg} -> $v"); status = "任务清理 -> $v"; refresh()
+            inRestricted = r.contains(pkg)
+            Stats.log("详情 任务清理 ${pkg} -> $v"); status = "任务清理 -> $v"
         }
         Item("隐匿", "隐私伪装（需 Xposed，本版不支持）", false, enabled = false) {}
         Item("受监视的应用", "应用使用权限时提醒（需 Xposed，本版不支持）", false, enabled = false) {}
