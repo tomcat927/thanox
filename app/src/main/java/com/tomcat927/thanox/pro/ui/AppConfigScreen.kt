@@ -139,9 +139,9 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
             inTaskClean = t.contains(pkg)
             Stats.log("详情 任务清理 ${pkg} -> $v"); status = "任务清理 -> $v"
         }
-        Item("隐匿", "隐私伪装（需 Xposed，本版不支持）", false, enabled = false) {}
-        Item("受监视的应用", "应用使用某些权限时发出提醒（需 Xposed，本版不支持）", false, enabled = false) {}
-        Item("通知亮屏", "收到通知时亮屏（需 Xposed，本版不支持）", false, enabled = false) {}
+        DisabledInfo("隐匿", "隐私伪装（需 Xposed，本版不支持）")
+        DisabledInfo("受监视的应用", "应用使用某些权限时发出提醒（需 Xposed，本版不支持）")
+        DisabledInfo("通知亮屏", "收到通知时亮屏（需 Xposed，本版不支持）")
 
         Section("高级 AppOps")
         Item("后台任意", "常驻后台 / 关联启动（RUN_ANY_IN_BACKGROUND）", any) { v ->
@@ -245,5 +245,20 @@ private fun Item(title: String, summary: String, checked: Boolean, enabled: Bool
             Text(summary, fontSize = 11.sp, color = Color(0xFF9AA0B4))
         }
         Switch(checked = checked, enabled = enabled, onCheckedChange = onChange)
+    }
+}
+
+/** 无开关的说明行（本版不支持项），右侧灰字标注「需Xposed」。 */
+@Composable
+private fun DisabledInfo(title: String, summary: String) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f).padding(end = 10.dp)) {
+            Text(title, fontSize = 16.sp, color = CFaded)
+            Text(summary, fontSize = 11.sp, color = Color(0xFF9AA0B4))
+        }
+        Text("需Xposed", fontSize = 11.sp, color = CFaded)
     }
 }
