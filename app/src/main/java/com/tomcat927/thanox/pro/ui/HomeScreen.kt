@@ -137,7 +137,7 @@ fun HomeScreen(onTab: (Int) -> Unit) {
                 Text("◐", fontSize = 16.sp, color = Color(0xFF3A3F66))
             }
         }
-        Text("Thanox", fontSize = 30.sp, fontWeight = FontWeight.Bold)
+        Text("Thanox Pro", fontSize = 30.sp, fontWeight = FontWeight.Bold)
 
         // 状态卡：CPU 环 + Mem/Swap 环
         Card(modifier = Modifier.fillMaxWidth().clickable { showStats = true }, shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
