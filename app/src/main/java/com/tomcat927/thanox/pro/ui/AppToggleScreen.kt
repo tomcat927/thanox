@@ -101,6 +101,16 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit) {
         Text(title, fontSize = 30.sp, fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
 
+        val hint = when (mode) {
+            "run" -> "白名单：开启=允许该应用在后台运行并免清理（一键加速/锁屏清理时保留）"
+            "clean" -> "任务清理名单：这些 App 从最近任务划掉后会被强停"
+            "boot" -> "自启允许记录：设备未暴露自启 op，本页仅记录，不实际拦截"
+            "freeze" -> "冻结名单：开启=冻结该应用（pm suspend）"
+            else -> ""
+        }
+        if (hint.isNotBlank()) Text(hint, fontSize = 12.sp, color = Color(0xFF9AA0B4),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
+
         // 总开关卡
         Card(Modifier.fillMaxWidth().padding(16.dp), shape = RoundedCornerShape(24.dp),
             colors = CardDefaults.cardColors(containerColor = Color(0xFFE8EAF3))) {
