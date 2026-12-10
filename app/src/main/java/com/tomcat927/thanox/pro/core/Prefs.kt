@@ -12,7 +12,10 @@ object Prefs {
     private lateinit var sp: SharedPreferences
 
     // keys
-    const val KEY_RESTRICTED = "restricted_pkgs"      // 压名单（含清理/重放/划卡监控来源）
+    const val KEY_RESTRICTED = "restricted_pkgs"      // 旧「压名单」键（仅用于迁移到白名单/任务清理）
+    const val KEY_ALLOW = "allow_pkgs"                // 白名单：允许后台、免清理/免冻结
+    const val KEY_TASK_CLEAN = "task_clean_pkgs"      // 任务清理：划卡后清理其后台
+    const val KEY_BOOT_ALLOW = "boot_allow_pkgs"      // 后台启动：允许自启（设备未暴露 op，仅记录）
     const val KEY_SERVICE_ENABLED = "service_enabled"
     const val KEY_LOCK_ENABLED = "lockscreen_cleanup_enabled"
     const val KEY_LOCK_DELAY = "lockscreen_delay_min"
@@ -26,6 +29,11 @@ object Prefs {
     fun init(ctx: Context) {
         if (!::sp.isInitialized) {
             sp = ctx.applicationContext.getSharedPreferences(NAME, Context.MODE_PRIVATE)
+            // 迁移旧「压名单」→ 任务清理名单（保持既有数据意图）
+            if (!sp.contains(KEY_TASK_CLEAN) && sp.contains(KEY_RESTRICTED)) {
+                val old = sp.getStringSet(KEY_RESTRICTED, emptySet()) ?: emptySet()
+                if (old.isNotEmpty()) sp.edit().putStringSet(KEY_TASK_CLEAN, old.toHashSet()).apply()
+            }
         }
     }
 
@@ -38,11 +46,27 @@ object Prefs {
     fun getInt(key: String, def: Int = 0): Int = sp.getInt(key, def)
     fun putInt(key: String, v: Int) { sp.edit().putInt(key, v).apply() }
 
-    /** 压名单（可变副本）。 */
-    fun restricted(): MutableSet<String> =
-        (sp.getStringSet(KEY_RESTRICTED, emptySet()) ?: emptySet()).toMutableSet()
+    /** 白名单（可变副本）：允许后台运行、清理/冻结时豁免。 */
+    fun allow(): MutableSet<String> =
+        (sp.getStringSet(KEY_ALLOW, emptySet()) ?: emptySet()).toMutableSet()
 
-    fun setRestricted(s: Set<String>) {
-        sp.edit().putStringSet(KEY_RESTRICTED, s.toHashSet()).apply()
+    fun setAllow(s: Set<String>) {
+        sp.edit().putStringSet(KEY_ALLOW, s.toHashSet()).apply()
+    }
+
+    /** 任务清理名单（可变副本）：划卡后清理其后台。 */
+    fun taskClean(): MutableSet<String> =
+        (sp.getStringSet(KEY_TASK_CLEAN, emptySet()) ?: emptySet()).toMutableSet()
+
+    fun setTaskClean(s: Set<String>) {
+        sp.edit().putStringSet(KEY_TASK_CLEAN, s.toHashSet()).apply()
+    }
+
+    /** 后台启动允许名单（可变副本）：仅记录，设备未暴露自启 op。 */
+    fun bootAllow(): MutableSet<String> =
+        (sp.getStringSet(KEY_BOOT_ALLOW, emptySet()) ?: emptySet()).toMutableSet()
+
+    fun setBootAllow(s: Set<String>) {
+        sp.edit().putStringSet(KEY_BOOT_ALLOW, s.toHashSet()).apply()
     }
 }

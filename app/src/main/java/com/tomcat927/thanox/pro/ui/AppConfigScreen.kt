@@ -54,7 +54,8 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
     var standby by remember { mutableStateOf(false) }
     var suspended by remember { mutableStateOf(false) }
     var disabled by remember { mutableStateOf(false) }
-    var inRestricted by remember { mutableStateOf(false) }
+    var inAllow by remember { mutableStateOf(false) }
+    var inTaskClean by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
     var confirmDisable by remember { mutableStateOf(false) }
 
@@ -75,7 +76,8 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
             standby = b.contains("restricted") || b.trim().contains("45")
             suspended = AppOps.isSuspended(pkg)
             disabled = AppOps.isDisabled(pkg)
-            inRestricted = Prefs.restricted().contains(pkg)
+            inAllow = Prefs.allow().contains(pkg)
+            inTaskClean = Prefs.taskClean().contains(pkg)
         }
     }
     LaunchedEffect(pkg) { refresh() }
@@ -105,17 +107,28 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
         // Thanox 顺序：后台启动 → 后台运行 → 任务清理 → 隐匿 → 受监视的应用 → 通知亮屏
         Section("配置项")
         Item("后台启动", "允许选中的应用自启动、关联启动（设备未暴露自启 op，本版仅记录）", false, enabled = false) {}
-        Item("后台运行", "本版：开启=限制其在后台运行（RUN_IN_BACKGROUND ignore）；关闭=不限制", bg) { v ->
+        Item("后台运行", "开启=允许其在后台运行并免清理（白名单）；关闭=不保护", inAllow) { v ->
             scope.launch {
-                withContext(Dispatchers.IO) { AppOps.setOp(pkg, "RUN_IN_BACKGROUND", if (v) "ignore" else "default") }
-                status = "后台运行 -> ${if (v) "限制" else "默认"}"; refresh()
+                withContext(Dispatchers.IO) {
+                    val s = Prefs.allow(); if (v) s.add(pkg) else s.remove(pkg); Prefs.setAllow(s)
+                    if (v) {
+                        AppOps.setOp(pkg, "RUN_IN_BACKGROUND", "allow")
+                        AppOps.setOp(pkg, "RUN_ANY_IN_BACKGROUND", "allow")
+                        AppOps.setOp(pkg, "WAKE_LOCK", "allow")
+                        AppOps.setStandby(pkg, "active")
+                    } else {
+                        AppOps.setOp(pkg, "RUN_IN_BACKGROUND", "default")
+                        AppOps.setOp(pkg, "RUN_ANY_IN_BACKGROUND", "default")
+                    }
+                }
+                status = "后台运行 -> ${if (v) "允许(白名单)" else "不保护"}"; refresh()
             }
         }
-        Item("任务清理", "对选中的应用生效，清除最近任务后同时清理应用后台", inRestricted) { v ->
-            val r = Prefs.restricted()
-            if (v) r.add(pkg) else r.remove(pkg)
-            Prefs.setRestricted(r)
-            inRestricted = r.contains(pkg)
+        Item("任务清理", "对选中的应用生效，清除最近任务后同时清理应用后台", inTaskClean) { v ->
+            val t = Prefs.taskClean()
+            if (v) t.add(pkg) else t.remove(pkg)
+            Prefs.setTaskClean(t)
+            inTaskClean = t.contains(pkg)
             Stats.log("详情 任务清理 ${pkg} -> $v"); status = "任务清理 -> $v"
         }
         Item("隐匿", "隐私伪装（需 Xposed，本版不支持）", false, enabled = false) {}
@@ -162,18 +175,26 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
             Button(onClick = { status = if (AppOps.launch(ctx, pkg)) "已请求打开" else "打开失败" }) { Text("打开") }
             Button(onClick = {
                 scope.launch {
-                    withContext(Dispatchers.IO) { AppOps.restrict(listOf(pkg)) }
-                    val r = Prefs.restricted(); r.add(pkg); Prefs.setRestricted(r)
-                    Stats.log("详情压 $pkg"); status = "已压（加入压名单）"; refresh()
+                    withContext(Dispatchers.IO) {
+                        val s = Prefs.allow(); s.add(pkg); Prefs.setAllow(s)
+                        AppOps.setOp(pkg, "RUN_IN_BACKGROUND", "allow")
+                        AppOps.setOp(pkg, "RUN_ANY_IN_BACKGROUND", "allow")
+                        AppOps.setOp(pkg, "WAKE_LOCK", "allow")
+                        AppOps.setStandby(pkg, "active")
+                    }
+                    Stats.log("详情 允许后台 $pkg"); status = "已允许后台（加入白名单）"; refresh()
                 }
-            }) { Text("压全部") }
+            }) { Text("允许后台") }
             Button(onClick = {
                 scope.launch {
-                    withContext(Dispatchers.IO) { AppOps.allow(listOf(pkg)) }
-                    val r = Prefs.restricted(); r.remove(pkg); Prefs.setRestricted(r)
-                    Stats.log("详情放 $pkg"); status = "已放行（移出压名单）"; refresh()
+                    withContext(Dispatchers.IO) {
+                        val s = Prefs.allow(); s.remove(pkg); Prefs.setAllow(s)
+                        AppOps.setOp(pkg, "RUN_IN_BACKGROUND", "default")
+                        AppOps.setOp(pkg, "RUN_ANY_IN_BACKGROUND", "default")
+                    }
+                    Stats.log("详情 取消允许 $pkg"); status = "已取消允许（移出白名单）"; refresh()
                 }
-            }) { Text("放全部") }
+            }) { Text("取消允许") }
         }
         if (status.isNotBlank()) Text(status, fontSize = 12.sp, color = Color(0xFF6B5B95),
             modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp))

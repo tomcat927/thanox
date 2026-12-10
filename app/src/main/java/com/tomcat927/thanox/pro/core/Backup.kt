@@ -8,9 +8,11 @@ object Backup {
 
     fun export(): String {
         val o = JSONObject()
-        o.put("version", 1)
+        o.put("version", 2)
         o.put("app", "Thanox")
-        o.put("restricted", JSONArray(Prefs.restricted().toList()))
+        o.put("allow", JSONArray(Prefs.allow().toList()))
+        o.put("taskClean", JSONArray(Prefs.taskClean().toList()))
+        o.put("bootAllow", JSONArray(Prefs.bootAllow().toList()))
 
         val s = JSONObject()
         s.put(Prefs.KEY_LOCK_ENABLED, Prefs.getBool(Prefs.KEY_LOCK_ENABLED, false))
@@ -31,11 +33,26 @@ object Backup {
     fun import(json: String): Boolean {
         return try {
             val o = JSONObject(json)
-            val rest = o.optJSONArray("restricted")
-            if (rest != null) {
+            o.optJSONArray("allow")?.let { arr ->
                 val set = HashSet<String>()
-                for (i in 0 until rest.length()) set.add(rest.optString(i))
-                Prefs.setRestricted(set)
+                for (i in 0 until arr.length()) set.add(arr.optString(i))
+                Prefs.setAllow(set)
+            }
+            o.optJSONArray("taskClean")?.let { arr ->
+                val set = HashSet<String>()
+                for (i in 0 until arr.length()) set.add(arr.optString(i))
+                Prefs.setTaskClean(set)
+            }
+            o.optJSONArray("bootAllow")?.let { arr ->
+                val set = HashSet<String>()
+                for (i in 0 until arr.length()) set.add(arr.optString(i))
+                Prefs.setBootAllow(set)
+            }
+            // 兼容旧格式：旧「restricted」→ 任务清理名单
+            if (!o.has("taskClean")) o.optJSONArray("restricted")?.let { arr ->
+                val set = HashSet<String>()
+                for (i in 0 until arr.length()) set.add(arr.optString(i))
+                Prefs.setTaskClean(set)
             }
             val s = o.optJSONObject("settings")
             if (s != null) {

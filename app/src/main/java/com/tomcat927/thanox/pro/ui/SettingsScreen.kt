@@ -299,7 +299,7 @@ fun SettingsScreen() {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("导入 / 导出", fontSize = 15.sp)
                 Text(
-                    "导出当前压名单+设置+场景为 JSON；或粘贴 JSON 后导入。",
+                    "导出当前白名单/任务清理/后台启动名单 + 设置 + 场景为 JSON；或粘贴 JSON 后导入。",
                     fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -357,7 +357,7 @@ fun SettingsScreen() {
                 Text(
                     "1. 授权 Shizuku 或 root（通用 → 请求授权）。\n" +
                         "2. 首页「一键加速」清理后台第三方进程。\n" +
-                        "3. 各开关页「加入压名单」= 划卡/清理时清后台。\n" +
+                        "3. 「后台运行」开关=加入白名单（允许后台/免清理）；「任务清理」=划卡后清其后台。\n" +
                         "4. 应用详情可对单个应用设后台/冻结/停用。\n" +
                         "5. 隐匿/应用稳定性维护/模板等需 Xposed 的能力本版不支持。"
                 )

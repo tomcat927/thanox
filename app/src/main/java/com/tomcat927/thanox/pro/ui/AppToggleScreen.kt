@@ -67,6 +67,16 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit) {
     LaunchedEffect(Unit) {
         val list = withContext(Dispatchers.IO) { AppOps.listLaunchable(ctx) }
         apps = list
+        val set = withContext(Dispatchers.IO) {
+            when (mode) {
+                "run" -> Prefs.allow()
+                "clean" -> Prefs.taskClean()
+                "boot" -> Prefs.bootAllow()
+                "freeze" -> Prefs.allow()
+                else -> mutableSetOf<String>()
+            }
+        }
+        states = set.associateWith { true }
     }
 
     val shown = remember(apps, query, typeFilter, sortBy) {
@@ -138,16 +148,24 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit) {
                         scope.launch {
                             withContext(Dispatchers.IO) {
                                 if (mode == "run") {
-                                    AppOps.setOp(a.pkg, "RUN_IN_BACKGROUND", if (v) "ignore" else "default")
-                                    AppOps.setOp(a.pkg, "RUN_ANY_IN_BACKGROUND", if (v) "ignore" else "default")
+                                    // 白名单：允许后台（加入/移出白名单 + 设允许后台 op）
+                                    val s = Prefs.allow(); if (v) s.add(a.pkg) else s.remove(a.pkg); Prefs.setAllow(s)
+                                    if (v) {
+                                        AppOps.setOp(a.pkg, "RUN_IN_BACKGROUND", "allow")
+                                        AppOps.setOp(a.pkg, "RUN_ANY_IN_BACKGROUND", "allow")
+                                        AppOps.setOp(a.pkg, "WAKE_LOCK", "allow")
+                                        AppOps.setStandby(a.pkg, "active")
+                                    } else {
+                                        AppOps.setOp(a.pkg, "RUN_IN_BACKGROUND", "default")
+                                        AppOps.setOp(a.pkg, "RUN_ANY_IN_BACKGROUND", "default")
+                                    }
                                 } else if (mode == "freeze") {
                                     if (v) AppOps.suspendApp(a.pkg) else AppOps.unsuspendApp(a.pkg)
                                 } else if (mode == "clean") {
-                                    val r = Prefs.restricted()
-                                    if (v) r.add(a.pkg) else r.remove(a.pkg)
-                                    Prefs.setRestricted(r)
+                                    val t = Prefs.taskClean(); if (v) t.add(a.pkg) else t.remove(a.pkg); Prefs.setTaskClean(t)
+                                } else if (mode == "boot") {
+                                    val b = Prefs.bootAllow(); if (v) b.add(a.pkg) else b.remove(a.pkg); Prefs.setBootAllow(b)
                                 }
-                                // boot 模式：设备未暴露自启 op，此处仅记录
                             }
                             Stats.log("$title ${a.pkg} -> ${if (v) "开" else "关"}")
                         }

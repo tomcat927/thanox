@@ -248,16 +248,12 @@ fun HomeScreen(onTab: (Int) -> Unit) {
         AlertDialog(
             onDismissRequest = { showFreeze = false },
             title = { Text("智能冻结") },
-            text = { Text("注意，冻结应用使用了 Android 系统的能力，意味着这些状态会跟随系统持久化，即使你卸载了 Thanox，这些状态将依然会保留。\n\n将对「压名单」内应用执行冻结。") },
+            text = { Text("注意，冻结应用使用了 Android 系统的能力，意味着这些状态会跟随系统持久化，即使你卸载了 Thanox，这些状态将依然会保留。\n\n将对后台第三方应用执行冻结（白名单 App 保留）。") },
             confirmButton = {
                 TextButton(enabled = freezeLeft <= 0, onClick = {
                     showFreeze = false
                     scope.launch {
-                        val n = withContext(Dispatchers.IO) {
-                            var c = 0
-                            for (p in Prefs.restricted()) { AppOps.suspendApp(p); c++ }
-                            c
-                        }
+                        val n = withContext(Dispatchers.IO) { Rules.freezeBackground() }
                         android.widget.Toast.makeText(ctx, "已冻结 $n 个应用", android.widget.Toast.LENGTH_SHORT).show()
                         status = "已冻结 $n 个"
                     }
@@ -401,7 +397,7 @@ private fun readStats(context: Context): HomeStats {
         running = names.count { it in third }
     } catch (_: Throwable) {}
     var restricted = 0
-    try { restricted = Prefs.restricted().size } catch (_: Throwable) {}
+    try { restricted = Prefs.allow().size } catch (_: Throwable) {}
     return HomeStats(cpu, memPct, availGb, swapPct, running, restricted)
 }
 

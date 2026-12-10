@@ -26,8 +26,8 @@ import kotlinx.coroutines.launch
 
 /**
  * 后台守护服务（v0.3+）：
- *  - 锁屏延时清理：息屏后延迟 N 分钟强停压名单，亮屏则取消
- *  - 划卡即停：轮询最近任务，压名单里的 App 从最近列表消失即强停
+ *  - 锁屏延时清理：息屏后延迟 N 分钟清理后台第三方应用（白名单豁免），亮屏则取消
+ *  - 划卡即停：轮询最近任务，「任务清理名单」里的 App 从最近列表消失即强停
  *  - 场景触发：灭屏 / 充电 / 指定前台 App 时执行 Profile
  */
 class CleanupService : Service() {
@@ -97,7 +97,7 @@ class CleanupService : Service() {
         }
         pending = r
         main.postDelayed(r, minutes * 60_000L)
-        Stats.log("息屏：${minutes} 分钟后清理压名单")
+        Stats.log("息屏：${minutes} 分钟后清理后台（白名单保留）")
     }
 
     private fun onScreenOn() {
@@ -118,7 +118,7 @@ class CleanupService : Service() {
             while (isActive) {
                 try {
                     if (Prefs.getBool(Prefs.KEY_SWIPE_ENABLED, false)) {
-                        val watch = Prefs.restricted()
+                        val watch = Prefs.taskClean()
                         val recents = Recents.packages()
                         for (gone in lastRecents - recents) {
                             if (gone == packageName) continue
@@ -146,14 +146,9 @@ class CleanupService : Service() {
 
     // ---- 清理 ----
     private fun doCleanup(reason: String) {
-        val pkgs = Prefs.restricted()
-        if (pkgs.isEmpty()) {
-            Stats.log("[$reason] 压名单为空，跳过")
-            return
-        }
-        for (p in pkgs) Shell.exec("am force-stop $p")
-        Stats.log("[$reason] 已清理 ${pkgs.size} 个 App")
-        updateNotif("最近清理 ${pkgs.size} 个（$reason）")
+        val n = Rules.cleanBackground()
+        Stats.log("[$reason] 已清理 $n 个后台应用（白名单保留）")
+        updateNotif("最近清理 $n 个（$reason）")
     }
 
     // ---- 场景 ----

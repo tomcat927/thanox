@@ -119,7 +119,7 @@ fun AutomationScreen() {
                     serviceOn = v
                     if (v) ServiceControl.start(ctx) else ServiceControl.stop(ctx)
                 }
-                SwitchRow("锁屏延时清理", "息屏后延迟强停压名单，亮屏则取消", lockOn) { v ->
+                SwitchRow("锁屏延时清理", "息屏后延迟清理后台（白名单 App 保留），亮屏则取消", lockOn) { v ->
                     lockOn = v
                     Prefs.putBool(Prefs.KEY_LOCK_ENABLED, v)
                     if (v) ensureService()
@@ -133,12 +133,12 @@ fun AutomationScreen() {
                     },
                     valueRange = 1f..60f
                 )
-                SwitchRow("划卡即停（压名单）", "压名单 App 从最近任务划掉即强停", swipeOn) { v ->
+                SwitchRow("划卡即停（任务清理名单）", "名单中的 App 从最近任务划掉即强停", swipeOn) { v ->
                     swipeOn = v
                     Prefs.putBool(Prefs.KEY_SWIPE_ENABLED, v)
                     if (v) ensureService()
                 }
-                SwitchRow("开机自动重放", "开机后恢复压名单规则", bootOn) { v ->
+                SwitchRow("开机自动重放", "开机后恢复白名单（允许后台）规则", bootOn) { v ->
                     bootOn = v
                     Prefs.putBool(Prefs.KEY_BOOT_REPLAY, v)
                 }
@@ -153,7 +153,7 @@ fun AutomationScreen() {
                 }
             },
             modifier = Modifier.fillMaxWidth()
-        ) { Text("立即清理压名单") }
+        ) { Text("立即清理后台") }
 
         Text("场景 Profiles", style = MaterialTheme.typography.titleSmall)
         if (profiles.isEmpty()) {
