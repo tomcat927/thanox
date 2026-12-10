@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tomcat927.thanox.pro.core.AppOps
@@ -40,6 +41,8 @@ import com.tomcat927.thanox.pro.core.Stats
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+private val CFaded = Color(0xFFB6BCCB)
 
 @Composable
 fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
@@ -54,6 +57,14 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
     var inRestricted by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
     var confirmDisable by remember { mutableStateOf(false) }
+
+    val versionStr = remember(pkg) {
+        try {
+            val pi = ctx.packageManager.getPackageInfo(pkg, 0)
+            val vc = if (android.os.Build.VERSION.SDK_INT >= 28) pi.longVersionCode else pi.versionCode.toLong()
+            "版本 ${pi.versionName ?: "-"} ($vc)"
+        } catch (e: Throwable) { "" }
+    }
 
     suspend fun refresh() {
         withContext(Dispatchers.IO) {
@@ -85,28 +96,43 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
             }
             Spacer(Modifier.width(12.dp))
             Column {
-                Text(label, fontSize = 17.sp)
-                Text(pkg, fontSize = 11.sp, color = Color(0xFF9AA0B4))
+                Text(label, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                Text(pkg, fontSize = 11.sp, color = CFaded)
+                if (versionStr.isNotBlank()) Text(versionStr, fontSize = 11.sp, color = CFaded)
             }
         }
 
+        // Thanox 顺序：后台启动 → 后台运行 → 任务清理 → 隐匿 → 受监视的应用 → 通知亮屏
         Section("配置项")
-        Item("后台运行", "允许应用在后台运行（关闭=忽略后台）", bg) { v ->
+        Item("后台启动", "允许选中的应用自启动、关联启动（设备未暴露自启 op，本版仅记录）", false, enabled = false) {}
+        Item("后台运行", "本版：开启=限制其在后台运行（RUN_IN_BACKGROUND ignore）；关闭=不限制", bg) { v ->
             scope.launch {
                 withContext(Dispatchers.IO) { AppOps.setOp(pkg, "RUN_IN_BACKGROUND", if (v) "ignore" else "default") }
-                status = "后台运行 -> ${if (v) "ignore" else "default"}"; refresh()
+                status = "后台运行 -> ${if (v) "限制" else "默认"}"; refresh()
             }
         }
-        Item("后台任意", "常驻后台 / 关联启动", any) { v ->
+        Item("任务清理", "对选中的应用生效，清除最近任务后同时清理应用后台", inRestricted) { v ->
+            val r = Prefs.restricted()
+            if (v) r.add(pkg) else r.remove(pkg)
+            Prefs.setRestricted(r)
+            inRestricted = r.contains(pkg)
+            Stats.log("详情 任务清理 ${pkg} -> $v"); status = "任务清理 -> $v"
+        }
+        Item("隐匿", "隐私伪装（需 Xposed，本版不支持）", false, enabled = false) {}
+        Item("受监视的应用", "应用使用某些权限时发出提醒（需 Xposed，本版不支持）", false, enabled = false) {}
+        Item("通知亮屏", "收到通知时亮屏（需 Xposed，本版不支持）", false, enabled = false) {}
+
+        Section("高级 AppOps")
+        Item("后台任意", "常驻后台 / 关联启动（RUN_ANY_IN_BACKGROUND）", any) { v ->
             scope.launch {
                 withContext(Dispatchers.IO) { AppOps.setOp(pkg, "RUN_ANY_IN_BACKGROUND", if (v) "ignore" else "default") }
-                status = "后台任意 -> ${if (v) "ignore" else "default"}"; refresh()
+                status = "后台任意 -> ${if (v) "忽略" else "默认"}"; refresh()
             }
         }
-        Item("唤醒锁", "允许持有唤醒锁", wake) { v ->
+        Item("唤醒锁", "允许持有唤醒锁（关闭=忽略）", wake) { v ->
             scope.launch {
                 withContext(Dispatchers.IO) { AppOps.setOp(pkg, "WAKE_LOCK", if (v) "ignore" else "allow") }
-                status = "唤醒锁 -> ${if (v) "ignore" else "allow"}"; refresh()
+                status = "唤醒锁 -> ${if (v) "忽略" else "允许"}"; refresh()
             }
         }
         Item("待机桶受限", "把应用限制到受限待机桶", standby) { v ->
@@ -127,18 +153,6 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
                 Stats.log("详情 启用 ${pkg}"); status = "已启用"; refresh()
             }
         }
-
-        Item("后台启动", "允许自启动 / 关联启动（本版仅记录，设备未暴露自启 op）", false, enabled = false) {}
-        Item("任务清理", "清除最近任务后同时清理后台（加入压名单 / 划卡即停）", inRestricted) { v ->
-            val r = Prefs.restricted()
-            if (v) r.add(pkg) else r.remove(pkg)
-            Prefs.setRestricted(r)
-            inRestricted = r.contains(pkg)
-            Stats.log("详情 任务清理 ${pkg} -> $v"); status = "任务清理 -> $v"
-        }
-        Item("隐匿", "隐私伪装（需 Xposed，本版不支持）", false, enabled = false) {}
-        Item("受监视的应用", "应用使用权限时提醒（需 Xposed，本版不支持）", false, enabled = false) {}
-        Item("通知亮屏", "收到通知时亮屏（需 Xposed，本版不支持）", false, enabled = false) {}
 
         Section("操作")
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -198,7 +212,7 @@ private fun Item(title: String, summary: String, checked: Boolean, enabled: Bool
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f).padding(end = 10.dp)) {
-            Text(title, fontSize = 16.sp)
+            Text(title, fontSize = 16.sp, color = if (enabled) Color.Unspecified else CFaded)
             Text(summary, fontSize = 11.sp, color = Color(0xFF9AA0B4))
         }
         Switch(checked = checked, enabled = enabled, onCheckedChange = onChange)
