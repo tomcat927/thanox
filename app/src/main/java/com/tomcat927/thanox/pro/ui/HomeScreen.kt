@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tomcat927.thanox.pro.core.Prefs
+import com.tomcat927.thanox.pro.core.AppOps
 import com.tomcat927.thanox.pro.core.Rules
 import com.tomcat927.thanox.pro.core.Shell
 import com.tomcat927.thanox.pro.core.Stats
@@ -87,6 +88,8 @@ fun HomeScreen(onTab: (Int) -> Unit) {
     var sub by remember { mutableStateOf<String?>(null) }
     var showStats by remember { mutableStateOf(false) }
     var runIcons by remember { mutableStateOf<List<ImageBitmap>>(emptyList()) }
+    var showFreeze by remember { mutableStateOf(false) }
+    var freezeLeft by remember { mutableStateOf(10) }
     if (sub != null) {
         when (sub) {
             "run" -> AppToggleScreen("后台运行", "run", onBack = { sub = null })
@@ -109,6 +112,16 @@ fun HomeScreen(onTab: (Int) -> Unit) {
             stats = withContext(Dispatchers.IO) { readStats(ctx) }
             runIcons = withContext(Dispatchers.IO) { topRunningIcons(ctx) }
             delay(3000)
+        }
+    }
+
+    LaunchedEffect(showFreeze) {
+        if (showFreeze) {
+            freezeLeft = 10
+            while (freezeLeft > 0) {
+                delay(1000)
+                freezeLeft--
+            }
         }
     }
 
@@ -188,7 +201,7 @@ fun HomeScreen(onTab: (Int) -> Unit) {
                         }
                     }
                     "后台运行" -> sub = "run"
-                    "智能冻结" -> sub = "freeze"
+                    "智能冻结" -> showFreeze = true
                     "后台启动" -> sub = "boot"
                     "任务清理" -> sub = "clean"
                     else -> onTab(1)
@@ -224,6 +237,29 @@ fun HomeScreen(onTab: (Int) -> Unit) {
             text = { Text("CPU ${stats.cpu}%\nMem ${stats.memPct}%（可用 ${stats.availGb}）\nSwap ${stats.swapPct}%\n正在运行 ${stats.running} 个第三方应用") },
             confirmButton = { TextButton(onClick = { showStats = false; sub = "running" }) { Text("运行中应用") } },
             dismissButton = { TextButton(onClick = { showStats = false }) { Text("关闭") } }
+        )
+    }
+
+    if (showFreeze) {
+        AlertDialog(
+            onDismissRequest = { showFreeze = false },
+            title = { Text("智能冻结") },
+            text = { Text("注意，冻结应用使用了 Android 系统的能力，意味着这些状态会跟随系统持久化，即使你卸载了 Thanox，这些状态将依然会保留。\n\n将对「压名单」内应用执行冻结。") },
+            confirmButton = {
+                TextButton(enabled = freezeLeft <= 0, onClick = {
+                    showFreeze = false
+                    scope.launch {
+                        val n = withContext(Dispatchers.IO) {
+                            var c = 0
+                            for (p in Prefs.restricted()) { AppOps.suspendApp(p); c++ }
+                            c
+                        }
+                        android.widget.Toast.makeText(ctx, "已冻结 $n 个应用", android.widget.Toast.LENGTH_SHORT).show()
+                        status = "已冻结 $n 个"
+                    }
+                }) { Text(if (freezeLeft > 0) "确定 ${freezeLeft}s" else "确定") }
+            },
+            dismissButton = { TextButton(onClick = { showFreeze = false }) { Text("取消") } }
         )
     }
 }
