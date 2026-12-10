@@ -248,7 +248,7 @@ fun HomeScreen(onTab: (Int) -> Unit) {
         AlertDialog(
             onDismissRequest = { showFreeze = false },
             title = { Text("智能冻结") },
-            text = { Text("注意，冻结应用使用了 Android 系统的能力，意味着这些状态会跟随系统持久化，即使你卸载了 Thanox，这些状态将依然会保留。\n\n将对后台第三方应用执行冻结（白名单 App 保留）。") },
+            text = { Text("注意，冻结应用使用了Android系统的能力，意味着这些状态会跟随系统持久化，即使你卸载了Thanox，这些状态将依然会保留。\n\n将对后台第三方应用执行冻结（白名单 App 保留）。") },
             confirmButton = {
                 TextButton(enabled = freezeLeft <= 0, onClick = {
                     showFreeze = false

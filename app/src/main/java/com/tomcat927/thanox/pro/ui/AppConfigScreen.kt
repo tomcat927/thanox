@@ -56,6 +56,7 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
     var disabled by remember { mutableStateOf(false) }
     var inAllow by remember { mutableStateOf(false) }
     var inTaskClean by remember { mutableStateOf(false) }
+    var inBootAllow by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
     var confirmDisable by remember { mutableStateOf(false) }
 
@@ -78,6 +79,7 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
             disabled = AppOps.isDisabled(pkg)
             inAllow = Prefs.allow().contains(pkg)
             inTaskClean = Prefs.taskClean().contains(pkg)
+            inBootAllow = Prefs.bootAllow().contains(pkg)
         }
     }
     LaunchedEffect(pkg) { refresh() }
@@ -106,7 +108,13 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
 
         // Thanox 顺序：后台启动 → 后台运行 → 任务清理 → 隐匿 → 受监视的应用 → 通知亮屏
         Section("配置项")
-        Item("后台启动", "允许选中的应用自启动、关联启动（设备未暴露自启 op，本版仅记录）", false, enabled = false) {}
+        Item("后台启动", "允许选中的应用自启动、关联启动（设备未暴露自启 op，此处仅记录为「自启允许」）", inBootAllow) { v ->
+            val b = Prefs.bootAllow()
+            if (v) b.add(pkg) else b.remove(pkg)
+            Prefs.setBootAllow(b)
+            inBootAllow = b.contains(pkg)
+            Stats.log("详情 后台启动(记录) ${pkg} -> $v"); status = "后台启动(记录) -> $v"
+        }
         Item("后台运行", "开启=允许其在后台运行并免清理（白名单）；关闭=不保护", inAllow) { v ->
             scope.launch {
                 withContext(Dispatchers.IO) {
