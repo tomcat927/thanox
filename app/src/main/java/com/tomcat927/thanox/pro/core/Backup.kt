@@ -26,6 +26,11 @@ object Backup {
         } catch (_: Throwable) {
             JSONArray()
         })
+        o.put("appsets", try {
+            JSONArray(Prefs.getStr(Prefs.KEY_APPSETS, "[]"))
+        } catch (_: Throwable) {
+            JSONArray()
+        })
         return o.toString(2)
     }
 
@@ -63,6 +68,7 @@ object Backup {
             }
             val prof = o.optJSONArray("profiles")
             if (prof != null) Prefs.putStr(Prefs.KEY_PROFILES, prof.toString())
+            o.optJSONArray("appsets")?.let { Prefs.putStr(Prefs.KEY_APPSETS, it.toString()) }
             true
         } catch (_: Throwable) {
             false
