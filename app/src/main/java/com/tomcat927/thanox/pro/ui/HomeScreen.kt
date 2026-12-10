@@ -131,7 +131,7 @@ fun HomeScreen(onTab: (Int) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { sub = "menu" }) { Text("☰", fontSize = 22.sp) }
+            TextButton(onClick = { onTab(4) }) { Text("☰", fontSize = 22.sp) }
             Spacer(Modifier.weight(1f))
             Box(Modifier.size(34.dp).clip(CircleShape).background(Color(0xFFE3E6F2)), contentAlignment = Alignment.Center) {
                 Text("◐", fontSize = 16.sp, color = Color(0xFF3A3F66))

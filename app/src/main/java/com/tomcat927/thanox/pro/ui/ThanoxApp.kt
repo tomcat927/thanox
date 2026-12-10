@@ -39,7 +39,7 @@ fun ThanoxApp() {
                     1 -> AppsScreen(onBack = { tab = 0 })
                     2 -> AutomationScreen()
                     3 -> LogsScreen()
-                    else -> SettingsScreen()
+                    else -> SettingsScreen(onNavigate = { tab = it })
                 }
             }
         }

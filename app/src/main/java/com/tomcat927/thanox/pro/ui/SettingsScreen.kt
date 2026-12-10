@@ -145,7 +145,21 @@ private fun SectionHeader(title: String) {
 }
 
 @Composable
-fun SettingsScreen() {
+private fun NavItem(title: String, summary: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable { onClick() }.padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, fontSize = 16.sp)
+            Text(summary, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text("›", fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
     val ctx = LocalContext.current
     var backend by remember { mutableStateOf("检测中…") }
     var ioText by remember { mutableStateOf("") }
@@ -179,6 +193,16 @@ fun SettingsScreen() {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("设置", fontSize = 30.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             TextButton(onClick = { showGuide = true }) { Text("使用指导") }
+        }
+
+        // ===== 功能入口（Thanox 汉堡=设置，子功能入口置于此）=====
+        SectionHeader("功能入口")
+        Card {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp)) {
+                NavItem("全部应用", "浏览 / 三方·系统筛选 / 应用集") { onNavigate(1) }
+                NavItem("自动化", "锁屏清理 · 划卡即停 · 场景") { onNavigate(2) }
+                NavItem("运行记录", "事件日志") { onNavigate(3) }
+            }
         }
 
         // ===== 通用 =====
