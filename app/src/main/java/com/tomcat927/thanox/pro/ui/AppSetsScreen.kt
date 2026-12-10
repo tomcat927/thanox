@@ -121,40 +121,44 @@ fun AppSetsScreen(onBack: () -> Unit) {
                                         TextButton(onClick = { AppSets.removeMember(g.name, pkg); reload() }) { Text("移除", fontSize = 12.sp) }
                                     }
                                 }
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
-                                    TextButton(onClick = { pickingFor = g.name }) { Text("添加应用", fontSize = 13.sp) }
-                                    TextButton(onClick = {
-                                        scope.launch {
-                                            val pk = g.pkgs.toList()
-                                            withContext(Dispatchers.IO) {
-                                                val s = Prefs.allow(); s.addAll(pk); Prefs.setAllow(s)
-                                                for (p in pk) {
-                                                    AppOps.setOp(p, "RUN_IN_BACKGROUND", "allow")
-                                                    AppOps.setOp(p, "RUN_ANY_IN_BACKGROUND", "allow")
-                                                    AppOps.setOp(p, "WAKE_LOCK", "allow")
-                                                    AppOps.setStandby(p, "active")
+                                Column(Modifier.padding(top = 6.dp)) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        TextButton(onClick = { pickingFor = g.name }) { Text("添加应用", fontSize = 13.sp) }
+                                        TextButton(onClick = {
+                                            scope.launch {
+                                                val pk = g.pkgs.toList()
+                                                withContext(Dispatchers.IO) {
+                                                    val s = Prefs.allow(); s.addAll(pk); Prefs.setAllow(s)
+                                                    for (p in pk) {
+                                                        AppOps.setOp(p, "RUN_IN_BACKGROUND", "allow")
+                                                        AppOps.setOp(p, "RUN_ANY_IN_BACKGROUND", "allow")
+                                                        AppOps.setOp(p, "WAKE_LOCK", "allow")
+                                                        AppOps.setStandby(p, "active")
+                                                    }
                                                 }
+                                                Stats.log("应用集[${g.name}] 允许后台 ${pk.size} 个"); status = "已允许后台 ${pk.size} 个"
                                             }
-                                            Stats.log("应用集[${g.name}] 允许后台 ${pk.size} 个"); status = "已允许后台 ${pk.size} 个"
-                                        }
-                                    }) { Text("允许后台", fontSize = 13.sp) }
-                                    TextButton(onClick = {
-                                        val t = Prefs.taskClean(); t.addAll(g.pkgs); Prefs.setTaskClean(t)
-                                        Stats.log("应用集[${g.name}] 任务清理 ${g.pkgs.size} 个"); status = "已加入任务清理 ${g.pkgs.size} 个"
-                                    }) { Text("任务清理", fontSize = 13.sp) }
-                                    TextButton(onClick = {
-                                        scope.launch {
-                                            withContext(Dispatchers.IO) { AppOps.forceStop(g.pkgs.toList()) }
-                                            Stats.log("应用集[${g.name}] 清理 ${g.pkgs.size} 个"); status = "已清理 ${g.pkgs.size} 个"
-                                        }
-                                    }) { Text("清理", fontSize = 13.sp) }
-                                    TextButton(onClick = {
-                                        scope.launch {
-                                            withContext(Dispatchers.IO) { for (p in g.pkgs) AppOps.suspendApp(p) }
-                                            Stats.log("应用集[${g.name}] 冻结 ${g.pkgs.size} 个"); status = "已冻结 ${g.pkgs.size} 个"
-                                        }
-                                    }) { Text("冻结", fontSize = 13.sp) }
-                                    TextButton(onClick = { AppSets.remove(g.name); expanded = null; reload() }) { Text("删除", fontSize = 13.sp) }
+                                        }) { Text("允许后台", fontSize = 13.sp) }
+                                        TextButton(onClick = {
+                                            val t = Prefs.taskClean(); t.addAll(g.pkgs); Prefs.setTaskClean(t)
+                                            Stats.log("应用集[${g.name}] 任务清理 ${g.pkgs.size} 个"); status = "已加入任务清理 ${g.pkgs.size} 个"
+                                        }) { Text("任务清理", fontSize = 13.sp) }
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        TextButton(onClick = {
+                                            scope.launch {
+                                                withContext(Dispatchers.IO) { AppOps.forceStop(g.pkgs.toList()) }
+                                                Stats.log("应用集[${g.name}] 清理 ${g.pkgs.size} 个"); status = "已清理 ${g.pkgs.size} 个"
+                                            }
+                                        }) { Text("清理", fontSize = 13.sp) }
+                                        TextButton(onClick = {
+                                            scope.launch {
+                                                withContext(Dispatchers.IO) { for (p in g.pkgs) AppOps.suspendApp(p) }
+                                                Stats.log("应用集[${g.name}] 冻结 ${g.pkgs.size} 个"); status = "已冻结 ${g.pkgs.size} 个"
+                                            }
+                                        }) { Text("冻结", fontSize = 13.sp) }
+                                        TextButton(onClick = { AppSets.remove(g.name); expanded = null; reload() }) { Text("删除", fontSize = 13.sp) }
+                                    }
                                 }
                             }
                         }
