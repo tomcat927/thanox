@@ -3,6 +3,8 @@ package com.tomcat927.thanox.pro.ui
 import android.content.pm.ApplicationInfo
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,6 +17,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -47,6 +51,8 @@ fun RecentAppsScreen(onBack: () -> Unit, onViewAll: () -> Unit) {
     val scope = rememberCoroutineScope()
     var rows by remember { mutableStateOf<List<AppEntry>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
+    var typeFilter by remember { mutableStateOf("三方") }
+    var sortBy by remember { mutableStateOf("默认") }
 
     suspend fun refresh() {
         val list = withContext(Dispatchers.IO) {
@@ -74,11 +80,25 @@ fun RecentAppsScreen(onBack: () -> Unit, onViewAll: () -> Unit) {
         Text("最近打开的应用", fontSize = 30.sp, fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
 
+        val shown = remember(rows, typeFilter, sortBy) {
+            val f = rows.filter { a -> when (typeFilter) { "系统" -> a.system; "全部" -> true; else -> !a.system } }
+            when (sortBy) {
+                "名称" -> f.sortedBy { it.label.lowercase() }
+                "包名" -> f.sortedBy { it.pkg }
+                else -> f
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            DropChip("▽", typeFilter, listOf("三方", "系统", "全部")) { typeFilter = it }
+            DropChip("≡", sortBy, listOf("默认", "名称", "包名")) { sortBy = it }
+        }
+
         if (loading) {
             Text("读取中…", fontSize = 13.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(16.dp))
         } else {
             LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
-                items(rows, key = { it.pkg }) { a ->
+                items(shown, key = { it.pkg }) { a ->
                     Row(
                         Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -108,5 +128,21 @@ fun RecentAppsScreen(onBack: () -> Unit, onViewAll: () -> Unit) {
             }
         }
         Button(onClick = onViewAll, modifier = Modifier.fillMaxWidth().padding(16.dp)) { Text("查看全部应用") }
+    }
+}
+
+@Composable
+private fun DropChip(prefix: String, current: String, options: List<String>, onPick: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    androidx.compose.foundation.layout.Box {
+        androidx.compose.foundation.layout.Box(
+            Modifier.clip(RoundedCornerShape(14.dp)).background(Color(0xFFE3E6F2))
+                .clickable { open = true }.padding(horizontal = 16.dp, vertical = 9.dp)
+        ) { Text("$prefix $current", fontSize = 14.sp, color = Color(0xFF3A3F66)) }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            options.forEach { o ->
+                DropdownMenuItem(text = { Text(o) }, onClick = { onPick(o); open = false })
+            }
+        }
     }
 }
