@@ -26,13 +26,25 @@ import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Autorenew
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.BlurOn
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Chat
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FormatListBulleted
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.OpenInNew
+import androidx.compose.material.icons.filled.Pets
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.PlayCircleFilled
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.SensorsOff
+import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -110,6 +122,11 @@ fun HomeScreen(onTab: (Int) -> Unit) {
     var stats by remember { mutableStateOf(HomeStats()) }
     var status by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
+
+    fun unsupported(label: String) {
+        status = "$label：需 Xposed，本版不支持"
+        android.widget.Toast.makeText(ctx, "「$label」需 Xposed，本版不支持", android.widget.Toast.LENGTH_SHORT).show()
+    }
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -217,20 +234,43 @@ fun HomeScreen(onTab: (Int) -> Unit) {
         // 隐私
         SectionCard("隐私") {
             val items = listOf(
-                Tile("隐匿", Icons.Filled.VisibilityOff, Color(0xFFE7D6F5), Color(0xFF6A1B9A), enabled = false),
-                Tile("权限管理", Icons.Filled.Security, Color(0xFFD6EAD8), Color(0xFF2E7D32)),
-                Tile("应用锁", Icons.Filled.Lock, Color(0xFFD3EBD6), Color(0xFF1B5E20), enabled = false),
-                Tile("卡片模糊", Icons.Filled.BlurOn, Color(0xFFF7D6E4), Color(0xFFAD1457), enabled = false)
+                Tile("隐匿", Icons.Filled.VisibilityOff, Color(0xFFEDE3F7), Color(0xFF7A4FB0), enabled = false),
+                Tile("权限管理", Icons.Filled.Security, Color(0xFFE6ECEF), Color(0xFF5A6B72)),
+                Tile("应用锁", Icons.Filled.Lock, Color(0xFFE1F2E3), Color(0xFF2E7D32), enabled = false),
+                Tile("卡片模糊", Icons.Filled.BlurOn, Color(0xFFFBE0EC), Color(0xFFC2185B), enabled = false),
+                Tile("隐私提醒", Icons.Filled.NotificationsActive, Color(0xFFF3ECDD), Color(0xFF9A7B3F), enabled = false),
+                Tile("关闭传感器", Icons.Filled.SensorsOff, Color(0xFFEDE3F7), Color(0xFF7A4FB0), enabled = false)
             )
             TileGrid(items) { label ->
                 when (label) {
                     "权限管理" -> sub = "perm"
-                    else -> {
-                        status = "$label：需 Xposed，本版不支持"
-                        android.widget.Toast.makeText(ctx, "「$label」需 Xposed，本版不支持", android.widget.Toast.LENGTH_SHORT).show()
-                    }
+                    else -> unsupported(label)
                 }
             }
+        }
+
+        // 拓展
+        SectionCard("拓展") {
+            val items = listOf(
+                Tile("移花接木", Icons.Filled.SwapHoriz, Color(0xFFFBE6DA), Color(0xFFBF6A3A), enabled = false),
+                Tile("情景模式", Icons.Filled.Bolt, Color(0xFFE3ECFB), Color(0xFF3F6FB0), enabled = false),
+                Tile("乖巧模式", Icons.Filled.Pets, Color(0xFFE7EBEF), Color(0xFF5F6B75), enabled = false),
+                Tile("唤醒锁拦截", Icons.Filled.ContentCut, Color(0xFFFBE0EA), Color(0xFFC2185B), enabled = false),
+                Tile("经典双开", Icons.Filled.ContentCopy, Color(0xFFE1F2E3), Color(0xFF2E7D32), enabled = false),
+                Tile("打开其他应用", Icons.Filled.OpenInNew, Color(0xFFF3ECDD), Color(0xFF9A7B3F), enabled = false),
+                Tile("后台保护", Icons.Filled.VerifiedUser, Color(0xFFE1F2E3), Color(0xFF2E7D32), enabled = false)
+            )
+            TileGrid(items) { label -> unsupported(label) }
+        }
+
+        // 通知中心
+        SectionCard("通知中心") {
+            val items = listOf(
+                Tile("通知亮屏", Icons.Filled.Notifications, Color(0xFFE3ECFB), Color(0xFF3F6FB0), enabled = false),
+                Tile("记录器", Icons.Filled.PlayCircleFilled, Color(0xFFEDE3F7), Color(0xFF7A4FB0), enabled = false),
+                Tile("微信代收", Icons.Filled.Chat, Color(0xFFE1F2E3), Color(0xFF2E7D32), enabled = false)
+            )
+            TileGrid(items) { label -> unsupported(label) }
         }
 
         if (status.isNotBlank()) Text(status, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
