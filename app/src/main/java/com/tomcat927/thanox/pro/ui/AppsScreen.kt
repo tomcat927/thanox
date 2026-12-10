@@ -55,9 +55,15 @@ fun AppsScreen(onBack: () -> Unit = {}) {
     var sortBy by remember { mutableStateOf("默认") }
     var detailPkg by remember { mutableStateOf<String?>(null) }
     var detailLabel by remember { mutableStateOf("") }
+    var showSets by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         apps = withContext(Dispatchers.IO) { AppOps.listLaunchable(ctx) }
+    }
+
+    if (showSets) {
+        AppSetsScreen(onBack = { showSets = false })
+        return
     }
 
     if (detailPkg != null) {
@@ -133,9 +139,7 @@ fun AppsScreen(onBack: () -> Unit = {}) {
         Box(
             Modifier.align(Alignment.BottomEnd).padding(20.dp)
                 .clip(RoundedCornerShape(16.dp)).background(Color(0xFFDDE3F5))
-                .clickable {
-                    android.widget.Toast.makeText(ctx, "「应用集」需模板系统/Xposed，本版不支持", android.widget.Toast.LENGTH_SHORT).show()
-                }
+                .clickable { showSets = true }
                 .padding(horizontal = 20.dp, vertical = 14.dp)
         ) { Text("应用集", fontSize = 14.sp, color = Color(0xFF3A3F66)) }
     }
