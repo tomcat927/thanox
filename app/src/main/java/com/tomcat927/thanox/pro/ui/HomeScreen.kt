@@ -234,12 +234,12 @@ fun HomeScreen(onTab: (Int) -> Unit) {
         // 隐私
         SectionCard("隐私") {
             val items = listOf(
-                Tile("隐匿", Icons.Filled.VisibilityOff, Color(0xFFEDE3F7), Color(0xFF7A4FB0), enabled = false),
+                Tile("隐匿", Icons.Filled.VisibilityOff, Color(0xFFEDE3F7), Color(0xFF7A4FB0)),
                 Tile("权限管理", Icons.Filled.Security, Color(0xFFE6ECEF), Color(0xFF5A6B72)),
-                Tile("应用锁", Icons.Filled.Lock, Color(0xFFE1F2E3), Color(0xFF2E7D32), enabled = false),
-                Tile("卡片模糊", Icons.Filled.BlurOn, Color(0xFFFBE0EC), Color(0xFFC2185B), enabled = false),
-                Tile("隐私提醒", Icons.Filled.NotificationsActive, Color(0xFFF3ECDD), Color(0xFF9A7B3F), enabled = false),
-                Tile("关闭传感器", Icons.Filled.SensorsOff, Color(0xFFEDE3F7), Color(0xFF7A4FB0), enabled = false)
+                Tile("应用锁", Icons.Filled.Lock, Color(0xFFE1F2E3), Color(0xFF2E7D32)),
+                Tile("卡片模糊", Icons.Filled.BlurOn, Color(0xFFFBE0EC), Color(0xFFC2185B)),
+                Tile("隐私提醒", Icons.Filled.NotificationsActive, Color(0xFFF3ECDD), Color(0xFF9A7B3F)),
+                Tile("关闭传感器", Icons.Filled.SensorsOff, Color(0xFFEDE3F7), Color(0xFF7A4FB0))
             )
             TileGrid(items) { label ->
                 when (label) {
@@ -252,13 +252,13 @@ fun HomeScreen(onTab: (Int) -> Unit) {
         // 拓展
         SectionCard("拓展") {
             val items = listOf(
-                Tile("移花接木", Icons.Filled.SwapHoriz, Color(0xFFFBE6DA), Color(0xFFBF6A3A), enabled = false),
-                Tile("情景模式", Icons.Filled.Bolt, Color(0xFFE3ECFB), Color(0xFF3F6FB0), enabled = false),
-                Tile("乖巧模式", Icons.Filled.Pets, Color(0xFFE7EBEF), Color(0xFF5F6B75), enabled = false),
-                Tile("唤醒锁拦截", Icons.Filled.ContentCut, Color(0xFFFBE0EA), Color(0xFFC2185B), enabled = false),
-                Tile("经典双开", Icons.Filled.ContentCopy, Color(0xFFE1F2E3), Color(0xFF2E7D32), enabled = false),
-                Tile("打开其他应用", Icons.Filled.OpenInNew, Color(0xFFF3ECDD), Color(0xFF9A7B3F), enabled = false),
-                Tile("后台保护", Icons.Filled.VerifiedUser, Color(0xFFE1F2E3), Color(0xFF2E7D32), enabled = false)
+                Tile("移花接木", Icons.Filled.SwapHoriz, Color(0xFFFBE6DA), Color(0xFFBF6A3A)),
+                Tile("情景模式", Icons.Filled.Bolt, Color(0xFFE3ECFB), Color(0xFF3F6FB0)),
+                Tile("乖巧模式", Icons.Filled.Pets, Color(0xFFE7EBEF), Color(0xFF5F6B75)),
+                Tile("唤醒锁拦截", Icons.Filled.ContentCut, Color(0xFFFBE0EA), Color(0xFFC2185B)),
+                Tile("经典双开", Icons.Filled.ContentCopy, Color(0xFFE1F2E3), Color(0xFF2E7D32)),
+                Tile("打开其他应用", Icons.Filled.OpenInNew, Color(0xFFF3ECDD), Color(0xFF9A7B3F)),
+                Tile("后台保护", Icons.Filled.VerifiedUser, Color(0xFFE1F2E3), Color(0xFF2E7D32))
             )
             TileGrid(items) { label -> unsupported(label) }
         }
@@ -266,9 +266,9 @@ fun HomeScreen(onTab: (Int) -> Unit) {
         // 通知中心
         SectionCard("通知中心") {
             val items = listOf(
-                Tile("通知亮屏", Icons.Filled.Notifications, Color(0xFFE3ECFB), Color(0xFF3F6FB0), enabled = false),
-                Tile("记录器", Icons.Filled.PlayCircleFilled, Color(0xFFEDE3F7), Color(0xFF7A4FB0), enabled = false),
-                Tile("微信代收", Icons.Filled.Chat, Color(0xFFE1F2E3), Color(0xFF2E7D32), enabled = false)
+                Tile("通知亮屏", Icons.Filled.Notifications, Color(0xFFE3ECFB), Color(0xFF3F6FB0)),
+                Tile("记录器", Icons.Filled.PlayCircleFilled, Color(0xFFEDE3F7), Color(0xFF7A4FB0)),
+                Tile("微信代收", Icons.Filled.Chat, Color(0xFFE1F2E3), Color(0xFF2E7D32))
             )
             TileGrid(items) { label -> unsupported(label) }
         }
