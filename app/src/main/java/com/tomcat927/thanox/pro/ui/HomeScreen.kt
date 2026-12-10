@@ -96,6 +96,7 @@ fun HomeScreen(onTab: (Int) -> Unit) {
             "freeze" -> AppToggleScreen("智能冻结", "freeze", onBack = { sub = null })
             "boot" -> AppToggleScreen("后台启动", "boot", onBack = { sub = null })
             "clean" -> AppToggleScreen("任务清理", "clean", onBack = { sub = null })
+            "recent" -> RecentAppsScreen(onBack = { sub = null }, onViewAll = { sub = null; onTab(1) })
             "perm" -> PermissionScreen(onBack = { sub = null })
             "running" -> RunningAppsScreen(onBack = { sub = null })
             "menu" -> MenuScreen(onSelect = { t -> sub = null; onTab(t) }, onBack = { sub = null })
@@ -204,6 +205,7 @@ fun HomeScreen(onTab: (Int) -> Unit) {
                     "智能冻结" -> showFreeze = true
                     "后台启动" -> sub = "boot"
                     "任务清理" -> sub = "clean"
+                    "最近打开" -> sub = "recent"
                     else -> onTab(1)
                 }
             }

@@ -15,6 +15,19 @@ object Recents {
         return set
     }
 
+    /** 最近任务包名（按出现顺序，去重；近似最近优先）。 */
+    fun orderedPackages(): List<String> {
+        val out = ArrayList<String>()
+        val seen = HashSet<String>()
+        val txt = Shell.exec("dumpsys activity recents")
+        val re = Regex("cmp=([A-Za-z0-9_.]+)/")
+        for (m in re.findAll(txt)) {
+            val p = m.groupValues[1]
+            if (seen.add(p)) out.add(p)
+        }
+        return out
+    }
+
     /** 当前前台包名。 */
     fun foregroundPkg(): String {
         val out = Shell.exec("dumpsys activity activities")
