@@ -1,6 +1,9 @@
 package com.tomcat927.thanox.pro.ui
 
+import android.content.pm.ApplicationInfo
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,56 +13,219 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tomcat927.thanox.pro.core.AppEntry
+import com.tomcat927.thanox.pro.core.AppOps
+import com.tomcat927.thanox.pro.core.AppSet
+import com.tomcat927.thanox.pro.core.AppSets
+import com.tomcat927.thanox.pro.core.Prefs
+import com.tomcat927.thanox.pro.core.Stats
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
-/**
- * 「应用集」页（只读空状态）。
- * Thanox 的应用集=把多个 App 分组统一套用规则；本版本尚未实现分组引擎，
- * 因此这里如实展示空状态，避免做成点了没反应的假入口。
- */
 @Composable
 fun AppSetsScreen(onBack: () -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var groups by remember { mutableStateOf<List<AppSet>>(emptyList()) }
+    var expanded by remember { mutableStateOf<String?>(null) }
+    var pickingFor by remember { mutableStateOf<String?>(null) }
+    var showCreate by remember { mutableStateOf(false) }
+    var newName by remember { mutableStateOf("") }
+    var status by remember { mutableStateOf("") }
+
+    fun reload() { groups = AppSets.load() }
+    LaunchedEffect(Unit) { reload() }
+
+    if (pickingFor != null) {
+        AppPicker(group = pickingFor!!, onBack = { pickingFor = null; reload() })
+        return
+    }
+
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text("←", fontSize = 22.sp) }
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = { newName = ""; showCreate = true }) { Text("＋ 新建") }
         }
         Text("应用集", fontSize = 30.sp, fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-        Text("把多个 App 分成一组，对整组统一套用白名单 / 清理 / 冻结规则",
+        Text("把多个 App 分成一组，对整组一键：允许后台 / 加入任务清理名单 / 立即清理",
             fontSize = 12.sp, color = Color(0xFF9AA0B4),
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
+        if (status.isNotBlank()) Text(status, fontSize = 12.sp, color = Color(0xFF6B5B95),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
 
-        Card(
-            Modifier.fillMaxWidth().padding(16.dp),
-            shape = RoundedCornerShape(20.dp)
-        ) {
-            Column(
-                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 36.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Box(
-                    Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFFEDEFF6)),
-                    contentAlignment = Alignment.Center
-                ) { Text("🗂", fontSize = 24.sp) }
-                Text("暂无应用集", fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                Text(
-                    "本版本尚未实现「应用集」分组引擎，因此这里为空。\n当前可在「后台运行 / 任务清理 / 后台启动」页对单个应用逐个设置。",
-                    fontSize = 12.sp, color = Color(0xFF9AA0B4), textAlign = TextAlign.Center
-                )
+        if (groups.isEmpty()) {
+            Card(Modifier.fillMaxWidth().padding(16.dp), shape = RoundedCornerShape(20.dp)) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 30.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("暂无应用集", fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                    Text("点右上「＋ 新建」创建分组，再「添加应用」。", fontSize = 12.sp, color = Color(0xFF9AA0B4))
+                }
+            }
+        } else {
+            LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
+                items(groups, key = { it.name }) { g ->
+                    val open = expanded == g.name
+                    Card(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), shape = RoundedCornerShape(18.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                            Row(Modifier.fillMaxWidth().clickable { expanded = if (open) null else g.name },
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(g.name, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                                    Text("${g.pkgs.size} 个应用", fontSize = 11.sp, color = Color(0xFF9AA0B4))
+                                }
+                                Text(if (open) "▾" else "▸", fontSize = 16.sp, color = Color(0xFF9AA0B4))
+                            }
+                            if (open) {
+                                Spacer(Modifier.size(6.dp))
+                                g.pkgs.toList().forEach { pkg ->
+                                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Box(Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFFEDEFF6)), contentAlignment = Alignment.Center) {
+                                            val ic = remember(pkg) { loadAppIcon(ctx, pkg) }
+                                            if (ic != null) Image(bitmap = ic, contentDescription = null, modifier = Modifier.size(28.dp))
+                                            else Text(pkg.take(1), fontSize = 14.sp)
+                                        }
+                                        Spacer(Modifier.width(10.dp))
+                                        Text(appLabel(ctx, pkg), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                        TextButton(onClick = { AppSets.removeMember(g.name, pkg); reload() }) { Text("移除", fontSize = 12.sp) }
+                                    }
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+                                    TextButton(onClick = { pickingFor = g.name }) { Text("添加应用", fontSize = 13.sp) }
+                                    TextButton(onClick = {
+                                        scope.launch {
+                                            val pk = g.pkgs.toList()
+                                            withContext(Dispatchers.IO) {
+                                                val s = Prefs.allow(); s.addAll(pk); Prefs.setAllow(s)
+                                                for (p in pk) {
+                                                    AppOps.setOp(p, "RUN_IN_BACKGROUND", "allow")
+                                                    AppOps.setOp(p, "RUN_ANY_IN_BACKGROUND", "allow")
+                                                    AppOps.setOp(p, "WAKE_LOCK", "allow")
+                                                    AppOps.setStandby(p, "active")
+                                                }
+                                            }
+                                            Stats.log("应用集[${g.name}] 允许后台 ${pk.size} 个"); status = "已允许后台 ${pk.size} 个"
+                                        }
+                                    }) { Text("允许后台", fontSize = 13.sp) }
+                                    TextButton(onClick = {
+                                        val t = Prefs.taskClean(); t.addAll(g.pkgs); Prefs.setTaskClean(t)
+                                        Stats.log("应用集[${g.name}] 任务清理 ${g.pkgs.size} 个"); status = "已加入任务清理 ${g.pkgs.size} 个"
+                                    }) { Text("任务清理", fontSize = 13.sp) }
+                                    TextButton(onClick = {
+                                        scope.launch {
+                                            withContext(Dispatchers.IO) { AppOps.forceStop(g.pkgs.toList()) }
+                                            Stats.log("应用集[${g.name}] 清理 ${g.pkgs.size} 个"); status = "已清理 ${g.pkgs.size} 个"
+                                        }
+                                    }) { Text("清理", fontSize = 13.sp) }
+                                    TextButton(onClick = { AppSets.remove(g.name); expanded = null; reload() }) { Text("删除", fontSize = 13.sp) }
+                                }
+                            }
+                        }
+                    }
+                }
+                item { Spacer(Modifier.size(20.dp)) }
             }
         }
     }
+
+    if (showCreate) {
+        AlertDialog(
+            onDismissRequest = { showCreate = false },
+            title = { Text("新建应用集") },
+            text = { OutlinedTextField(value = newName, onValueChange = { newName = it }, label = { Text("名称") }, singleLine = true) },
+            confirmButton = {
+                TextButton(onClick = {
+                    val ok = AppSets.create(newName)
+                    showCreate = false
+                    if (ok) { reload(); status = "已创建「${newName.trim()}」" }
+                    else status = "名称无效或已存在"
+                }) { Text("创建") }
+            },
+            dismissButton = { TextButton(onClick = { showCreate = false }) { Text("取消") } }
+        )
+    }
+}
+
+@Composable
+private fun AppPicker(group: String, onBack: () -> Unit) {
+    val ctx = LocalContext.current
+    var apps by remember { mutableStateOf<List<AppEntry>>(emptyList()) }
+    var query by remember { mutableStateOf("") }
+    var members by remember { mutableStateOf<Set<String>>(emptySet()) }
+
+    LaunchedEffect(Unit) {
+        apps = withContext(Dispatchers.IO) { AppOps.listLaunchable(ctx) }
+        members = AppSets.load().firstOrNull { it.name == group }?.pkgs?.toSet() ?: emptySet()
+    }
+    val shown = remember(apps, query) {
+        if (query.isBlank()) apps else apps.filter { it.label.contains(query, true) || it.pkg.contains(query, true) }
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onBack) { Text("←", fontSize = 22.sp) }
+            Text("「$group」选择应用", fontSize = 15.sp, modifier = Modifier.padding(start = 6.dp))
+        }
+        OutlinedTextField(value = query, onValueChange = { query = it }, label = { Text("搜索") }, singleLine = true,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp))
+        LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
+            items(shown, key = { it.pkg }) { a ->
+                val checked = members.contains(a.pkg)
+                Row(Modifier.fillMaxWidth().clickable {
+                        if (checked) { AppSets.removeMember(group, a.pkg); members = members - a.pkg }
+                        else { AppSets.addMember(group, a.pkg); members = members + a.pkg }
+                    }.padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = checked, onCheckedChange = {
+                        if (it) { AppSets.addMember(group, a.pkg); members = members + a.pkg }
+                        else { AppSets.removeMember(group, a.pkg); members = members - a.pkg }
+                    })
+                    Box(Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFFEDEFF6)), contentAlignment = Alignment.Center) {
+                        val ic = remember(a.pkg) { loadAppIcon(ctx, a.pkg) }
+                        if (ic != null) Image(bitmap = ic, contentDescription = null, modifier = Modifier.size(30.dp))
+                        else Text(a.label.take(1), fontSize = 15.sp)
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Text(a.label, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+private fun appLabel(ctx: android.content.Context, pkg: String): String {
+    return try {
+        val pm = ctx.packageManager
+        val ai = pm.getApplicationInfo(pkg, 0)
+        pm.getApplicationLabel(ai).toString()
+    } catch (_: Throwable) { pkg }
 }
