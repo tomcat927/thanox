@@ -21,10 +21,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AcUnit
+import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Autorenew
+import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.BlurOn
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.FormatListBulleted
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PlayArrow
@@ -142,16 +145,16 @@ fun HomeScreen(onTab: (Int) -> Unit) {
         // 状态卡：CPU 环 + Mem/Swap 环
         Card(modifier = Modifier.fillMaxWidth().clickable { showStats = true }, shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(18.dp),
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Ring(stats.cpu / 100f, Color(0xFF3B3F8F), 116.dp, 14.dp, "${stats.cpu}%", "CPU")
-                Spacer(Modifier.size(18.dp))
-                DoubleRing(stats.memPct / 100f, stats.swapPct / 100f, 118.dp)
-                Spacer(Modifier.size(14.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Ring(stats.cpu / 100f, Color(0xFF3B3F8F), 104.dp, 9.dp, "${stats.cpu}%", "CPU")
+                Spacer(Modifier.size(12.dp))
+                DoubleRing(stats.memPct / 100f, stats.swapPct / 100f, 106.dp)
+                Spacer(Modifier.size(10.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Legend(Color(0xFF7C5BFF), "Mem ${stats.memPct}%")
-                    Text("(可用 ${stats.availGb})", fontSize = 11.sp, color = Color(0xFF9AA0B4))
+                    Text("(可用 ${stats.availGb})", fontSize = 10.sp, color = Color(0xFF9AA0B4), maxLines = 1)
                     Legend(Color(0xFF6B5B95), "Swap ${stats.swapPct}%")
                 }
             }
@@ -180,10 +183,10 @@ fun HomeScreen(onTab: (Int) -> Unit) {
         // 加速
         SectionCard("加速") {
             val items = listOf(
-                Tile("一键加速", Icons.Filled.PlayArrow, Color(0xFFCDEBD3), Color(0xFF2E7D32)),
-                Tile("后台启动", Icons.Filled.Refresh, Color(0xFFF7D6D6), Color(0xFFC0392B)),
+                Tile("一键加速", Icons.Filled.Android, Color(0xFFCDEBD3), Color(0xFF2E7D32)),
+                Tile("后台启动", Icons.Filled.Block, Color(0xFFF7D6D6), Color(0xFFC0392B)),
                 Tile("后台运行", Icons.Filled.Autorenew, Color(0xFFCCE7E3), Color(0xFF00796B)),
-                Tile("任务清理", Icons.Filled.Delete, Color(0xFFE7D6F5), Color(0xFF7B1FA2)),
+                Tile("任务清理", Icons.Filled.FormatListBulleted, Color(0xFFE7D6F5), Color(0xFF7B1FA2)),
                 Tile("智能冻结", Icons.Filled.AcUnit, Color(0xFFD6E5F7), Color(0xFF1565C0)),
                 Tile("最近打开", Icons.Filled.History, Color(0xFFF7E6C8), Color(0xFFB26A00)),
                 Tile("查看全部应用", Icons.Filled.Apps, Color(0xFFF5F0C8), Color(0xFF9E8A00))
@@ -307,9 +310,9 @@ private data class Tile(val label: String, val icon: ImageVector, val bg: Color,
 @Composable
 private fun Legend(color: Color, text: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(10.dp).clip(CircleShape).background(color))
-        Spacer(Modifier.size(6.dp))
-        Text(text, fontSize = 12.sp, color = Color(0xFF3A3F66))
+        Box(Modifier.size(9.dp).clip(CircleShape).background(color))
+        Spacer(Modifier.size(5.dp))
+        Text(text, fontSize = 11.sp, color = Color(0xFF3A3F66), maxLines = 1)
     }
 }
 
