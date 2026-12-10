@@ -3,8 +3,10 @@ package com.tomcat927.thanox.pro.ui
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,42 +14,58 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BatteryChargingFull
+import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.FormatListBulleted
+import androidx.compose.material.icons.filled.Handyman
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.SettingsBackupRestore
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.text.font.FontWeight
 import com.tomcat927.thanox.pro.core.Backup
+import com.tomcat927.thanox.pro.core.Prefs
 import com.tomcat927.thanox.pro.core.Rules
 import com.tomcat927.thanox.pro.core.Shell
 import com.tomcat927.thanox.pro.core.ShizukuManager
 import com.tomcat927.thanox.pro.core.Stats
-import com.tomcat927.thanox.pro.core.Prefs
 import com.tomcat927.thanox.pro.core.UpdateManager
 import com.tomcat927.thanox.pro.core.UpdateDownloadManager
 import android.app.DownloadManager
-import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -72,6 +90,15 @@ private fun copyToClipboard(ctx: Context, text: String) {
 }
 
 private val Faded = Color(0xFFB6BCCB)
+private val IconBg = Color(0xFFE3EAF6)
+private val IconTint = Color(0xFF3A5BA0)
+
+@Composable
+private fun IconBadge(icon: ImageVector) {
+    Box(Modifier.size(34.dp).clip(RoundedCornerShape(9.dp)).background(IconBg), contentAlignment = Alignment.Center) {
+        Icon(icon, contentDescription = null, tint = IconTint, modifier = Modifier.size(20.dp))
+    }
+}
 
 @Composable
 private fun SwitchRow(title: String, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
@@ -82,10 +109,13 @@ private fun SwitchRow(title: String, checked: Boolean, enabled: Boolean = true, 
     }
 }
 
-/** 带说明的开关行（Thanox 设置页样式：标题 + 说明 + 右侧开关）。 */
+/** 带图标 + 说明的开关行（Thanox 设置页样式）。 */
 @Composable
-private fun SettingSwitch(title: String, summary: String, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+private fun SettingSwitch(icon: ImageVector, title: String, summary: String, checked: Boolean,
+                          enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconBadge(icon)
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f).padding(end = 10.dp)) {
             Text(title, fontSize = 16.sp, color = if (enabled) MaterialTheme.colorScheme.onSurface else Faded)
             Text(summary, fontSize = 11.sp, color = Faded)
@@ -94,10 +124,12 @@ private fun SettingSwitch(title: String, summary: String, checked: Boolean, enab
     }
 }
 
-/** 纯说明行（禁用，带 ›），用于本版不支持的入口。 */
+/** 带图标 + 说明的纯说明行（禁用，带 ›），用于本版不支持的入口。 */
 @Composable
-private fun DisabledRow(title: String, summary: String = "") {
+private fun DisabledRow(icon: ImageVector, title: String, summary: String = "") {
     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconBadge(icon)
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f).padding(end = 10.dp)) {
             Text(title, fontSize = 16.sp, color = Faded)
             if (summary.isNotBlank()) Text(summary, fontSize = 11.sp, color = Faded)
@@ -165,13 +197,14 @@ fun SettingsScreen() {
         }
         Card {
             Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)) {
-                SettingSwitch("尽力省电", "暂停后台启动记录、权限访问记录、隐匿记录，以尽可能节省系统资源和电量", eco) { v ->
+                DisabledRow(Icons.Filled.Tune, "功能开关", "本版在各功能页直接开关")
+                SettingSwitch(Icons.Filled.BatteryChargingFull, "尽力省电", "暂停后台启动记录、权限访问记录、隐匿记录，以尽可能节省系统资源和电量", eco) { v ->
                     eco = v; Prefs.putBool(Prefs.KEY_ECO_SAVER, v)
-                    if (!v) Stats.log("尽力省电已关闭"); msg = ""
+                    if (!v) Stats.log("尽力省电已关闭")
                 }
-                SettingSwitch("应用稳定性维护", "防止因禁用/干扰应用组件导致的应用或系统崩溃（需 Xposed，本版不支持）", false, enabled = false) {}
-                SettingSwitch("全局白名单", "内置：系统、电话、媒体等核心应用默认受保护（不可关闭）", true, enabled = false) {}
-                DisabledRow("恢复工具", "见下方「数据 / 迁移」导入导出")
+                SettingSwitch(Icons.Filled.Shield, "应用稳定性维护", "防止因禁用/干扰应用组件导致的应用或系统崩溃（需 Xposed，本版不支持）", false, enabled = false) {}
+                SettingSwitch(Icons.Filled.FormatListBulleted, "全局白名单", "内置：系统、电话、媒体等核心应用默认受保护（不可关闭）", true, enabled = false) {}
+                DisabledRow(Icons.Filled.SettingsBackupRestore, "恢复工具", "见下方「数据 / 迁移」导入导出")
                 Row(
                     Modifier.fillMaxWidth().clickable {
                         copyToClipboard(ctx, "https://github.com/tomcat927/thanox/issues")
@@ -179,6 +212,8 @@ fun SettingsScreen() {
                     }.padding(vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    IconBadge(Icons.Filled.Flag)
+                    Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text("反馈", fontSize = 16.sp)
                         Text("复制 GitHub Issues 地址", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -193,10 +228,10 @@ fun SettingsScreen() {
         SectionHeader("策略")
         Card {
             Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)) {
-                SettingSwitch("启用自动配置", "为新安装的 App 自动应用模板配置（需模板系统，本版不支持）", false, enabled = false) {}
-                SettingSwitch("显示通知", "当自动应用模板后显示通知（需模板系统，本版不支持）", false, enabled = false) {}
-                DisabledRow("模板设置", "基础功能（本版不支持）")
-                DisabledRow("配置模板", "本版不支持")
+                SettingSwitch(Icons.Filled.Handyman, "启用自动配置", "为新安装的 App 自动应用模板配置（需模板系统，本版不支持）", false, enabled = false) {}
+                SettingSwitch(Icons.Filled.Notifications, "显示通知", "当自动应用模板后显示通知（需模板系统，本版不支持）", false, enabled = false) {}
+                DisabledRow(Icons.Filled.Tune, "模板设置", "基础功能（本版不支持）")
+                DisabledRow(Icons.Filled.FormatListBulleted, "配置模板", "本版不支持")
             }
         }
 
