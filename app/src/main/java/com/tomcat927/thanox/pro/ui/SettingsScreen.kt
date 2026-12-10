@@ -3,6 +3,7 @@ package com.tomcat927.thanox.pro.ui
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,11 +14,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -27,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -67,12 +71,45 @@ private fun copyToClipboard(ctx: Context, text: String) {
     cm.setPrimaryClip(ClipData.newPlainText("thanox", text))
 }
 
+private val Faded = Color(0xFFB6BCCB)
+
 @Composable
-private fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, fontSize = 14.sp, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onChange)
+private fun SwitchRow(title: String, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, fontSize = 15.sp, color = if (enabled) MaterialTheme.colorScheme.onSurface else Faded,
+            modifier = Modifier.weight(1f))
+        Switch(checked = checked, enabled = enabled, onCheckedChange = onChange)
     }
+}
+
+/** 带说明的开关行（Thanox 设置页样式：标题 + 说明 + 右侧开关）。 */
+@Composable
+private fun SettingSwitch(title: String, summary: String, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(end = 10.dp)) {
+            Text(title, fontSize = 16.sp, color = if (enabled) MaterialTheme.colorScheme.onSurface else Faded)
+            Text(summary, fontSize = 11.sp, color = Faded)
+        }
+        Switch(checked = checked, enabled = enabled, onCheckedChange = onChange)
+    }
+}
+
+/** 纯说明行（禁用，带 ›），用于本版不支持的入口。 */
+@Composable
+private fun DisabledRow(title: String, summary: String = "") {
+    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(end = 10.dp)) {
+            Text(title, fontSize = 16.sp, color = Faded)
+            if (summary.isNotBlank()) Text(summary, fontSize = 11.sp, color = Faded)
+        }
+        Text("›", fontSize = 18.sp, color = Faded)
+    }
+}
+
+@Composable
+private fun SectionHeader(title: String) {
+    Text(title, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 6.dp, bottom = 2.dp))
 }
 
 @Composable
@@ -89,6 +126,9 @@ fun SettingsScreen() {
     var autoChk by remember { mutableStateOf(UpdateManager.isAuto(ctx)) }
     var directUp by remember { mutableStateOf(UpdateManager.isDirect(ctx)) }
     var notifUp by remember { mutableStateOf(UpdateManager.isNotif(ctx)) }
+    var eco by remember { mutableStateOf(Prefs.getBool(Prefs.KEY_ECO_SAVER, false)) }
+    var showGuide by remember { mutableStateOf(false) }
+    var toast by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
         backend = withContext(Dispatchers.IO) { backendLabelText() }
@@ -102,14 +142,68 @@ fun SettingsScreen() {
 
     Column(
         modifier = Modifier.fillMaxSize().padding(12.dp).verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Text("设置", fontSize = 30.sp, fontWeight = FontWeight.Bold)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("设置", fontSize = 30.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            TextButton(onClick = { showGuide = true }) { Text("使用指导") }
+        }
 
-        Text("更新", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-
+        // ===== 通用 =====
+        SectionHeader("通用")
         Card {
-            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                Text("执行后端：$backend", fontSize = 14.sp)
+                Spacer(Modifier.height(6.dp))
+                Button(onClick = {
+                    if (!ShizukuManager.hasPermission()) {
+                        ShizukuManager.requestPermission { backend = backendLabelText() }
+                    }
+                    backend = backendLabelText()
+                }) { Text("请求 Shizuku 授权 / 刷新") }
+            }
+        }
+        Card {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)) {
+                SettingSwitch("尽力省电", "暂停后台启动记录、权限访问记录、隐匿记录，以尽可能节省系统资源和电量", eco) { v ->
+                    eco = v; Prefs.putBool(Prefs.KEY_ECO_SAVER, v)
+                    if (!v) Stats.log("尽力省电已关闭"); msg = ""
+                }
+                SettingSwitch("应用稳定性维护", "防止因禁用/干扰应用组件导致的应用或系统崩溃（需 Xposed，本版不支持）", false, enabled = false) {}
+                SettingSwitch("全局白名单", "内置：系统、电话、媒体等核心应用默认受保护（不可关闭）", true, enabled = false) {}
+                DisabledRow("恢复工具", "见下方「数据 / 迁移」导入导出")
+                Row(
+                    Modifier.fillMaxWidth().clickable {
+                        copyToClipboard(ctx, "https://github.com/tomcat927/thanox/issues")
+                        toast = "已复制反馈地址到剪贴板"
+                    }.padding(vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("反馈", fontSize = 16.sp)
+                        Text("复制 GitHub Issues 地址", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Text("›", fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (toast.isNotBlank()) Text(toast, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(bottom = 6.dp))
+            }
+        }
+
+        // ===== 策略 =====
+        SectionHeader("策略")
+        Card {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)) {
+                SettingSwitch("启用自动配置", "为新安装的 App 自动应用模板配置（需模板系统，本版不支持）", false, enabled = false) {}
+                SettingSwitch("显示通知", "当自动应用模板后显示通知（需模板系统，本版不支持）", false, enabled = false) {}
+                DisabledRow("模板设置", "基础功能（本版不支持）")
+                DisabledRow("配置模板", "本版不支持")
+            }
+        }
+
+        // ===== 更新 =====
+        SectionHeader("更新")
+        Card {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("应用更新", fontSize = 15.sp)
                 SwitchRow("自动检查更新", autoChk) { v -> autoChk = v; UpdateManager.setBool(ctx, UpdateManager.KEY_AUTO, v) }
                 SwitchRow("更新直连（绕过系统代理）", directUp) { v -> directUp = v; UpdateManager.setBool(ctx, UpdateManager.KEY_DIRECT, v) }
@@ -164,25 +258,10 @@ fun SettingsScreen() {
             }
         }
 
-        Text("通用", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-
+        // ===== 数据 / 迁移 =====
+        SectionHeader("数据 / 迁移")
         Card {
-            Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                Text("执行后端：$backend", fontSize = 14.sp)
-                Spacer(Modifier.height(6.dp))
-                Button(onClick = {
-                    if (!ShizukuManager.hasPermission()) {
-                        ShizukuManager.requestPermission { backend = backendLabelText() }
-                    }
-                    backend = backendLabelText()
-                }) { Text("请求 Shizuku 授权 / 刷新") }
-            }
-        }
-
-        Text("数据 / 迁移", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-
-        Card {
-            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("导入 / 导出", fontSize = 15.sp)
                 Text(
                     "导出当前压名单+设置+场景为 JSON；或粘贴 JSON 后导入。",
@@ -225,13 +304,30 @@ fun SettingsScreen() {
         }
 
         Card {
-            Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                Text("Thanox v0.11.0", fontSize = 15.sp)
+            Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                Text("Thanox v0.12.0", fontSize = 15.sp)
                 Text("github.com/tomcat927/thanox", fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("纯 GitHub Actions 构建 · 无本地 Android 环境", fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+    }
+
+    if (showGuide) {
+        AlertDialog(
+            onDismissRequest = { showGuide = false },
+            title = { Text("使用指导") },
+            text = {
+                Text(
+                    "1. 授权 Shizuku 或 root（通用 → 请求授权）。\n" +
+                        "2. 首页「一键加速」清理后台第三方进程。\n" +
+                        "3. 各开关页「加入压名单」= 划卡/清理时清后台。\n" +
+                        "4. 应用详情可对单个应用设后台/冻结/停用。\n" +
+                        "5. 隐匿/应用稳定性维护/模板等需 Xposed 的能力本版不支持。"
+                )
+            },
+            confirmButton = { TextButton(onClick = { showGuide = false }) { Text("知道了") } }
+        )
     }
 }

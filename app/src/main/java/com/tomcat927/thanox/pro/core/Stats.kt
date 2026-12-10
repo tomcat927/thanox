@@ -9,6 +9,7 @@ object Stats {
 
     fun log(msg: String) {
         try {
+            if (Prefs.getBool(Prefs.KEY_ECO_SAVER, false)) return
             val arr = JSONArray(Prefs.getStr(Prefs.KEY_STATS, "[]"))
             arr.put(JSONObject().put("t", System.currentTimeMillis()).put("m", msg))
             while (arr.length() > MAX) arr.remove(0)
