@@ -51,6 +51,7 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
     var standby by remember { mutableStateOf(false) }
     var suspended by remember { mutableStateOf(false) }
     var disabled by remember { mutableStateOf(false) }
+    var inRestricted by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
     var confirmDisable by remember { mutableStateOf(false) }
 
@@ -63,6 +64,7 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
             standby = b.contains("restricted") || b.trim().contains("45")
             suspended = AppOps.isSuspended(pkg)
             disabled = AppOps.isDisabled(pkg)
+            inRestricted = Prefs.restricted().contains(pkg)
         }
     }
     LaunchedEffect(pkg) { refresh() }
@@ -126,6 +128,17 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
             }
         }
 
+        Item("后台启动", "允许自启动 / 关联启动（本版仅记录，设备未暴露自启 op）", false, enabled = false) {}
+        Item("任务清理", "清除最近任务后同时清理后台（加入压名单 / 划卡即停）", inRestricted) { v ->
+            val r = Prefs.restricted()
+            if (v) r.add(pkg) else r.remove(pkg)
+            Prefs.setRestricted(r)
+            Stats.log("详情 任务清理 ${pkg} -> $v"); status = "任务清理 -> $v"; refresh()
+        }
+        Item("隐匿", "隐私伪装（需 Xposed，本版不支持）", false, enabled = false) {}
+        Item("受监视的应用", "应用使用权限时提醒（需 Xposed，本版不支持）", false, enabled = false) {}
+        Item("通知亮屏", "收到通知时亮屏（需 Xposed，本版不支持）", false, enabled = false) {}
+
         Section("操作")
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = {
@@ -178,7 +191,7 @@ private fun Section(title: String) {
 }
 
 @Composable
-private fun Item(title: String, summary: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun Item(title: String, summary: String, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -187,6 +200,6 @@ private fun Item(title: String, summary: String, checked: Boolean, onChange: (Bo
             Text(title, fontSize = 16.sp)
             Text(summary, fontSize = 11.sp, color = Color(0xFF9AA0B4))
         }
-        Switch(checked = checked, onCheckedChange = onChange)
+        Switch(checked = checked, enabled = enabled, onCheckedChange = onChange)
     }
 }
