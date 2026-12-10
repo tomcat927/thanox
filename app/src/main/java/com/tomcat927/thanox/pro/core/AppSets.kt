@@ -14,7 +14,8 @@ object AppSets {
             val arr = JSONArray(Prefs.getStr(Prefs.KEY_APPSETS, "[]"))
             for (i in 0 until arr.length()) {
                 val o = arr.optJSONObject(i) ?: continue
-                val name = o.optString("name", "").ifBlank { continue }
+                val name = o.optString("name", "")
+                if (name.isBlank()) continue
                 val set = HashSet<String>()
                 val pa = o.optJSONArray("pkgs")
                 if (pa != null) for (j in 0 until pa.length()) set.add(pa.optString(j))
