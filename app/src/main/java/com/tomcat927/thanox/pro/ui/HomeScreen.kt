@@ -214,16 +214,18 @@ fun HomeScreen(onTab: (Int) -> Unit) {
         // 隐私
         SectionCard("隐私") {
             val items = listOf(
-                Tile("隐匿", Icons.Filled.VisibilityOff, Color(0xFFE7D6F5), Color(0xFF6A1B9A)),
+                Tile("隐匿", Icons.Filled.VisibilityOff, Color(0xFFE7D6F5), Color(0xFF6A1B9A), enabled = false),
                 Tile("权限管理", Icons.Filled.Security, Color(0xFFD6EAD8), Color(0xFF2E7D32)),
-                Tile("应用锁", Icons.Filled.Lock, Color(0xFFD3EBD6), Color(0xFF1B5E20)),
-                Tile("卡片模糊", Icons.Filled.BlurOn, Color(0xFFF7D6E4), Color(0xFFAD1457))
+                Tile("应用锁", Icons.Filled.Lock, Color(0xFFD3EBD6), Color(0xFF1B5E20), enabled = false),
+                Tile("卡片模糊", Icons.Filled.BlurOn, Color(0xFFF7D6E4), Color(0xFFAD1457), enabled = false)
             )
             TileGrid(items) { label ->
                 when (label) {
                     "权限管理" -> sub = "perm"
-                    "应用锁" -> onTab(1)
-                    else -> status = "$label：需 Xposed，本版不支持"
+                    else -> {
+                        status = "$label：需 Xposed，本版不支持"
+                        android.widget.Toast.makeText(ctx, "「$label」需 Xposed，本版不支持", android.widget.Toast.LENGTH_SHORT).show()
+                    }
                 }
             }
         }
@@ -281,16 +283,20 @@ private fun TileGrid(items: List<Tile>, onClick: (String) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         items.chunked(4).forEach { row ->
             Row(Modifier.fillMaxWidth()) {
-                row.forEach { (label, icon, bg, fg) ->
+                row.forEach { tile ->
                     Column(
-                        modifier = Modifier.weight(1f).clickable { onClick(label) },
+                        modifier = Modifier.weight(1f).clickable { onClick(tile.label) },
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Box(
-                            modifier = Modifier.size(56.dp).clip(CircleShape).background(bg),
+                            modifier = Modifier.size(56.dp).clip(CircleShape)
+                                .background(if (tile.enabled) tile.bg else Color(0xFFEDEFF6)),
                             contentAlignment = Alignment.Center
-                        ) { Icon(icon, contentDescription = label, tint = fg, modifier = Modifier.size(28.dp)) }
-                        Text(label, fontSize = 12.sp, textAlign = TextAlign.Center,
+                        ) { Icon(tile.icon, contentDescription = tile.label,
+                            tint = if (tile.enabled) tile.fg else Color(0xFFB6BCCB),
+                            modifier = Modifier.size(28.dp)) }
+                        Text(tile.label, fontSize = 12.sp, textAlign = TextAlign.Center,
+                            color = if (tile.enabled) Color.Unspecified else Color(0xFFB6BCCB),
                             modifier = Modifier.padding(top = 6.dp), maxLines = 2)
                     }
                 }
@@ -299,7 +305,7 @@ private fun TileGrid(items: List<Tile>, onClick: (String) -> Unit) {
         }
     }
 }
-private data class Tile(val label: String, val icon: ImageVector, val bg: Color, val fg: Color)
+private data class Tile(val label: String, val icon: ImageVector, val bg: Color, val fg: Color, val enabled: Boolean = true)
 
 // 修正 TileGrid 的类型：用 4 元组
 @Composable
