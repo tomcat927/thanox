@@ -26,6 +26,7 @@ object Prefs {
     const val KEY_ECO_SAVER = "eco_saver_enabled"   // 尽力省电：暂停运行记录
     const val KEY_APPSETS = "appsets_json"           // 应用集（分组）
     const val KEY_APPLOCK_PIN = "applock_pin"        // 应用锁 PIN（默认 1234）
+    const val KEY_APPLOCK_LOCAL = "applock_local"    // 应用锁本地名单（供前台服务判断）
     const val KEY_SCENES_MASTER = "scenes_master_enabled"  // 情景模式总开关
     const val KEY_UPDATE_MANIFEST = "update_manifest_url"
 
@@ -71,5 +72,13 @@ object Prefs {
 
     fun setBootAllow(s: Set<String>) {
         sp.edit().putStringSet(KEY_BOOT_ALLOW, s.toHashSet()).apply()
+    }
+
+    /** 应用锁本地名单（可变副本）。 */
+    fun applockLocal(): MutableSet<String> =
+        (sp.getStringSet(KEY_APPLOCK_LOCAL, emptySet()) ?: emptySet()).toMutableSet()
+
+    fun setApplockLocal(s: Set<String>) {
+        sp.edit().putStringSet(KEY_APPLOCK_LOCAL, s.toHashSet()).apply()
     }
 }

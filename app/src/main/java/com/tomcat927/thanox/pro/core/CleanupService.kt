@@ -16,6 +16,7 @@ import android.os.IBinder
 import android.os.Looper
 import androidx.core.content.ContextCompat
 import com.tomcat927.thanox.pro.MainActivity
+import com.tomcat927.thanox.pro.LockActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -136,6 +137,7 @@ class CleanupService : Service() {
                     if (fg.isNotBlank() && fg != lastFg) {
                         lastFg = fg
                         runProfilesForeground(fg)
+                        maybeLock(fg)
                     }
                 } catch (_: Throwable) {
                 }
@@ -144,9 +146,32 @@ class CleanupService : Service() {
         }
     }
 
+    // ---- 应用锁：前台被锁应用 → 弹锁屏 ----
+    private fun maybeLock(fg: String) {
+        try {
+            if (fg == packageName) return
+            val locked = Prefs.applockLocal()
+            if (!locked.contains(fg)) return
+            val until = Prefs.getStr("applock_unlock_" + fg, "").toLongOrNull() ?: 0L
+            if (System.currentTimeMillis() < until) return
+            val i = Intent(this, LockActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            i.putExtra("pkg", fg)
+            i.putExtra("label", appLabelOf(fg))
+            startActivity(i)
+            Stats.log("应用锁 弹锁屏 $fg")
+        } catch (t: Throwable) {
+            Stats.log("应用锁 弹锁屏失败: ${t.message}")
+        }
+    }
+
+    private fun appLabelOf(pkg: String): String = try {
+        val pm = packageManager
+        pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+    } catch (_: Throwable) { pkg }
+
     // ---- 清理 ----
-    private fun doCleanup(reason: String) {
-        val n = Rules.cleanBackground()
+    private fun doCleanup(reason: String) {        val n = Rules.cleanBackground()
         Stats.log("[$reason] 已清理 $n 个后台应用（白名单保留）")
         updateNotif("最近清理 $n 个（$reason）")
     }

@@ -74,8 +74,7 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit) {
                 "clean" -> Prefs.taskClean()
                 "boot" -> Prefs.bootAllow()
                 "freeze" -> Prefs.allow()
-                "applock" -> Shell.runSu("cat /data/system/thanox/applock_block 2>/dev/null")
-                    .lineSequence().map { it.trim() }.filter { it.isNotBlank() && !it.startsWith("(") }.toHashSet()
+                "applock" -> Prefs.applockLocal()
                 "wakelock" -> Shell.runSu("cat /data/system/thanox/wakelock_block 2>/dev/null")
                     .lineSequence().map { it.trim() }.filter { it.isNotBlank() && !it.startsWith("(") }.toHashSet()
                 "permnotify" -> Shell.runSu("cat /data/system/thanox/perm_notify 2>/dev/null")
@@ -192,7 +191,8 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit) {
                                 } else if (mode == "boot") {
                                     val b = Prefs.bootAllow(); if (v) b.add(a.pkg) else b.remove(a.pkg); Prefs.setBootAllow(b)
                                 } else if (mode == "applock") {
-                                    // 应用锁名单：整体重写 /data/system/thanox/applock_block（root）
+                                    // 本地名单（供前台服务判断）+ /data/system 名单（供 Xposed 冷启动拦截）
+                                    val local = Prefs.applockLocal(); if (v) local.add(a.pkg) else local.remove(a.pkg); Prefs.setApplockLocal(local)
                                     val finalOn = states.filter { it.value }.keys
                                     val cmd = buildString {
                                         append("mkdir -p /data/system/thanox; : > /data/system/thanox/applock_block; ")

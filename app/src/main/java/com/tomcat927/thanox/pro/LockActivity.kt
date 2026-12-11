@@ -51,6 +51,7 @@ class LockActivity : ComponentActivity() {
     @Composable
     private fun LockScreen(appLabel: String, onUnlocked: () -> Unit) {
         val ctx = LocalContext.current
+        val pkg = intent.getStringExtra("pkg") ?: ""
         var pin by remember { mutableStateOf("") }
         var msg by remember { mutableStateOf("") }
         val fr = remember { FocusRequester() }
@@ -84,6 +85,7 @@ class LockActivity : ComponentActivity() {
                 val expect = Prefs.getStr(Prefs.KEY_APPLOCK_PIN, "1234")
                 if (pin == expect) {
                     Stats.log("应用锁 解锁成功")
+                    if (pkg.isNotBlank()) Prefs.putStr("applock_unlock_" + pkg, (System.currentTimeMillis() + 60_000).toString())
                     Toast.makeText(ctx, "解锁成功", Toast.LENGTH_SHORT).show()
                     onUnlocked()
                 } else {
