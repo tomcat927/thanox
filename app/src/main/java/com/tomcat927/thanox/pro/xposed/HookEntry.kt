@@ -24,6 +24,7 @@ class HookEntry : IXposedHookLoadPackage {
                 NotifWakeHook.install(lpparam.classLoader)
                 ProcStartObserver.install(lpparam.classLoader)
                 WakelockBlockHook.install(lpparam.classLoader)
+                PermNotifyHook.install(lpparam.classLoader)
             }
         } catch (t: Throwable) {
             XposedBridge.log(t)
@@ -231,6 +232,69 @@ object WakelockBlockHook {
             val pms = XposedHelpers.findClass("com.android.server.power.PowerManagerService", cl)
             XposedBridge.hookAllMethods(pms, "acquireWakeLockInternal", cb)
             XposedBridge.log("[Thanox] WakelockBlockHook installed")
+        } catch (t: Throwable) {
+            XposedBridge.log(t)
+        }
+    }
+}
+
+/**
+ * 权限访问提醒：hook AppOpsService.noteOperation / startOperation，监控名单应用的敏感权限使用并记录提醒。
+ * 名单 /data/system/thanox/perm_notify（每行包名，或 "*" 表示全部；默认空=惰性）。
+ */
+object PermNotifyHook {
+    @Volatile private var lastRead = 0L
+    @Volatile private var set: Set<String> = emptySet()
+    private val cnt = java.util.concurrent.atomic.AtomicInteger(0)
+
+    private fun refresh() {
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastRead > 3000) {
+            lastRead = now
+            set = try {
+                val f = java.io.File("/data/system/thanox/perm_notify")
+                if (f.exists() && f.canRead()) f.readLines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.toSet() else emptySet()
+            } catch (_: Throwable) { emptySet() }
+        }
+    }
+
+    private fun monitored(pkg: String): Boolean =
+        set.contains("*") || set.contains(pkg)
+
+    private fun sensitive(op: String): Boolean =
+        Regex("CAMERA|AUDIO|LOCATION|CONTACT|SMS|CALL|MICROPHONE|CLIPBOARD|RECORD|BODY_SENSORS|READ_|WRITE_")
+            .containsMatchIn(op.uppercase())
+
+    private fun opName(code: Int): String =
+        runCatching {
+            val cls = Class.forName("android.app.AppOpsManager")
+            cls.getMethod("opToName", Integer.TYPE).invoke(null, code) as? String
+        }.getOrNull() ?: "op#$code"
+
+    fun install(cl: ClassLoader) {
+        val cb = object : XC_MethodHook() {
+            override fun beforeHookedMethod(param: MethodHookParam) {
+                try {
+                    refresh()
+                    if (set.isEmpty()) return
+                    val pkgRe = Regex("^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z0-9_]+)+$")
+                    val pkg = param.args.filterIsInstance<String>().firstOrNull { pkgRe.matches(it) && !it.contains("*") } ?: return
+                    if (!monitored(pkg)) return
+                    val code = param.args.filterIsInstance<Int>().firstOrNull { it in 0..300 } ?: return
+                    val name = opName(code)
+                    if (!sensitive(name)) return
+                    if (cnt.incrementAndGet() <= 200) {
+                        XposedBridge.log("[Thanox] perm-use: $pkg op=$name")
+                    }
+                } catch (_: Throwable) {
+                }
+            }
+        }
+        try {
+            val aos = XposedHelpers.findClass("com.android.server.appop.AppOpsService", cl)
+            XposedBridge.hookAllMethods(aos, "noteOperation", cb)
+            XposedBridge.hookAllMethods(aos, "startOperation", cb)
+            XposedBridge.log("[Thanox] PermNotifyHook installed")
         } catch (t: Throwable) {
             XposedBridge.log(t)
         }

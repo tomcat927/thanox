@@ -118,6 +118,7 @@ fun HomeScreen(onTab: (Int) -> Unit) {
             "protect" -> AppToggleScreen("后台保护", "run", onBack = { sub = null })
             "applock" -> AppToggleScreen("应用锁", "applock", onBack = { sub = null })
             "wakelock" -> AppToggleScreen("唤醒锁拦截", "wakelock", onBack = { sub = null })
+            "permnotify" -> AppToggleScreen("隐私提醒", "permnotify", onBack = { sub = null })
             "perm" -> PermissionScreen(onBack = { sub = null })
             "running" -> RunningAppsScreen(onBack = { sub = null })
             "menu" -> MenuScreen(onSelect = { t -> sub = null; onTab(t) }, onBack = { sub = null })
@@ -251,6 +252,7 @@ fun HomeScreen(onTab: (Int) -> Unit) {
                 when (label) {
                     "权限管理" -> sub = "perm"
                     "应用锁" -> sub = "applock"
+                    "隐私提醒" -> sub = "permnotify"
                     else -> unsupported(label)
                 }
             }
