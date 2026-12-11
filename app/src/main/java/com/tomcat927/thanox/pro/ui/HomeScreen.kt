@@ -93,6 +93,7 @@ private data class HomeStats(
     val memPct: Int = 0,
     val availGb: String = "-",
     val swapPct: Int = 0,
+    val swapAvailGb: String = "-",
     val running: Int = 0,
     val restricted: Int = 0
 )
@@ -178,10 +179,11 @@ fun HomeScreen(onTab: (Int) -> Unit) {
                 Spacer(Modifier.size(12.dp))
                 DoubleRing(stats.memPct / 100f, stats.swapPct / 100f, 106.dp)
                 Spacer(Modifier.size(10.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Legend(Color(0xFF7C5BFF), "Mem ${stats.memPct}%")
                     Text("(可用 ${stats.availGb})", fontSize = 10.sp, color = Color(0xFF9AA0B4), maxLines = 1)
                     Legend(Color(0xFF6B5B95), "Swap ${stats.swapPct}%")
+                    Text("(可用 ${stats.swapAvailGb})", fontSize = 10.sp, color = Color(0xFF9AA0B4), maxLines = 1)
                 }
             }
         }
@@ -459,7 +461,7 @@ private fun DoubleRing(mem: Float, swap: Float, box: Dp) {
 }
 
 private fun readStats(context: Context): HomeStats {
-    var memPct = 0; var availGb = "-"; var swapPct = 0
+    var memPct = 0; var availGb = "-"; var swapPct = 0; var swapAvailGb = "-"
     try {
         val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         val m = ActivityManager.MemoryInfo()
@@ -471,7 +473,7 @@ private fun readStats(context: Context): HomeStats {
         val mi = Shell.exec("cat /proc/meminfo")
         fun kb(key: String): Long = Regex("$key:\\s+(\\d+)").find(mi)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
         val st = kb("SwapTotal"); val sf = kb("SwapFree")
-        if (st > 0) swapPct = ((st - sf) * 100 / st).toInt()
+        if (st > 0) { swapPct = ((st - sf) * 100 / st).toInt(); swapAvailGb = String.format("%.1f GB", sf / 1024.0 / 1024.0) }
     } catch (_: Throwable) {}
     // CPU：两次采样 /proc/stat
     var cpu = 0
@@ -503,7 +505,7 @@ private fun readStats(context: Context): HomeStats {
     } catch (_: Throwable) {}
     var restricted = 0
     try { restricted = Prefs.allow().size } catch (_: Throwable) {}
-    return HomeStats(cpu, memPct, availGb, swapPct, running, restricted)
+    return HomeStats(cpu, memPct, availGb, swapPct, swapAvailGb, running, restricted)
 }
 
 private fun topRunningIcons(ctx: android.content.Context): List<ImageBitmap> {
