@@ -22,6 +22,7 @@ class HookEntry : IXposedHookLoadPackage {
             XposedBridge.log("[Thanox] hook loaded in ${lpparam.packageName} (pid=${android.os.Process.myPid()})")
             if (lpparam.packageName == "android") {
                 NotifWakeHook.install(lpparam.classLoader)
+                ProcStartObserver.install(lpparam.classLoader)
             }
         } catch (t: Throwable) {
             XposedBridge.log(t)
@@ -68,5 +69,44 @@ object NotifWakeHook {
         // 兜底：字段 mContext
         runCatching { XposedHelpers.getObjectField(thisObj, "mContext") as? Context }.getOrNull()?.let { return it }
         return null
+    }
+}
+
+/**
+ * 自启拦截·第一步：进程启动观测（只读，仅打日志）。
+ * Hook ProcessList.startProcessLocked 全重载，扫描参数里的 ProcessRecord（取 processName）
+ * 与 HostingRecord（取 mType: activity/broadcast/service/contentprovider），用于摸清自启来源。
+ * 纯反射 + try/catch，不改变任何行为，零崩溃风险。
+ */
+object ProcStartObserver {
+    fun install(cl: ClassLoader) {
+        val cb = object : XC_MethodHook() {
+            override fun afterHookedMethod(param: MethodHookParam) {
+                try {
+                    var pkg: String? = null
+                    var type: String = ""
+                    for (a in param.args) {
+                        if (a == null) continue
+                        val cn = a.javaClass.name
+                        if (cn.endsWith("ProcessRecord")) {
+                            pkg = runCatching { XposedHelpers.getObjectField(a, "processName") as? String }.getOrNull()
+                        } else if (cn.endsWith("HostingRecord")) {
+                            type = runCatching { XposedHelpers.getObjectField(a, "mType") as? String }.getOrNull() ?: ""
+                        }
+                    }
+                    if (pkg != null && (type == "broadcast" || type == "service" || type == "contentprovider")) {
+                        XposedBridge.log("[Thanox] proc-start bg: $pkg type=$type")
+                    }
+                } catch (_: Throwable) {
+                }
+            }
+        }
+        try {
+            val pl = XposedHelpers.findClass("com.android.server.am.ProcessList", cl)
+            XposedBridge.hookAllMethods(pl, "startProcessLocked", cb)
+            XposedBridge.log("[Thanox] ProcStartObserver installed")
+        } catch (t: Throwable) {
+            XposedBridge.log(t)
+        }
     }
 }
