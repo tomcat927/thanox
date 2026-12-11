@@ -161,3 +161,7 @@ github.tornaco.android.thanos.pro | enabled=1  ← 官方 Thanox
 ## 受监视的应用 可见提醒（2026-12-11）
 - PermNotifyHook 命中「watch_apps 中的应用使用敏感权限」时，从 system_server 发系统通知「受监视：<pkg> 使用了敏感权限 <op>」（HIGh 频道 thanox_watch，按 pkg 15s 节流）。
 - 真机验证（bd6e7d6b, vb76）：watch_apps=maps 打开地图 → 日志 `remind posted: com.google.android.apps.maps FINE_LOCATION`；dumpsys notification 有 pkg=android channel=thanox_watch；通知栏截图显示「受监视：com.google.android.apps... 使用了敏感权限 FINE_LOCATION」。
+
+## 微信代收 来源分类（2026-12-11）
+- NotifLog.entries() 结构化(pkg/title/text)；WeChatCollectScreen 增加来源筛选 chips 全部/微信(com.tencent.mm)/其他 + 计数 + 微信绿色来源标签；列表按来源过滤。
+- 真机验证（bd6e7d6b, vb77）：通知监听授予后 chips 显示「全部 200 / 微信 0 / 其他 200」，列表来源标签(clash/shell 归其他)；截图确认。微信桶由真实 com.tencent.mm 通知填充（同一 pkg 判定）。
