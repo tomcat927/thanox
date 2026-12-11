@@ -123,6 +123,7 @@ fun HomeScreen(onTab: (Int) -> Unit) {
             "hideapps" -> AppToggleScreen("隐匿", "hideapps", onBack = { sub = null })
             "wechat" -> WeChatCollectScreen(onBack = { sub = null })
             "openapp" -> OpenOtherAppScreen(onBack = { sub = null })
+            "dualapp" -> DualAppScreen(onBack = { sub = null })
             "perm" -> PermissionScreen(onBack = { sub = null })
             "running" -> RunningAppsScreen(onBack = { sub = null })
             "menu" -> MenuScreen(onSelect = { t -> sub = null; onTab(t) }, onBack = { sub = null })
@@ -281,6 +282,7 @@ fun HomeScreen(onTab: (Int) -> Unit) {
                     "后台保护" -> sub = "protect"
                     "唤醒锁拦截" -> sub = "wakelock"
                     "打开其他应用" -> sub = "openapp"
+                    "经典双开" -> sub = "dualapp"
                     else -> unsupported(label)
                 }
             }
