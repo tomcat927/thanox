@@ -79,3 +79,9 @@ github.tornaco.android.thanos.pro | enabled=1  ← 官方 Thanox
 ## 通知亮屏 可控开关（2026-12-11）
 - hook 读 `/data/system/thanox/notif_wake`（默认开）；Home「通知中心→通知亮屏」磁贴弹窗开关，经 root 写入该文件。
 - 门控真机验证：`notif_wake=0` 屏灭发通知仍 Asleep（不亮）；`notif_wake=1` 屏灭发通知 Asleep→Awake（点亮）。
+
+## 应用锁（禁止打开）hook 完成（2026-12-11）
+- 复用 ProcessList.startProcessLocked：名单 `/data/system/thanox/applock_block` 内应用**任何来源（含 top-activity 冷启动）**均 setResult(null) 阻断。
+- App：首页「隐私→应用锁」磁贴 → AppToggleScreen(applock) 开关列表，经 root 重写该文件。
+- 真机验证：锁住本应用 + force-stop + `am start` → pid 空、日志 `blocked applock: com.tomcat927.thanox.pro type=top-activity setResult=true`；清空后正常打开（pid 存在）。
+- UI 写文件验证：在「应用锁」页开启「123云盘」→ `applock_block` = com.mfcloudcalculate.networkdisk。
