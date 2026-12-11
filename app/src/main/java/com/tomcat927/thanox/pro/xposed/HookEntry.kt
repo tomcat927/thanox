@@ -279,6 +279,40 @@ object PermNotifyHook {
         Regex("CAMERA|AUDIO|LOCATION|CONTACT|SMS|CALL|MICROPHONE|CLIPBOARD|RECORD|BODY_SENSORS|READ_|WRITE_")
             .containsMatchIn(op.uppercase())
 
+    @Volatile private var appCtx: android.content.Context? = null
+    private val lastNotif = java.util.HashMap<String, Long>()
+
+    private fun ctxOf(o: Any?): android.content.Context? {
+        appCtx?.let { return it }
+        if (o == null) return null
+        val c = runCatching { XposedHelpers.callMethod(o, "getContext") as? android.content.Context }.getOrNull()
+            ?: runCatching { XposedHelpers.getObjectField(o, "mContext") as? android.content.Context }.getOrNull()
+        appCtx = c
+        return c
+    }
+
+    private fun remind(ctx: android.content.Context, pkg: String, op: String) {
+        synchronized(lastNotif) {
+            val now = System.currentTimeMillis()
+            val last = lastNotif[pkg] ?: 0L
+            if (now - last < 15000) return
+            lastNotif[pkg] = now
+        }
+        try {
+            val nm = ctx.getSystemService(android.app.NotificationManager::class.java) ?: return
+            val ch = "thanox_watch"
+            if (android.os.Build.VERSION.SDK_INT >= 26) {
+                runCatching { nm.createNotificationChannel(android.app.NotificationChannel(ch, "受监视提醒", android.app.NotificationManager.IMPORTANCE_HIGH)) }
+            }
+            val b = if (android.os.Build.VERSION.SDK_INT >= 26) android.app.Notification.Builder(ctx, ch) else android.app.Notification.Builder(ctx)
+            b.setContentTitle("受监视：$pkg").setContentText("使用了敏感权限 $op").setSmallIcon(android.R.drawable.ic_dialog_alert).setAutoCancel(true)
+            nm.notify(("wt_" + pkg).hashCode(), b.build())
+            XposedBridge.log("[Thanox] remind posted: $pkg $op")
+        } catch (t: Throwable) {
+            XposedBridge.log(t)
+        }
+    }
+
     private fun opName(code: Int): String =
         runCatching {
             val cls = Class.forName("android.app.AppOpsManager")
@@ -316,9 +350,10 @@ object PermNotifyHook {
                     val code = ints.firstOrNull { it in 0..300 } ?: return
                     val name = opName(code)
                     if (!sensitive(name)) return
+                    runCatching { record(pkg, name) }
+                    if (watch.contains(pkg)) ctxOf(param.thisObject)?.let { runCatching { remind(it, pkg, name) } }
                     if (cnt.incrementAndGet() <= 2000) {
                         XposedBridge.log("[Thanox] perm-use: $pkg op=$name")
-                        record(pkg, name)
                     }
                 } catch (_: Throwable) {
                 }
