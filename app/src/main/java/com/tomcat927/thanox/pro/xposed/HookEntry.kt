@@ -87,20 +87,29 @@ object ProcStartObserver {
                     val n = seen.incrementAndGet()
                     var pkg: String? = null
                     var type: String = "?"
+                    var hr: String = ""
                     for (a in param.args) {
                         if (a == null) continue
                         val cn = a.javaClass.name
-                        if (cn.endsWith("ProcessRecord")) {
-                            pkg = runCatching { XposedHelpers.getObjectField(a, "processName") as? String }.getOrNull()
-                        } else if (cn.endsWith("HostingRecord")) {
-                            type = runCatching { XposedHelpers.getObjectField(a, "mType") as? String }.getOrNull() ?: "?"
+                        when {
+                            cn == "android.content.pm.ApplicationInfo" ->
+                                pkg = pkg ?: runCatching { XposedHelpers.getObjectField(a, "packageName") as? String }.getOrNull()
+                            cn.endsWith("ProcessRecord") ->
+                                pkg = pkg ?: runCatching { XposedHelpers.getObjectField(a, "processName") as? String }.getOrNull()?.substringBefore(":")
+                            cn.endsWith("HostingRecord") -> {
+                                hr = runCatching { a.toString() }.getOrNull() ?: ""
+                                type = runCatching { XposedHelpers.callMethod(a, "getType") as? String }.getOrNull()
+                                    ?: runCatching { XposedHelpers.getObjectField(a, "mType") as? String }.getOrNull()
+                                    ?: runCatching { XposedHelpers.getObjectField(a, "type") as? String }.getOrNull()
+                                    ?: "?"
+                            }
                         }
                     }
-                    if (pkg != null && n <= 120) {
-                        XposedBridge.log("[Thanox] proc-start: $pkg type=$type")
-                    } else if (pkg == null && n <= 15) {
-                        val names = param.args.joinToString(",") { it?.javaClass?.simpleName ?: "null" }
-                        XposedBridge.log("[Thanox] proc-start args: $names")
+                    if (pkg == null && param.args.isNotEmpty() && param.args[0] is String) {
+                        pkg = (param.args[0] as String).substringBefore(":")
+                    }
+                    if (pkg != null && n <= 100) {
+                        XposedBridge.log("[Thanox] proc-start: $pkg type=$type hr=$hr")
                     }
                 } catch (_: Throwable) {
                 }
