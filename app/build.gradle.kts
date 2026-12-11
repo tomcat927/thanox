@@ -66,5 +66,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
     implementation("dev.rikka.shizuku:api:13.1.5")
     implementation("dev.rikka.shizuku:provider:13.1.5")
+    // Xposed 模块 API（与官方同源：Thanox 仓库自带 xposed-api-82.jar），仅编译期
+    compileOnly(files("libs/xposed-api-82.jar"))
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

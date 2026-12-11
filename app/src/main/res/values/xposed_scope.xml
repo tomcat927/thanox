@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- LSPosed 作用域建议：默认仅本应用（安全验证），确认稳定后再扩展到 android(system_server) 或具体目标包 -->
+    <string-array name="xposed_scope">
+        <item>com.tomcat927.thanox.pro</item>
+    </string-array>
+</resources>
