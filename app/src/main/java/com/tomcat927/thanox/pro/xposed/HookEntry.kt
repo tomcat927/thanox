@@ -256,20 +256,24 @@ object PermNotifyHook {
     @Volatile private var lastRead = 0L
     @Volatile private var set: Set<String> = emptySet()
     private val cnt = java.util.concurrent.atomic.AtomicInteger(0)
+    @Volatile private var watch: Set<String> = emptySet()
+
+    private fun readSet(path: String): Set<String> = try {
+        val f = java.io.File(path)
+        if (f.exists() && f.canRead()) f.readLines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.toSet() else emptySet()
+    } catch (_: Throwable) { emptySet() }
 
     private fun refresh() {
         val now = SystemClock.elapsedRealtime()
         if (now - lastRead > 3000) {
             lastRead = now
-            set = try {
-                val f = java.io.File("/data/system/thanox/perm_notify")
-                if (f.exists() && f.canRead()) f.readLines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.toSet() else emptySet()
-            } catch (_: Throwable) { emptySet() }
+            set = readSet("/data/system/thanox/perm_notify")
+            watch = readSet("/data/system/thanox/watch_apps")
         }
     }
 
     private fun monitored(pkg: String): Boolean =
-        set.contains("*") || set.contains(pkg)
+        set.contains("*") || set.contains(pkg) || watch.contains(pkg)
 
     private fun sensitive(op: String): Boolean =
         Regex("CAMERA|AUDIO|LOCATION|CONTACT|SMS|CALL|MICROPHONE|CLIPBOARD|RECORD|BODY_SENSORS|READ_|WRITE_")
@@ -307,7 +311,7 @@ object PermNotifyHook {
                         XposedBridge.log("[Thanox] appops-call ${param.method?.name} pkg=$pkg ints=$ints")
                     }
                     refresh()
-                    if (set.isEmpty() || pkg == null) return
+                    if ((set.isEmpty() && watch.isEmpty()) || pkg == null) return
                     if (!monitored(pkg)) return
                     val code = ints.firstOrNull { it in 0..300 } ?: return
                     val name = opName(code)

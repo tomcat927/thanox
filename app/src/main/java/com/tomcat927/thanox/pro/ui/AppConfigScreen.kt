@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tomcat927.thanox.pro.core.AppOps
 import com.tomcat927.thanox.pro.core.Prefs
+import com.tomcat927.thanox.pro.core.Shell
 import com.tomcat927.thanox.pro.core.Stats
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -57,6 +58,7 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
     var inAllow by remember { mutableStateOf(false) }
     var inTaskClean by remember { mutableStateOf(false) }
     var inBootAllow by remember { mutableStateOf(false) }
+    var inWatch by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
     var confirmDisable by remember { mutableStateOf(false) }
 
@@ -100,6 +102,7 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
             inAllow = Prefs.allow().contains(pkg)
             inTaskClean = Prefs.taskClean().contains(pkg)
             inBootAllow = Prefs.bootAllow().contains(pkg)
+            inWatch = try { Shell.runSu("grep -qxF '$pkg' /data/system/thanox/watch_apps 2>/dev/null && echo 1 || echo 0").contains("1") } catch (_: Throwable) { false }
         }
     }
     LaunchedEffect(pkg) { refresh() }
@@ -167,7 +170,16 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
             Stats.log("详情 任务清理 ${pkg} -> $v"); status = "任务清理 -> $v"
         }
         DisabledInfo("隐匿", "隐私伪装（需 Xposed，本版不支持）")
-        DisabledInfo("受监视的应用", "应用使用某些权限时发出提醒（需 Xposed，本版不支持）")
+        Item("受监视的应用", "应用使用敏感权限(相机/定位/通讯录等)时记录提醒（Xposed）", inWatch) { v ->
+            scope.launch {
+                withContext(Dispatchers.IO) {
+                    if (v) Shell.runSu("mkdir -p /data/system/thanox; touch /data/system/thanox/watch_apps; grep -qxF '$pkg' /data/system/thanox/watch_apps || echo $pkg >> /data/system/thanox/watch_apps; chmod 644 /data/system/thanox/watch_apps")
+                    else Shell.runSu("touch /data/system/thanox/watch_apps; grep -vxF '$pkg' /data/system/thanox/watch_apps > /data/system/thanox/watch_apps.tmp 2>/dev/null; mv /data/system/thanox/watch_apps.tmp /data/system/thanox/watch_apps; chmod 644 /data/system/thanox/watch_apps")
+                }
+                inWatch = v
+                Stats.log("详情 受监视 ${pkg} -> $v"); status = "受监视 -> $v"
+            }
+        }
         DisabledInfo("通知亮屏", "收到通知时亮屏（需 Xposed，本版不支持）")
 
         Section("高级 AppOps")
