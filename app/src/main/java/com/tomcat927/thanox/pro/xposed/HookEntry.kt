@@ -210,12 +210,10 @@ object WakelockBlockHook {
             override fun beforeHookedMethod(param: MethodHookParam) {
                 try {
                     refresh()
-                    var pkg = runCatching { param.args.getOrNull(3) as? String }.getOrNull()
+                    val pkgRe = Regex("^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z0-9_]+)+$")
+                    var pkg = param.args.filterIsInstance<String>()
+                        .firstOrNull { pkgRe.matches(it) && !it.contains("*") }
                     val tag = runCatching { param.args.getOrNull(2) as? String }.getOrNull() ?: ""
-                    if (pkg.isNullOrBlank()) {
-                        // 兜底：从 String 参数里挑像包名的
-                        pkg = param.args.filterIsInstance<String>().firstOrNull { it.contains(".") && !it.contains(" ") }
-                    }
                     val n = cnt.incrementAndGet()
                     if (n <= 30 && pkg != null) {
                         XposedBridge.log("[Thanox] wake-check: pkg=$pkg tag=$tag block=${set.contains(pkg)}")
