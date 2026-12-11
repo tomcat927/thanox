@@ -54,6 +54,12 @@
 | 设置页（通用/策略 分组） | 🟡 | 已换 Thanox 分组+行首图标：★顶部「功能入口」(全部应用/自动化/运行记录) + 通用(执行后端/功能开关/尽力省电真开关/应用稳定性维护/全局白名单/恢复工具/反馈) + 策略(启用自动配置/显示通知/模板设置/配置模板)；左上汉堡=直接进设置(Thanox式)；不可实现项禁用并标注 |
 | 推送代收 / 隐私伪装 / 深度 hook 能力 | ❌ | 需 Xposed |
 
+## Xposed 模块（真 hook，参考官方 Thanox Apache-2.0）
+| 功能 | 状态 | 说明 |
+|---|---|---|
+| 通知亮屏 | ✅ | system_server hook `NotificationManagerService.enqueueNotification*`，屏灭收通知→`PowerManager.wakeUp`；真机验证 `Asleep→Awake`，日志 `notif -> wake screen` |
+| 自启拦截 | ✅ | hook `ProcessList.startProcessLocked`，命中「包在黑名单 且 来源∈broadcast/service/content provider」→ `setResult(null)` 阻断；真机验证进程未起 + 日志 `blocked autostart … setResult=true`；黑名单 `/data/system/thanox/autostart_block`（默认空=惰性） |
+
 ## 结论
 - **功能对齐 ≈ 45–55%**；**主页面视觉相似 ≈ 75–85%**；**总体“复刻”≈ 55–65%**。
 - 自 v0.12 起采用 **Thanox 白名单(allow) 模型**：`后台运行` 开关=加入白名单（允许后台/免清理）；一键加速/锁屏清理=清理全部后台第三方、白名单豁免；`任务清理`=独立“任务清理名单”（划卡强停）；`后台启动`=仅记录。

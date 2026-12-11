@@ -69,3 +69,9 @@ github.tornaco.android.thanos.pro | enabled=1  ← 官方 Thanox
   `proc-start: com.android.deskclock type=broadcast`、`...com.android.inputmethod.latin type=service`
 - 纯 after-hook 只读日志（前 100 条限流），零行为改变、零崩溃
 - 下一步（第二步·拦截）：命中「包在黑名单 且 type∈{broadcast,service,content provider}」→ beforeHook `setResult(null)` 阻断进程启动；黑名单来自文件（默认空=完全惰性，安全）；再真机验证某 App 被阻止自启
+
+## 自启拦截·第二步（真拦截）完成（2026-12-11）
+- 根因：system_server(uid1000) 因 SELinux 读不到 `/data/local/tmp` → 黑名单静默为空。改读 `/data/system/thanox/autostart_block` 解决。
+- 拦截逻辑：`ProcessList.startProcessLocked` beforeHook，`dataOf()` 兼容两种重载（ApplicationInfo / ProcessRecord.info.packageName）取包名，`HostingRecord.getType()` 取来源；命中「黑名单 + broadcast/service/content provider」→ `setResult(null)`。
+- 真机验证（红米 bd6e7d6b）：`am force-stop` 本应用 + root 发 `BOOT_COMPLETED -f 0x20` → 进程未被拉起（pid 空）+ 日志 `[Thanox] blocked autostart: com.tomcat927.thanox.pro type=broadcast setResult=true`。
+- 清空黑名单后 App 正常启动（pid 存在），确认默认惰性、安全。
