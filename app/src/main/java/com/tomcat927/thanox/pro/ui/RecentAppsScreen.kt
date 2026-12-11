@@ -92,6 +92,8 @@ fun RecentAppsScreen(onBack: () -> Unit, onViewAll: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             DropChip("▽", typeFilter, listOf("三方", "系统", "全部")) { typeFilter = it }
             DropChip("≡", sortBy, listOf("默认", "名称", "包名")) { sortBy = it }
+            Spacer(Modifier.weight(1f))
+            Text("共 ${shown.size} 个", fontSize = 12.sp, color = Color(0xFF9AA0B4))
         }
 
         if (loading) {
