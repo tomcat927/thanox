@@ -207,3 +207,8 @@ github.tornaco.android.thanos.pro | enabled=1  ← 官方 Thanox
 ## 设置页 分组头/间距优化（2026-12-11）
 - SectionHeader 字号13/中黑/上间距16下6，分块更清晰（Thanox 风格）；功能入口 6 行(新增 通知亮屏(按应用))带图标徽章。
 - 真机（bd6e7d6b, vb86）截图：功能入口/Xposed 功能状态 分组清晰，6 行图标 + 箭头。
+
+## 打开其他应用 + launch 兜底（2026-12-11）
+- 新增 OpenOtherAppScreen：应用选择器(搜索)，点选即拉起该应用；拓展「打开其他应用」磁贴接入。
+- AppOps.launch 增强：getLaunchIntentForPackage 为 null 时用 monkey 兜底拉起（解决红米 queryIntentActivities 受限、pm 回退列表中部分应用拉起失败）。
+- 真机（bd6e7d6b, vb88）：打开其他应用 → 点 123云盘 → top=com.mfcloudcalculate.networkdisk/.activity.LauncherActivity, pid 12300（拉起成功）。
