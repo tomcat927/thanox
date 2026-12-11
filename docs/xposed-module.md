@@ -85,3 +85,8 @@ github.tornaco.android.thanos.pro | enabled=1  ← 官方 Thanox
 - App：首页「隐私→应用锁」磁贴 → AppToggleScreen(applock) 开关列表，经 root 重写该文件。
 - 真机验证：锁住本应用 + force-stop + `am start` → pid 空、日志 `blocked applock: com.tomcat927.thanox.pro type=top-activity setResult=true`；清空后正常打开（pid 存在）。
 - UI 写文件验证：在「应用锁」页开启「123云盘」→ `applock_block` = com.mfcloudcalculate.networkdisk。
+
+## 唤醒锁拦截 hook 完成（2026-12-11）
+- hook `com.android.server.power.PowerManagerService.acquireWakeLockInternal`（Android13）；从字符串参数用“lowercase 点分包名”正则取真实包名；名单 `/data/system/thanox/wakelock_block` 内 → `setResult(null)` 跳过申请。
+- 真机验证：把微信加入名单 + force-stop + 拉起 → 日志多条 `[Thanox] blocked wakelock: com.tencent.mm … setResult=true`。清空后不再拦截。
+- App：首页「拓展→唤醒锁拦截」磁贴 → AppToggleScreen(wakelock) 开关列表，经 root 重写该文件。
