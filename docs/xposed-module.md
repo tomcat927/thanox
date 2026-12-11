@@ -157,3 +157,7 @@ github.tornaco.android.thanos.pro | enabled=1  ← 官方 Thanox
 - 应用详情「受监视的应用」由禁用行改为可用开关：开启写入 /data/system/thanox/watch_apps（该应用敏感权限使用被监控）。
 - PermNotifyHook 监控集合 = perm_notify(或"*") ∪ watch_apps；命中敏感 op 记录到 perm_log。
 - 真机验证（bd6e7d6b, vb75）：watch_apps=com.google.android.apps.maps 且 perm_notify 空 → 打开地图仍记录 `maps FINE_LOCATION`（watch 链路生效）；UI 在 360儿童卫士详情开启「受监视」→ watch_apps 增加 com.qihoo360.antilostwatch。
+
+## 受监视的应用 可见提醒（2026-12-11）
+- PermNotifyHook 命中「watch_apps 中的应用使用敏感权限」时，从 system_server 发系统通知「受监视：<pkg> 使用了敏感权限 <op>」（HIGh 频道 thanox_watch，按 pkg 15s 节流）。
+- 真机验证（bd6e7d6b, vb76）：watch_apps=maps 打开地图 → 日志 `remind posted: com.google.android.apps.maps FINE_LOCATION`；dumpsys notification 有 pkg=android channel=thanox_watch；通知栏截图显示「受监视：com.google.android.apps... 使用了敏感权限 FINE_LOCATION」。
