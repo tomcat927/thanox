@@ -23,18 +23,23 @@ object NotifLog {
 
     /** 返回格式化行（最新在前）："HH:mm  [pkg] title: text"。 */
     fun recent(limit: Int = 100): List<String> {
-        val out = ArrayList<String>()
+        return entries(limit).map { e ->
+            val df = java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault())
+            "${df.format(java.util.Date(e.timeMs))}  [${e.pkg}]  ${e.title}: ${e.text}"
+        }
+    }
+
+    data class NEntry(val timeMs: Long, val pkg: String, val title: String, val text: String)
+
+    /** 结构化条目（最新在前）。 */
+    fun entries(limit: Int = 200): List<NEntry> {
+        val out = ArrayList<NEntry>()
         try {
             val arr = JSONArray(Prefs.getStr(Prefs.KEY_WECHAT_LOG, "[]"))
-            val df = java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault())
             for (i in arr.length() - 1 downTo 0) {
                 if (out.size >= limit) break
                 val o = arr.optJSONObject(i) ?: continue
-                val ts = df.format(java.util.Date(o.optLong("t", 0L)))
-                val pkg = o.optString("pkg")
-                val title = o.optString("title")
-                val text = o.optString("text")
-                out.add("$ts  [$pkg]  $title: $text")
+                out.add(NEntry(o.optLong("t", 0L), o.optString("pkg"), o.optString("title"), o.optString("text")))
             }
         } catch (_: Throwable) { }
         return out
