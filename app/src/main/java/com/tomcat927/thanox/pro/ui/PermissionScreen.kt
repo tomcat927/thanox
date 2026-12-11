@@ -26,11 +26,14 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tomcat927.thanox.pro.core.Shell
+import android.content.pm.PackageManager
+import androidx.compose.foundation.clickable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -45,6 +48,9 @@ fun PermissionScreen(onBack: () -> Unit) {
     var recording by remember { mutableStateOf(false) }
     var rows by remember { mutableStateOf<List<String>>(emptyList()) }
     var msg by remember { mutableStateOf("") }
+    var detailPkg by remember { mutableStateOf<String?>(null) }
+    var detailLabel by remember { mutableStateOf("") }
+    val ctx = LocalContext.current
 
     suspend fun loadRecords() {
         rows = withContext(Dispatchers.IO) {
@@ -57,6 +63,11 @@ fun PermissionScreen(onBack: () -> Unit) {
         recording = v.contains("*")
     }
     LaunchedEffect(Unit) { loadState(); loadRecords() }
+
+    if (detailPkg != null) {
+        AppConfigScreen(detailPkg!!, detailLabel, onBack = { detailPkg = null })
+        return
+    }
 
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -97,11 +108,26 @@ fun PermissionScreen(onBack: () -> Unit) {
         } else {
             LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
                 items(rows) { line ->
-                    Text(line, fontSize = 13.sp, color = Color(0xFF3A3F66),
-                        maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp))
+                    val toks = remember(line) { line.split(Regex("\\s+")).filter { it.isNotBlank() } }
+                    val pkg = toks.getOrNull(2) ?: ""
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .clickable {
+                                if (pkg.contains(".")) { detailLabel = appLabelOf(ctx, pkg); detailPkg = pkg }
+                            }
+                            .padding(horizontal = 18.dp, vertical = 6.dp)
+                    ) {
+                        Text(line, fontSize = 13.sp, color = Color(0xFF3A3F66),
+                            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        Text("›", fontSize = 16.sp, color = Color(0xFF9AA0B4))
+                    }
                 }
             }
         }
     }
 }
+
+private fun appLabelOf(ctx: android.content.Context, pkg: String): String = try {
+    val pm = ctx.packageManager
+    pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+} catch (_: Throwable) { pkg }
