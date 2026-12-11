@@ -133,3 +133,8 @@ github.tornaco.android.thanos.pro | enabled=1  ← 官方 Thanox
 - PermNotifyHook 命中敏感权限(op)时，追加记录到 /data/system/thanox/perm_log（时间 pkg op，行数上限裁剪）。
 - PermissionScreen 改为功能页：记录开关(写 perm_notify="*"，并创建 perm_log 666) + 读取 perm_log 展示“近期敏感权限使用记录”，刷新。
 - 真机验证（bd6e7d6b, vb68）：开启记录后打开地图/相机 → perm_log 出现 com.google.android.apps.maps FINE_LOCATION / gms COARSE_LOCATION；App「权限管理」页逐条展示（截图）；关闭记录并清空日志。
+
+## 应用详情 应用信息增强（视觉/信息对齐）（2026-12-11）
+- 应用信息区补：UID / 目标SDK / 安装来源(installerPackageName) / 安装时间 / 更新时间（真 PackageManager 数据）。
+- 首页运行图标墙 6→8。
+- 真机验证（bd6e7d6b, vb69）：360儿童卫士详情显示 包名/UID 10799/目标 SDK 33/安装来源 com.coolapk.market/安装·更新时间；截图核对。
