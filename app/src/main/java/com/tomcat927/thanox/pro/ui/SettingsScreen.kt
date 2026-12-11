@@ -145,8 +145,8 @@ private fun DisabledRow(icon: ImageVector, title: String, summary: String = "") 
 
 @Composable
 private fun SectionHeader(title: String) {
-    Text(title, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = 6.dp, bottom = 2.dp))
+    Text(title, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 4.dp, top = 16.dp, bottom = 6.dp))
 }
 
 @Composable
