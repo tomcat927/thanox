@@ -110,3 +110,9 @@ github.tornaco.android.thanos.pro | enabled=1  ← 官方 Thanox
 ## 应用集整组动作接入 Xposed（2026-12-11）
 - AppSetsScreen 分组动作新增：自启拦截/唤醒锁拦截/后台限制/隐藏，一键把整组成员幂等追加进 /data/system/thanox/{autostart_block,wakelock_block,bg_restrict,hide_apps}（root，grep 去重）。
 - 真机验证：TG1(360儿童卫士+123云盘) 点「隐藏」→ hide_apps 含两包、`pm list` 查不到；点「后台限制」→ bg_restrict 含两包；清空后 pm 恢复可见。
+
+## 应用锁·真实锁屏页 + 密码校验（2026-12-11）
+- 新增 `LockActivity`（Compose）：显示「🔒 应用已锁定 / 应用名 / 输入密码 / 解锁」；PIN 默认 1234（Prefs.KEY_APPLOCK_PIN）。
+- 密码校验：错误→提示「密码错误」停留；正确→Toast 解锁成功 + finish。
+- 真机验证（红米 bd6e7d6b，vb65）：`am start LockActivity` → 输 0000 → 「密码错误」仍在锁屏；改 1234 → 点解锁 → LockActivity 关闭（topResumedActivity=launcher）。
+- 待接：被锁 App 打开时自动弹出该锁屏页（overlay / system_server 触发 + 后台弹页策略），下一步实现。
