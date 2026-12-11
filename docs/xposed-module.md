@@ -106,3 +106,7 @@ github.tornaco.android.thanos.pro | enabled=1  ← 官方 Thanox
 - hook `com.android.server.pm.PackageManagerService` 与 `com.android.server.pm.ComputerEngine`(Android13 实际实现) 的 getInstalledPackages / getInstalledApplications / queryIntentActivitiesInternal；afterHook 过滤结果中 `/data/system/thanox/hide_apps` 名单内的包（ParceledListSlice 重建 / List 直接过滤）。
 - 真机验证：hide_apps=com.activitymanager → `pm list packages | grep activitymanager` 为空（隐藏），日志 `hide-filter applied: getInstalledPackages/getInstalledApplications/queryIntentActivitiesInternal`；清空名单后重新出现。
 - App：首页「隐私→隐匿」磁贴 → AppToggleScreen(hideapps) 开关列表，root 写该文件。
+
+## 应用集整组动作接入 Xposed（2026-12-11）
+- AppSetsScreen 分组动作新增：自启拦截/唤醒锁拦截/后台限制/隐藏，一键把整组成员幂等追加进 /data/system/thanox/{autostart_block,wakelock_block,bg_restrict,hide_apps}（root，grep 去重）。
+- 真机验证：TG1(360儿童卫士+123云盘) 点「隐藏」→ hide_apps 含两包、`pm list` 查不到；点「后台限制」→ bg_restrict 含两包；清空后 pm 恢复可见。
