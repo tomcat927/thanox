@@ -88,25 +88,28 @@ object ProcStartObserver {
     private val seen = java.util.concurrent.atomic.AtomicInteger(0)
     private val dbg = java.util.concurrent.atomic.AtomicInteger(0)
     @Volatile private var lastRead = 0L
-    @Volatile private var blockSet: Set<String> = emptySet()
+    @Volatile private var autoSet: Set<String> = emptySet()
+    @Volatile private var lockSet: Set<String> = emptySet()
 
-    /** 读取自启黑名单（/data/system 优先，system_server 必可读；兼容 /data/local/tmp）。默认不存在=空=惰性。3 秒缓存。 */
-    private fun blockList(): Set<String> {
+    private fun readPkgs(vararg paths: String): Set<String> {
+        val set = HashSet<String>()
+        for (p in paths) {
+            try {
+                val f = java.io.File(p)
+                if (f.exists() && f.canRead()) f.readLines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.forEach { set.add(it) }
+            } catch (_: Throwable) { }
+        }
+        return set
+    }
+
+    /** 3 秒缓存读取两份名单：自启黑名单(仅后台来源) / 应用锁名单(所有来源,含 activity)。 */
+    private fun refresh() {
         val now = SystemClock.elapsedRealtime()
         if (now - lastRead > 3000) {
             lastRead = now
-            val set = HashSet<String>()
-            for (p in arrayOf("/data/system/thanox/autostart_block", "/data/local/tmp/thanox/autostart_block")) {
-                try {
-                    val f = java.io.File(p)
-                    if (f.exists() && f.canRead()) {
-                        f.readLines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.forEach { set.add(it) }
-                    }
-                } catch (_: Throwable) { }
-            }
-            blockSet = set
+            autoSet = readPkgs("/data/system/thanox/autostart_block", "/data/local/tmp/thanox/autostart_block")
+            lockSet = readPkgs("/data/system/thanox/applock_block")
         }
-        return blockSet
     }
 
     /** 兼容两种重载：从 ApplicationInfo 或 ProcessRecord.info 取包名；从 HostingRecord.getType 取来源。 */
@@ -136,15 +139,20 @@ object ProcStartObserver {
         val cb = object : XC_MethodHook() {
             override fun beforeHookedMethod(param: MethodHookParam) {
                 try {
-                    val bs = blockList()
-                    if (bs.isEmpty()) return
+                    refresh()
+                    if (autoSet.isEmpty() && lockSet.isEmpty()) return
                     val (pkg, type) = dataOf(param)
-                    val n = dbg.incrementAndGet()
-                    if (n <= 80 && pkg != null) {
-                        XposedBridge.log("[Thanox] check: $pkg type=$type inBlock=${bs.contains(pkg)} size=${bs.size}")
+                    if (pkg == null) return
+                    val isBg = type == "broadcast" || type == "service" || type == "content provider" || type == "contentprovider"
+                    // 应用锁：名单内禁止任何来源的启动（含 activity 冷启动）
+                    if (lockSet.contains(pkg)) {
+                        var ok = false
+                        runCatching { param.setResult(null); ok = true }
+                        XposedBridge.log("[Thanox] blocked applock: $pkg type=$type setResult=$ok")
+                        return
                     }
-                    if (pkg != null && bs.contains(pkg) &&
-                        (type == "broadcast" || type == "service" || type == "content provider" || type == "contentprovider")) {
+                    // 自启拦截：仅后台来源
+                    if (autoSet.contains(pkg) && isBg) {
                         var ok = false
                         runCatching { param.setResult(null); ok = true }
                         XposedBridge.log("[Thanox] blocked autostart: $pkg type=$type setResult=$ok")

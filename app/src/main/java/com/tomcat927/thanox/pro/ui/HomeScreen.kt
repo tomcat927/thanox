@@ -116,6 +116,7 @@ fun HomeScreen(onTab: (Int) -> Unit) {
             "recent" -> RecentAppsScreen(onBack = { sub = null }, onViewAll = { sub = null; onTab(1) })
             "scenes" -> SceneScreen(onBack = { sub = null })
             "protect" -> AppToggleScreen("后台保护", "run", onBack = { sub = null })
+            "applock" -> AppToggleScreen("应用锁", "applock", onBack = { sub = null })
             "perm" -> PermissionScreen(onBack = { sub = null })
             "running" -> RunningAppsScreen(onBack = { sub = null })
             "menu" -> MenuScreen(onSelect = { t -> sub = null; onTab(t) }, onBack = { sub = null })
@@ -248,6 +249,7 @@ fun HomeScreen(onTab: (Int) -> Unit) {
             TileGrid(items) { label ->
                 when (label) {
                     "权限管理" -> sub = "perm"
+                    "应用锁" -> sub = "applock"
                     else -> unsupported(label)
                 }
             }

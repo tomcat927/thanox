@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.sp
 import com.tomcat927.thanox.pro.core.AppEntry
 import com.tomcat927.thanox.pro.core.AppOps
 import com.tomcat927.thanox.pro.core.Prefs
+import com.tomcat927.thanox.pro.core.Shell
 import com.tomcat927.thanox.pro.core.Stats
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -73,6 +74,8 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit) {
                 "clean" -> Prefs.taskClean()
                 "boot" -> Prefs.bootAllow()
                 "freeze" -> Prefs.allow()
+                "applock" -> Shell.runSu("cat /data/system/thanox/applock_block 2>/dev/null")
+                    .lineSequence().map { it.trim() }.filter { it.isNotBlank() && !it.startsWith("(") }.toHashSet()
                 else -> mutableSetOf<String>()
             }
         }
@@ -105,6 +108,7 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit) {
             "run" -> "白名单：开启=允许该应用在后台运行并免清理（一键加速/锁屏清理时保留）"
             "clean" -> "任务清理名单：这些 App 从最近任务划掉后会被强停"
             "boot" -> "自启允许记录：设备未暴露自启 op，本页仅记录，不实际拦截"
+            "applock" -> "应用锁：名单内应用禁止打开（Xposed 冷启动拦截，需本模块生效）"
             "freeze" -> "冻结名单：开启=冻结该应用（pm suspend）"
             else -> ""
         }
@@ -175,6 +179,15 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit) {
                                     val t = Prefs.taskClean(); if (v) t.add(a.pkg) else t.remove(a.pkg); Prefs.setTaskClean(t)
                                 } else if (mode == "boot") {
                                     val b = Prefs.bootAllow(); if (v) b.add(a.pkg) else b.remove(a.pkg); Prefs.setBootAllow(b)
+                                } else if (mode == "applock") {
+                                    // 应用锁名单：整体重写 /data/system/thanox/applock_block（root）
+                                    val finalOn = states.filter { it.value }.keys
+                                    val cmd = buildString {
+                                        append("mkdir -p /data/system/thanox; : > /data/system/thanox/applock_block; ")
+                                        for (p in finalOn) append("echo ").append(p).append(" >> /data/system/thanox/applock_block; ")
+                                        append("chmod 644 /data/system/thanox/applock_block")
+                                    }
+                                    Shell.runSu(cmd)
                                 }
                             }
                             Stats.log("$title ${a.pkg} -> ${if (v) "开" else "关"}")
