@@ -1,8 +1,16 @@
 # Thanox (MyThanox)
 
-个人版的 Android 后台/进程管理工具（自用），参考 Thanox 的思路，用 **Shizuku / root（非 hook）** 实现后台管控，避免 Xposed 框架在 Android 16 上的崩溃问题。
+个人版的 Android 后台/进程管理工具（自用），参考 Thanox 的思路：主体用 **Shizuku / root 命令**实现后台管控，另含**可选的 system_server Xposed 模块**（LSPosed 加载）承担需 hook 的能力（如通知亮屏、自启拦截、应用锁、唤醒锁拦截、权限提醒、隐匿等）。
 
 > 仅 Android 构建由 GitHub Actions 完成；本仓库不要求在本地搭建 Android 环境。
+
+## 范围说明（对外口径）
+- **目标**：参考官方 Thanox Pro，复刻个人版（自用）；按页面/功能逐项对齐。
+- **微信代收：无需复刻开发，不在范围**（用户决定）。现有 NotificationListener 降级实现仅作参考，**不计入对齐目标**，真实 `com.tencent.mm` 来源捕获也不再作为完成条件。
+- **达成度（“排除微信代收”口径）**：主页面视觉 ≈90%；真实功能（Shizuku/root + system_server Xposed hook）≈85%；若把微信代收等专有/Xposed 依赖项也计入，则总体 <90%。
+- **能力边界**：可实现的用 Shizuku/root 命令 + Xposed(system_server) hook 做成真功能；依赖专有接口/更深 hook 的（如 移花接木、乖巧模式）在 UI 明确标注「需 Xposed/不支持」，**不做假开关**。
+- **模型**：自 v0.12 起采用 **白名单(allow) 模型** —— 后台运行=加入白名单免清理；一键加速/锁屏清理=清理全部后台第三方、白名单豁免；任务清理=独立“任务清理名单”；后台启动=仅记录。
+- 逐项对齐清单与证据见 [`docs/thanox-feature-parity.md`](docs/thanox-feature-parity.md) 与 [`docs/xposed-module.md`](docs/xposed-module.md)。
 
 ## 当前版本 v0.11.0
 
