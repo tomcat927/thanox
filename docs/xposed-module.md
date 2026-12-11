@@ -239,3 +239,5 @@ github.tornaco.android.thanos.pro | enabled=1  ← 官方 Thanox
 ## 范围变更：卡片模糊 无需复刻（用户确认，2026-12-11）
 - 用户明确指示：`卡片模糊` 也 **不做 / 无需复刻**，不计入对齐目标。
 - 该功能官方依赖系统 Recents(最近任务) UI 的 hook（Launcher3/SystemUI 的 TaskView 施加 RenderEffect），本 App 不实现；磁贴点击仅打开诚实说明页，不做假开关。
+
+<!-- ci: docs-only change should NOT trigger build (paths-ignore test) -->
