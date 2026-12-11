@@ -113,6 +113,7 @@ fun HomeScreen(onTab: (Int) -> Unit) {
             "clean" -> AppToggleScreen("任务清理", "clean", onBack = { sub = null })
             "recent" -> RecentAppsScreen(onBack = { sub = null }, onViewAll = { sub = null; onTab(1) })
             "scenes" -> SceneScreen(onBack = { sub = null })
+            "protect" -> AppToggleScreen("后台保护", "run", onBack = { sub = null })
             "perm" -> PermissionScreen(onBack = { sub = null })
             "running" -> RunningAppsScreen(onBack = { sub = null })
             "menu" -> MenuScreen(onSelect = { t -> sub = null; onTab(t) }, onBack = { sub = null })
@@ -261,7 +262,13 @@ fun HomeScreen(onTab: (Int) -> Unit) {
                 Tile("打开其他应用", Icons.Filled.OpenInNew, Color(0xFFF3ECDD), Color(0xFF9A7B3F)),
                 Tile("后台保护", Icons.Filled.VerifiedUser, Color(0xFFE1F2E3), Color(0xFF2E7D32))
             )
-            TileGrid(items) { label -> if (label == "情景模式") sub = "scenes" else unsupported(label) }
+            TileGrid(items) { label ->
+                when (label) {
+                    "情景模式" -> sub = "scenes"
+                    "后台保护" -> sub = "protect"
+                    else -> unsupported(label)
+                }
+            }
         }
 
         // 通知中心
