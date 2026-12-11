@@ -75,3 +75,7 @@ github.tornaco.android.thanos.pro | enabled=1  ← 官方 Thanox
 - 拦截逻辑：`ProcessList.startProcessLocked` beforeHook，`dataOf()` 兼容两种重载（ApplicationInfo / ProcessRecord.info.packageName）取包名，`HostingRecord.getType()` 取来源；命中「黑名单 + broadcast/service/content provider」→ `setResult(null)`。
 - 真机验证（红米 bd6e7d6b）：`am force-stop` 本应用 + root 发 `BOOT_COMPLETED -f 0x20` → 进程未被拉起（pid 空）+ 日志 `[Thanox] blocked autostart: com.tomcat927.thanox.pro type=broadcast setResult=true`。
 - 清空黑名单后 App 正常启动（pid 存在），确认默认惰性、安全。
+
+## 通知亮屏 可控开关（2026-12-11）
+- hook 读 `/data/system/thanox/notif_wake`（默认开）；Home「通知中心→通知亮屏」磁贴弹窗开关，经 root 写入该文件。
+- 门控真机验证：`notif_wake=0` 屏灭发通知仍 Asleep（不亮）；`notif_wake=1` 屏灭发通知 Asleep→Awake（点亮）。
