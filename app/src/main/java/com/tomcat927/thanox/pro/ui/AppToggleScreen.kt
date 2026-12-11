@@ -76,6 +76,8 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit) {
                 "freeze" -> Prefs.allow()
                 "applock" -> Shell.runSu("cat /data/system/thanox/applock_block 2>/dev/null")
                     .lineSequence().map { it.trim() }.filter { it.isNotBlank() && !it.startsWith("(") }.toHashSet()
+                "wakelock" -> Shell.runSu("cat /data/system/thanox/wakelock_block 2>/dev/null")
+                    .lineSequence().map { it.trim() }.filter { it.isNotBlank() && !it.startsWith("(") }.toHashSet()
                 else -> mutableSetOf<String>()
             }
         }
@@ -109,6 +111,7 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit) {
             "clean" -> "任务清理名单：这些 App 从最近任务划掉后会被强停"
             "boot" -> "自启允许记录：设备未暴露自启 op，本页仅记录，不实际拦截"
             "applock" -> "应用锁：名单内应用禁止打开（Xposed 冷启动拦截，需本模块生效）"
+            "wakelock" -> "唤醒锁拦截：名单内应用申请 WakeLock 将被拦截（Xposed，需本模块生效）"
             "freeze" -> "冻结名单：开启=冻结该应用（pm suspend）"
             else -> ""
         }
@@ -186,6 +189,14 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit) {
                                         append("mkdir -p /data/system/thanox; : > /data/system/thanox/applock_block; ")
                                         for (p in finalOn) append("echo ").append(p).append(" >> /data/system/thanox/applock_block; ")
                                         append("chmod 644 /data/system/thanox/applock_block")
+                                    }
+                                    Shell.runSu(cmd)
+                                } else if (mode == "wakelock") {
+                                    val finalOn = states.filter { it.value }.keys
+                                    val cmd = buildString {
+                                        append("mkdir -p /data/system/thanox; : > /data/system/thanox/wakelock_block; ")
+                                        for (p in finalOn) append("echo ").append(p).append(" >> /data/system/thanox/wakelock_block; ")
+                                        append("chmod 644 /data/system/thanox/wakelock_block")
                                     }
                                     Shell.runSu(cmd)
                                 }

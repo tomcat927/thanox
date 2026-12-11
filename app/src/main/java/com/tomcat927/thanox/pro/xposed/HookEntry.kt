@@ -23,6 +23,7 @@ class HookEntry : IXposedHookLoadPackage {
             if (lpparam.packageName == "android") {
                 NotifWakeHook.install(lpparam.classLoader)
                 ProcStartObserver.install(lpparam.classLoader)
+                WakelockBlockHook.install(lpparam.classLoader)
             }
         } catch (t: Throwable) {
             XposedBridge.log(t)
@@ -177,6 +178,61 @@ object ProcStartObserver {
             val pl = XposedHelpers.findClass("com.android.server.am.ProcessList", cl)
             XposedBridge.hookAllMethods(pl, "startProcessLocked", cb)
             XposedBridge.log("[Thanox] ProcStartObserver(block+observe) installed")
+        } catch (t: Throwable) {
+            XposedBridge.log(t)
+        }
+    }
+}
+
+/**
+ * 唤醒锁拦截：hook PowerManagerService.acquireWakeLockInternal，名单内应用申请 WakeLock 时跳过（不放行）。
+ * Android13 签名：acquireWakeLockInternal(IBinder, int flags, String tag, String packageName, WorkSource, String historyTag, int uid, int pid)
+ * 名单 /data/system/thanox/wakelock_block（默认空=惰性）。
+ */
+object WakelockBlockHook {
+    private val cnt = java.util.concurrent.atomic.AtomicInteger(0)
+    @Volatile private var lastRead = 0L
+    @Volatile private var set: Set<String> = emptySet()
+
+    private fun refresh() {
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastRead > 3000) {
+            lastRead = now
+            set = try {
+                val f = java.io.File("/data/system/thanox/wakelock_block")
+                if (f.exists() && f.canRead()) f.readLines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.toSet() else emptySet()
+            } catch (_: Throwable) { emptySet() }
+        }
+    }
+
+    fun install(cl: ClassLoader) {
+        val cb = object : XC_MethodHook() {
+            override fun beforeHookedMethod(param: MethodHookParam) {
+                try {
+                    refresh()
+                    var pkg = runCatching { param.args.getOrNull(3) as? String }.getOrNull()
+                    val tag = runCatching { param.args.getOrNull(2) as? String }.getOrNull() ?: ""
+                    if (pkg.isNullOrBlank()) {
+                        // 兜底：从 String 参数里挑像包名的
+                        pkg = param.args.filterIsInstance<String>().firstOrNull { it.contains(".") && !it.contains(" ") }
+                    }
+                    val n = cnt.incrementAndGet()
+                    if (n <= 30 && pkg != null) {
+                        XposedBridge.log("[Thanox] wake-check: pkg=$pkg tag=$tag block=${set.contains(pkg)}")
+                    }
+                    if (pkg != null && set.contains(pkg)) {
+                        var ok = false
+                        runCatching { param.setResult(null); ok = true }
+                        XposedBridge.log("[Thanox] blocked wakelock: $pkg tag=$tag setResult=$ok")
+                    }
+                } catch (_: Throwable) {
+                }
+            }
+        }
+        try {
+            val pms = XposedHelpers.findClass("com.android.server.power.PowerManagerService", cl)
+            XposedBridge.hookAllMethods(pms, "acquireWakeLockInternal", cb)
+            XposedBridge.log("[Thanox] WakelockBlockHook installed")
         } catch (t: Throwable) {
             XposedBridge.log(t)
         }
