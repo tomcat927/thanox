@@ -62,6 +62,7 @@
 | 应用锁（禁止打开） | ✅ | 同上方法，名单 `/data/system/thanox/applock_block` 内应用任何来源(含 activity 冷启动)阻断；真机验证 `blocked applock … type=top-activity`、pid 空；App「隐私→应用锁」开关页写该文件 |
 | 唤醒锁拦截 | ✅ | hook `PowerManagerService.acquireWakeLockInternal`，名单 `/data/system/thanox/wakelock_block` 内 `setResult(null)` 跳过；真机验证微信申请被阻断 `blocked wakelock … setResult=true`；App「拓展→唤醒锁拦截」开关页写该文件 |
 | 权限访问提醒 | ✅ | hook `AppOpsService.noteOperation/startOperation`，名单 `/data/system/thanox/perm_notify`（或"*")内敏感权限使用记录 `perm-use: pkg op=…`；真机验证 READ_CONTACTS/COARSE_LOCATION 被记录；App「隐私→隐私提醒」开关页写该文件 |
+| 后台运行限制 | ✅ | ProcStartObserver `bg_restrict` 名单：名单内应用后台来源(service/broadcast/provider)启动阻断 `setResult(null)`；真机验证 `blocked bg-restrict … setResult=true`、pid 空；App「设置→功能入口→后台运行限制」开关页写 `/data/system/thanox/bg_restrict` |
 
 ## 结论
 - **功能对齐 ≈ 45–55%**；**主页面视觉相似 ≈ 75–85%**；**总体“复刻”≈ 55–65%**。

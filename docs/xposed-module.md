@@ -96,3 +96,8 @@ github.tornaco.android.thanos.pro | enabled=1  ← 官方 Thanox
 - 名单 `/data/system/thanox/perm_notify`（每行包名，或 "*" 全部；默认空=惰性）。
 - 真机验证：perm_notify="*" 后日志出现 `perm-use: com.google.android.gms op=COARSE_LOCATION`、`perm-use: com.android.providers.blockednumber op=READ_CONTACTS` 等。
 - App：首页「隐私→隐私提醒」磁贴 → AppToggleScreen(permnotify) 开关列表，root 重写该文件。
+
+## 后台运行限制 hook 完成（2026-12-11）
+- 在 ProcStartObserver 增加 `bg_restrict` 名单（`/data/system/thanox/bg_restrict`）：名单内应用的后台来源(service/broadcast/content provider)启动一律 setResult(null) 阻断（等同该应用无法后台运行）。
+- 真机验证：本应用入 bg_restrict + force-stop + root 发 BOOT_COMPLETED(-f 0x20) → pid 空、日志 `blocked bg-restrict: com.tomcat927.thanox.pro type=broadcast setResult=true`；清空后正常启动。
+- App：设置「功能入口→后台运行限制」→ AppToggleScreen(bgrestrict) 开关列表（root 写文件）。
