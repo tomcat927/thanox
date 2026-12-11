@@ -27,6 +27,7 @@ object Prefs {
     const val KEY_APPSETS = "appsets_json"           // 应用集（分组）
     const val KEY_APPLOCK_PIN = "applock_pin"        // 应用锁 PIN（默认 1234）
     const val KEY_APPLOCK_LOCAL = "applock_local"    // 应用锁本地名单（供前台服务判断）
+    const val KEY_WECHAT_LOG = "wechat_notif_log"    // 微信代收：监听到的通知记录
     const val KEY_SCENES_MASTER = "scenes_master_enabled"  // 情景模式总开关
     const val KEY_UPDATE_MANIFEST = "update_manifest_url"
 
