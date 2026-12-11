@@ -272,15 +272,21 @@ object PermNotifyHook {
         }.getOrNull() ?: "op#$code"
 
     fun install(cl: ClassLoader) {
+        val dbg = java.util.concurrent.atomic.AtomicInteger(0)
         val cb = object : XC_MethodHook() {
             override fun beforeHookedMethod(param: MethodHookParam) {
                 try {
-                    refresh()
-                    if (set.isEmpty()) return
                     val pkgRe = Regex("^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z0-9_]+)+$")
-                    val pkg = param.args.filterIsInstance<String>().firstOrNull { pkgRe.matches(it) && !it.contains("*") } ?: return
+                    val pkg = param.args.filterIsInstance<String>().firstOrNull { pkgRe.matches(it) && !it.contains("*") }
+                    val ints = param.args.filterIsInstance<Int>()
+                    val dn = dbg.incrementAndGet()
+                    if (dn <= 25) {
+                        XposedBridge.log("[Thanox] appops-call ${param.method?.name} pkg=$pkg ints=$ints")
+                    }
+                    refresh()
+                    if (set.isEmpty() || pkg == null) return
                     if (!monitored(pkg)) return
-                    val code = param.args.filterIsInstance<Int>().firstOrNull { it in 0..300 } ?: return
+                    val code = ints.firstOrNull { it in 0..300 } ?: return
                     val name = opName(code)
                     if (!sensitive(name)) return
                     if (cnt.incrementAndGet() <= 200) {
@@ -292,8 +298,9 @@ object PermNotifyHook {
         }
         try {
             val aos = XposedHelpers.findClass("com.android.server.appop.AppOpsService", cl)
-            XposedBridge.hookAllMethods(aos, "noteOperation", cb)
-            XposedBridge.hookAllMethods(aos, "startOperation", cb)
+            for (m in arrayOf("noteOperation", "noteOperationUnchecked", "startOperation", "startOperationImpl", "checkOperation")) {
+                XposedBridge.hookAllMethods(aos, m, cb)
+            }
             XposedBridge.log("[Thanox] PermNotifyHook installed")
         } catch (t: Throwable) {
             XposedBridge.log(t)
