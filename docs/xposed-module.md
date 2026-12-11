@@ -239,3 +239,8 @@ github.tornaco.android.thanos.pro | enabled=1  ← 官方 Thanox
 ## 范围变更：卡片模糊 无需复刻（用户确认，2026-12-11）
 - 用户明确指示：`卡片模糊` 也 **不做 / 无需复刻**，不计入对齐目标。
 - 该功能官方依赖系统 Recents(最近任务) UI 的 hook（Launcher3/SystemUI 的 TaskView 施加 RenderEffect），本 App 不实现；磁贴点击仅打开诚实说明页，不做假开关。
+
+## 智能冻结 交互对齐 + 解冻事故处理（2026-12-11）
+- 事故：此前「智能冻结/冻结后台」测试把 10 个第三方 App（含官方 Thanox Pro 自身）`pm suspend`，导致 Thanox Pro 弹“应用无法使用/由 root 管理”。已逐个 `pm unsuspend --user 0` 全部解冻（官方 Thanox 恢复首页）。
+- 实测官方：点「智能冻结」→ 警告弹窗(取消/确定10s) → 确定后**进入“冻结应用列表页”**(全部/系统/三方筛选, + 添加)，并未立即 suspend 任何 App（suspended_after=0）。
+- 我方改造：同款弹窗；确定后 `sub="freeze"` 打开「智能冻结」按应用开关列表页（toggle=pm suspend/解冻，Prefs.freeze 回显），不再一键冻结全部。vb93 真机验证：弹窗一致、确定后进入列表页(使用"智能冻结"+持久化提示+▽三方)。
