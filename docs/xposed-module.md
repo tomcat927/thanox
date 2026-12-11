@@ -116,3 +116,9 @@ github.tornaco.android.thanos.pro | enabled=1  ← 官方 Thanox
 - 密码校验：错误→提示「密码错误」停留；正确→Toast 解锁成功 + finish。
 - 真机验证（红米 bd6e7d6b，vb65）：`am start LockActivity` → 输 0000 → 「密码错误」仍在锁屏；改 1234 → 点解锁 → LockActivity 关闭（topResumedActivity=launcher）。
 - 待接：被锁 App 打开时自动弹出该锁屏页（overlay / system_server 触发 + 后台弹页策略），下一步实现。
+
+## 应用锁 自动触发 完成（2026-12-11）
+- CleanupService 每 5s 轮询前台(Recents.foregroundPkg)；命中 Prefs.applockLocal 且不在 60s 解锁宽限内 → startActivity(LockActivity, NEW_TASK)。需 FGS + SYSTEM_ALERT_WINDOW(后台弹页豁免)。
+- LockActivity 正确 PIN 后写 applock_unlock_<pkg>=now+60s，finish 揭示目标应用。
+- AppToggleScreen(applock) 同时维护 Prefs.applockLocal(服务用) 与 /data/system/thanox/applock_block(Xposed 冷启动拦截用)。
+- 真机验证（bd6e7d6b, vb66）：锁 com.activitymanager → 打开它 → topResumedActivity=LockActivity（自动弹出，显示 Activity Manager）；错 PIN 0000 → 密码错误停留；对 PIN 1234 → LockActivity 关闭、ResumedActivity=com.activitymanager；stats 记录开→弹锁屏→解锁失败→解锁成功→关；移出名单后打开不再锁。

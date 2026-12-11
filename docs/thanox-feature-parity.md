@@ -59,7 +59,7 @@
 |---|---|---|
 | 通知亮屏 | ✅ | system_server hook `NotificationManagerService.enqueueNotification*`，屏灭收通知→`PowerManager.wakeUp`；真机验证 `Asleep→Awake`，日志 `notif -> wake screen` |
 | 自启拦截 | ✅ | hook `ProcessList.startProcessLocked`，命中「包在黑名单 且 来源∈broadcast/service/content provider」→ `setResult(null)` 阻断；真机验证进程未起 + 日志 `blocked autostart … setResult=true`；黑名单 `/data/system/thanox/autostart_block`（默认空=惰性） |
-| 应用锁（禁止打开） | ✅ | 名单 `/data/system/thanox/applock_block` 内应用任何来源(含 activity 冷启动)阻断；另实现 **LockActivity 锁屏页+PIN 校验**(默认1234，错拒/对放，已真机验证)；自动弹锁屏(overlay/触发)待接。App「隐私→应用锁」开关页写该文件 |
+| 应用锁 | ✅ | LockActivity 锁屏页+PIN(默认1234)；**自动触发**：CleanupService 轮询前台，命中名单即拉起 LockActivity 覆盖(60s 解锁宽限，FGS+SYSTEM_ALERT_WINDOW)；Xposed 冷启动拦截双重保险。真机验证：打开被锁 app→锁屏自动弹出→错 PIN 拒绝→对 PIN 揭示；App「隐私→应用锁」开关页 |
 | 唤醒锁拦截 | ✅ | hook `PowerManagerService.acquireWakeLockInternal`，名单 `/data/system/thanox/wakelock_block` 内 `setResult(null)` 跳过；真机验证微信申请被阻断 `blocked wakelock … setResult=true`；App「拓展→唤醒锁拦截」开关页写该文件 |
 | 权限访问提醒 | ✅ | hook `AppOpsService.noteOperation/startOperation`，名单 `/data/system/thanox/perm_notify`（或"*")内敏感权限使用记录 `perm-use: pkg op=…`；真机验证 READ_CONTACTS/COARSE_LOCATION 被记录；App「隐私→隐私提醒」开关页写该文件 |
 | 后台运行限制 | ✅ | ProcStartObserver `bg_restrict` 名单：名单内应用后台来源(service/broadcast/provider)启动阻断 `setResult(null)`；真机验证 `blocked bg-restrict … setResult=true`、pid 空；App「设置→功能入口→后台运行限制」开关页写 `/data/system/thanox/bg_restrict` |
