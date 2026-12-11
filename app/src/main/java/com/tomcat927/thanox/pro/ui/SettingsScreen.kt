@@ -21,9 +21,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BatteryChargingFull
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.FormatListBulleted
 import androidx.compose.material.icons.filled.Handyman
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.SettingsBackupRestore
 import androidx.compose.material.icons.filled.Shield
@@ -145,11 +150,13 @@ private fun SectionHeader(title: String) {
 }
 
 @Composable
-private fun NavItem(title: String, summary: String, onClick: () -> Unit) {
+private fun NavItem(icon: ImageVector, title: String, summary: String, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clickable { onClick() }.padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        IconBadge(icon)
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(title, fontSize = 16.sp)
             Text(summary, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -213,11 +220,11 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
         SectionHeader("功能入口")
         Card {
             Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp)) {
-                NavItem("全部应用", "浏览 / 三方·系统筛选 / 应用集") { onNavigate(1) }
-                NavItem("自动化", "锁屏清理 · 划卡即停 · 场景") { onNavigate(2) }
-                NavItem("运行记录", "事件日志") { onNavigate(3) }
-                NavItem("后台运行限制", "禁止名单应用后台运行（Xposed）") { onNavigate(5) }
-                NavItem("应用锁解锁历史", "解锁/失败/拦截记录") { onNavigate(6) }
+                NavItem(Icons.Filled.Apps, "全部应用", "浏览 / 三方·系统筛选 / 应用集") { onNavigate(1) }
+                NavItem(Icons.Filled.Bolt, "自动化", "锁屏清理 · 划卡即停 · 场景") { onNavigate(2) }
+                NavItem(Icons.Filled.History, "运行记录", "事件日志") { onNavigate(3) }
+                NavItem(Icons.Filled.Block, "后台运行限制", "禁止名单应用后台运行（Xposed）") { onNavigate(5) }
+                NavItem(Icons.Filled.Lock, "应用锁解锁历史", "解锁/失败/拦截记录") { onNavigate(6) }
             }
         }
 
