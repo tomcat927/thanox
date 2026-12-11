@@ -25,6 +25,7 @@ class HookEntry : IXposedHookLoadPackage {
                 ProcStartObserver.install(lpparam.classLoader)
                 WakelockBlockHook.install(lpparam.classLoader)
                 PermNotifyHook.install(lpparam.classLoader)
+                HideAppsHook.install(lpparam.classLoader)
             }
         } catch (t: Throwable) {
             XposedBridge.log(t)
@@ -311,6 +312,78 @@ object PermNotifyHook {
                 XposedBridge.hookAllMethods(aos, m, cb)
             }
             XposedBridge.log("[Thanox] PermNotifyHook installed")
+        } catch (t: Throwable) {
+            XposedBridge.log(t)
+        }
+    }
+}
+
+/**
+ * 隐匿（隐藏应用）：hook PackageManagerService 的查询/列表 API，返回结果中过滤掉 /data/system/thanox/hide_apps 名单内的包。
+ * 覆盖 getInstalledPackages / getInstalledApplications(返回 ParceledListSlice) 与 queryIntentActivities*(返回 List<ResolveInfo>)。
+ * 名单默认空=惰性。
+ */
+object HideAppsHook {
+    @Volatile private var lastRead = 0L
+    @Volatile private var hide: Set<String> = emptySet()
+
+    private fun refresh() {
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastRead > 3000) {
+            lastRead = now
+            hide = try {
+                val f = java.io.File("/data/system/thanox/hide_apps")
+                if (f.exists() && f.canRead()) f.readLines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.toSet() else emptySet()
+            } catch (_: Throwable) { emptySet() }
+        }
+    }
+
+    private fun pkgOf(e: Any?): String? {
+        if (e == null) return null
+        return try {
+            if (e.javaClass.name.endsWith("ResolveInfo")) {
+                val ai = XposedHelpers.getObjectField(e, "activityInfo")
+                XposedHelpers.getObjectField(ai, "packageName") as? String
+            } else {
+                XposedHelpers.getObjectField(e, "packageName") as? String
+            }
+        } catch (_: Throwable) { null }
+    }
+
+    private fun filterResult(res: Any, hidden: Set<String>): Any? {
+        return try {
+            val cn = res.javaClass.name
+            if (cn.contains("ParceledListSlice")) {
+                val list = res.javaClass.getMethod("getList").invoke(res) as? List<*> ?: return null
+                val kept = list.filter { pkgOf(it) !in hidden }
+                if (kept.size == list.size) null
+                else res.javaClass.getConstructor(List::class.java).newInstance(kept)
+            } else if (res is List<*>) {
+                val kept = res.filter { pkgOf(it) !in hidden }
+                if (kept.size == res.size) null else kept
+            } else null
+        } catch (_: Throwable) { null }
+    }
+
+    fun install(cl: ClassLoader) {
+        val cb = object : XC_MethodHook() {
+            override fun afterHookedMethod(param: MethodHookParam) {
+                try {
+                    refresh()
+                    if (hide.isEmpty()) return
+                    val res = param.result ?: return
+                    val filtered = filterResult(res, hide)
+                    if (filtered != null) param.result = filtered
+                } catch (_: Throwable) {
+                }
+            }
+        }
+        try {
+            val pms = XposedHelpers.findClass("com.android.server.pm.PackageManagerService", cl)
+            for (m in arrayOf("getInstalledPackages", "getInstalledApplications", "queryIntentActivitiesInternal", "queryIntentActivities")) {
+                XposedBridge.hookAllMethods(pms, m, cb)
+            }
+            XposedBridge.log("[Thanox] HideAppsHook installed")
         } catch (t: Throwable) {
             XposedBridge.log(t)
         }
