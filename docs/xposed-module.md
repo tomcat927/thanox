@@ -146,3 +146,9 @@ github.tornaco.android.thanos.pro | enabled=1  ← 官方 Thanox
 ## 设置页 Xposed 功能状态汇总（2026-12-11）
 - 设置页新增「Xposed 功能状态」卡：应用锁/白名单/任务清理/自启拦截/唤醒锁拦截/后台运行限制/隐匿 计数 + 权限记录 开/关（读 Prefs + /data/system/thanox 名单）。
 - 真机验证（bd6e7d6b, vb72）：设置页显示 应用锁0/白名单2/任务清理2/自启0/唤醒锁0/后台限制0/隐匿0/权限记录关；截图核对。
+
+## 微信代收 降级实现（2026-12-11）
+- 新增 NotificationListenerService WeChatCollectorService：监听通知写入 NotifLog(Prefs, 环形200)。重点微信，其余也记录。
+- WeChatCollectScreen：展示「已代收通知(最新在上)」+「开启通知使用权」按钮(打开系统通知监听设置)；首页「通知中心→微信代收」接入。
+- 真机验证（bd6e7d6b, vb73）：`cmd notification allow_listener` 授予后 `cmd notification post` 测试通知 → wechat_notif_log 记录 `{妈妈, 晚饭吃了吗…}`；页面显示「微信代收(降级)」+「已代收通知 共99条」+列表（截图）。
+- 说明：不 hook 微信本体，完整代收需 Xposed；本页为可行子集（通知监听记录）。
