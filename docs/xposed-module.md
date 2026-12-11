@@ -49,3 +49,9 @@ github.tornaco.android.thanos.pro | enabled=1  ← 官方 Thanox
 - 每条 hook 必须窄作用域、可开关、失败不崩目标进程（try/catch + 远程配置）
 
 > 注意：hook 写错会导致目标应用/系统进程崩溃。务必小步、可回滚、真机验证。
+
+## 验证结果（成功）
+- 在 modules_config.db 将本模块 enabled=1、scope=com.tomcat927.thanox.pro，重启后 LSPosed 注入成功。
+- LSPosed 日志：Loading legacy module com.tomcat927.thanox.pro → Loading class ...xposed.HookEntry → [Thanox] hook loaded in com.tomcat927.thanox.pro (pid=11995)。
+- 结论：Xposed 模块骨架端到端可用（识别→启用→注入→HookEntry 执行）。
+- 下一步：把 scope 增加 system（注入 system_server）以承载自启/后台/唤醒锁等系统级 hook；逐功能实现。
