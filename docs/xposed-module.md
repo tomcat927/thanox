@@ -216,3 +216,7 @@ github.tornaco.android.thanos.pro | enabled=1  ← 官方 Thanox
 ## 首页磁贴视觉微调（2026-12-11）
 - 磁贴圆 56→58dp、图标 28→30dp、网格间距12→14、标签上距6→8，观感更接近 Thanox 首页。
 - 真机（bd6e7d6b, vb89）截图：加速7磁贴+隐私4磁贴配色/字形与 Thanox 一致（LSPosed/Magisk 横幅为系统弹窗，非本 App）。
+
+## 经典双开 降级子集（2026-12-11）
+- DualAppScreen：说明（同时运行两实例依赖系统应用双开/工作资料，本版不自建克隆）+「打开系统应用双开设置」按钮（尝试 com.miui.securitycenter 双开 Activity，失败回退系统设置）。
+- 真机（bd6e7d6b, vb90）：拓展「经典双开」→ 页面(降级说明+按钮)；点按钮 → top=com.android.settings/.homepage.SettingsHomepageActivity（回退系统设置，跳转生效）。
