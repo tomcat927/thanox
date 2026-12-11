@@ -73,7 +73,7 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit) {
                 "run" -> Prefs.allow()
                 "clean" -> Prefs.taskClean()
                 "boot" -> Prefs.bootAllow()
-                "freeze" -> Prefs.allow()
+                "freeze" -> mutableSetOf<String>()
                 "applock" -> Prefs.applockLocal()
                 "wakelock" -> Shell.runSu("cat /data/system/thanox/wakelock_block 2>/dev/null")
                     .lineSequence().map { it.trim() }.filter { it.isNotBlank() && !it.startsWith("(") }.toHashSet()
@@ -123,7 +123,7 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit) {
             "bgrestrict" -> "后台运行限制：名单内应用禁止后台组件(服务/广播/Provider)启动，等效无法后台运行（Xposed）"
             "hideapps" -> "隐匿：名单内应用对其他应用隐藏（不出现在应用列表/查询中）（Xposed）"
             "notifwake" -> "通知亮屏(按应用)：名单非空时，仅这些应用的通知会点亮屏幕（Xposed）"
-            "freeze" -> "冻结名单：开启=冻结该应用（pm suspend）"
+            "freeze" -> "冻结：开启=冻结该应用(pm suspend)，关闭=解冻；此状态随系统持久化，卸载 Thanox 仍保留"
             else -> ""
         }
         if (hint.isNotBlank()) Text(hint, fontSize = 12.sp, color = Color(0xFF9AA0B4),

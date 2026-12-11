@@ -240,7 +240,7 @@ fun HomeScreen(onTab: (Int) -> Unit) {
                         }
                     }
                     "后台运行" -> sub = "run"
-                    "智能冻结" -> showFreeze = true
+                    "智能冻结" -> sub = "freeze"
                     "后台启动" -> sub = "boot"
                     "任务清理" -> sub = "clean"
                     "最近打开" -> sub = "recent"
