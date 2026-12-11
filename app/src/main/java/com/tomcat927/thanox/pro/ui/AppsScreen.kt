@@ -119,16 +119,16 @@ fun AppsScreen(onBack: () -> Unit = {}) {
                     Row(
                         Modifier.fillMaxWidth()
                             .clickable { detailPkg = a.pkg; detailLabel = a.label }
-                            .padding(horizontal = 6.dp, vertical = 9.dp),
+                            .padding(horizontal = 6.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFEDEFF6)),
+                        Box(Modifier.size(48.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFFEDEFF6)),
                             contentAlignment = Alignment.Center) {
                             val icon = remember(a.pkg) { loadAppIcon(ctx, a.pkg) }
-                            if (icon != null) Image(bitmap = icon, contentDescription = a.label, modifier = Modifier.size(36.dp))
-                            else Text(a.label.take(1), fontSize = 16.sp)
+                            if (icon != null) Image(bitmap = icon, contentDescription = a.label, modifier = Modifier.size(40.dp))
+                            else Text(a.label.take(1), fontSize = 17.sp)
                         }
-                        Spacer(Modifier.width(14.dp))
+                        Spacer(Modifier.width(16.dp))
                         Text(a.label + if (a.system) "  [系统]" else "", fontSize = 16.sp,
                             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     }
@@ -154,7 +154,7 @@ private fun DropChip(prefix: String, current: String, options: List<String>, onP
         Box(
             Modifier.clip(RoundedCornerShape(14.dp)).background(Color(0xFFE3E6F2))
                 .clickable { open = true }.padding(horizontal = 16.dp, vertical = 9.dp)
-        ) { Text("$prefix $current", fontSize = 14.sp, color = Color(0xFF3A3F66)) }
+        ) { Text("$prefix $current  ▾", fontSize = 14.sp, color = Color(0xFF3A3F66)) }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             options.forEach { o ->
                 DropdownMenuItem(text = { Text(o) }, onClick = { onPick(o); open = false })
