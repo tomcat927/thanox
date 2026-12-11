@@ -102,22 +102,19 @@ fun RecentAppsScreen(onBack: () -> Unit, onViewAll: () -> Unit) {
             LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
                 items(shown, key = { it.pkg }) { a ->
                     Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp),
+                        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         androidx.compose.foundation.layout.Box(
-                            Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFEDEFF6)),
+                            Modifier.size(48.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFFEDEFF6)),
                             contentAlignment = Alignment.Center
                         ) {
                             val icon = remember(a.pkg) { loadAppIcon(ctx, a.pkg) }
-                            if (icon != null) Image(bitmap = icon, contentDescription = a.label, modifier = Modifier.size(34.dp))
-                            else Text(a.label.take(1), fontSize = 16.sp)
+                            if (icon != null) Image(bitmap = icon, contentDescription = a.label, modifier = Modifier.size(40.dp))
+                            else Text(a.label.take(1), fontSize = 17.sp)
                         }
-                        Spacer(Modifier.width(14.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(a.label, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(a.pkg, fontSize = 11.sp, color = Color(0xFF9AA0B4), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
+                        Spacer(Modifier.width(16.dp))
+                        Text(a.label, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         TextButton(onClick = {
                             scope.launch {
                                 withContext(Dispatchers.IO) { AppOps.forceStop(listOf(a.pkg)) }
@@ -140,7 +137,7 @@ private fun DropChip(prefix: String, current: String, options: List<String>, onP
         androidx.compose.foundation.layout.Box(
             Modifier.clip(RoundedCornerShape(14.dp)).background(Color(0xFFE3E6F2))
                 .clickable { open = true }.padding(horizontal = 16.dp, vertical = 9.dp)
-        ) { Text("$prefix $current", fontSize = 14.sp, color = Color(0xFF3A3F66)) }
+        ) { Text("$prefix $current  ▾", fontSize = 14.sp, color = Color(0xFF3A3F66)) }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             options.forEach { o ->
                 DropdownMenuItem(text = { Text(o) }, onClick = { onPick(o); open = false })
