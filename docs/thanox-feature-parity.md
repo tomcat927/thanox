@@ -57,7 +57,7 @@
 ## Xposed 模块（真 hook，参考官方 Thanox Apache-2.0）
 | 功能 | 状态 | 说明 |
 |---|---|---|
-| 通知亮屏 | ✅ | system_server hook `NotificationManagerService.enqueueNotification*`，屏灭收通知→`PowerManager.wakeUp`；真机验证 `Asleep→Awake`，日志 `notif -> wake screen` |
+| 通知亮屏 | ✅ | system_server hook `NotificationManagerService.enqueueNotification*`，屏灭收通知→`PowerManager.wakeUp`；真机验证 `Asleep→Awake`；**支持按应用白名单 notif_wake_apps（仅名单应用亮屏，已双向验证）** |
 | 自启拦截 | ✅ | hook `ProcessList.startProcessLocked`，命中「包在黑名单 且 来源∈broadcast/service/content provider」→ `setResult(null)` 阻断；真机验证进程未起 + 日志 `blocked autostart … setResult=true`；黑名单 `/data/system/thanox/autostart_block`（默认空=惰性） |
 | 应用锁 | ✅ | LockActivity 锁屏页+PIN；自动触发(服务轮询→锁屏，60s宽限)；Xposed 冷启动拦截兜底；应用锁页统计 + **独立「应用锁解锁历史」页(完整事件+成功/失败/拦截汇总)**；受监视命中可跳转详情 |
 | 唤醒锁拦截 | ✅ | hook `PowerManagerService.acquireWakeLockInternal`，名单 `/data/system/thanox/wakelock_block` 内 `setResult(null)` 跳过；真机验证微信申请被阻断 `blocked wakelock … setResult=true`；App「拓展→唤醒锁拦截」开关页写该文件 |

@@ -194,3 +194,8 @@ github.tornaco.android.thanos.pro | enabled=1  ← 官方 Thanox
 ## 设置页 功能入口 行图标（2026-12-11）
 - 设置「功能入口」各行加左侧图标徽章(全部应用/自动化/运行记录/后台运行限制/应用锁解锁历史)，对齐 Thanox 行图标风格；保留 Xposed 功能状态卡。
 - 真机（bd6e7d6b, vb83）截图：5 行均带图标徽章 + 箭头，下方 Xposed 功能状态计数卡。
+
+## 通知亮屏·按应用（2026-12-11）
+- NotifWakeHook 增 per-app：读 /data/system/thanox/notif_wake_apps，非空时仅这些包的通知会点亮屏幕；空=全部（受全局 notif_wake 控制）。从 String 参数取通知包名。
+- App：设置「功能入口→通知亮屏(按应用)」→ AppToggleScreen(notifwake) 写名单(tab7)。
+- 真机（bd6e7d6b, vb84）：名单=com.tencent.mm 时发 shell 通知 → 保持 Asleep（不亮）；清空名单后同通知 → Asleep→Awake（点亮）。按应用门控双向验证通过。
