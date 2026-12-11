@@ -281,6 +281,19 @@ object PermNotifyHook {
             cls.getMethod("opToName", Integer.TYPE).invoke(null, code) as? String
         }.getOrNull() ?: "op#$code"
 
+    /** 追加一条敏感权限使用记录到 /data/system/thanox/perm_log（供 App 权限管理页读取）。 */
+    private fun record(pkg: String, op: String) {
+        try {
+            val f = java.io.File("/data/system/thanox/perm_log")
+            val ts = java.text.SimpleDateFormat("MM-dd HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())
+            f.appendText("$ts  $pkg  $op\n")
+            if (f.length() > 300_000L) {
+                val keep = f.readLines().takeLast(800)
+                f.writeText(keep.joinToString("\n") + "\n")
+            }
+        } catch (_: Throwable) { }
+    }
+
     fun install(cl: ClassLoader) {
         val dbg = java.util.concurrent.atomic.AtomicInteger(0)
         val cb = object : XC_MethodHook() {
@@ -299,8 +312,9 @@ object PermNotifyHook {
                     val code = ints.firstOrNull { it in 0..300 } ?: return
                     val name = opName(code)
                     if (!sensitive(name)) return
-                    if (cnt.incrementAndGet() <= 200) {
+                    if (cnt.incrementAndGet() <= 2000) {
                         XposedBridge.log("[Thanox] perm-use: $pkg op=$name")
+                        record(pkg, name)
                     }
                 } catch (_: Throwable) {
                 }

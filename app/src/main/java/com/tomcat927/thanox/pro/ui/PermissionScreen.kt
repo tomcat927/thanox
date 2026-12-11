@@ -16,10 +16,13 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -27,61 +30,76 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tomcat927.thanox.pro.core.Shell
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
+/**
+ * 权限管理（功能版）：通过 Xposed PermNotifyHook 记录的敏感权限使用日志（/data/system/thanox/perm_log）展示，
+ * 并提供“记录开关”（写 perm_notify="*" 开启记录）。
+ */
 @Composable
 fun PermissionScreen(onBack: () -> Unit) {
-    val items = remember {
-        listOf(
-            "查询其他应用信息" to "通过包名查询其他已安装应用的信息，请谨慎设定，禁用该权限可能导致该应用无法与其他应用交互",
-            "屏幕亮度" to "调节屏幕亮度",
-            "获取已安装应用列表" to "获取已安装应用",
-            "查询意图活动" to "Query intent(LAUNCHER, 经常用于查询应用列表) activities",
-            "接收传感器数据" to "接收传感器数据，禁止后应用的摇一摇等依赖传感器的功能将会失效",
-            "接收短信/彩信" to "接收短信与彩信",
-            "修改系统设置" to "修改系统设置项",
-            "读取剪贴板" to "读取剪贴板内容"
-        )
+    val scope = rememberCoroutineScope()
+    var recording by remember { mutableStateOf(false) }
+    var rows by remember { mutableStateOf<List<String>>(emptyList()) }
+    var msg by remember { mutableStateOf("") }
+
+    suspend fun loadRecords() {
+        rows = withContext(Dispatchers.IO) {
+            Shell.runSu("tail -n 200 /data/system/thanox/perm_log 2>/dev/null")
+                .lineSequence().map { it.trim() }.filter { it.isNotBlank() && !it.startsWith("(") }.toList().asReversed()
+        }
     }
-    var master by remember { mutableStateOf(true) }
-    var enabled by remember { mutableStateOf<Set<String>>(items.map { it.first }.toSet()) }
+    suspend fun loadState() {
+        val v = withContext(Dispatchers.IO) { Shell.runSu("cat /data/system/thanox/perm_notify 2>/dev/null") }
+        recording = v.contains("*")
+    }
+    LaunchedEffect(Unit) { loadState(); loadRecords() }
 
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text("←", fontSize = 22.sp) }
+            Text("权限管理", fontSize = 20.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 6.dp))
             Spacer(Modifier.weight(1f))
-            Text("⚙", fontSize = 20.sp, modifier = Modifier.padding(12.dp))
-            Text("🔍", fontSize = 18.sp, modifier = Modifier.padding(12.dp))
+            TextButton(onClick = { scope.launch { loadRecords(); msg = "已刷新" } }) { Text("刷新") }
         }
-        Text("权限管理", fontSize = 30.sp, fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
 
         Card(Modifier.fillMaxWidth().padding(16.dp), shape = RoundedCornerShape(24.dp),
             colors = CardDefaults.cardColors(containerColor = Color(0xFFE8EAF3))) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("使用“权限管理”", fontSize = 16.sp, modifier = Modifier.weight(1f), color = Color(0xFF3A3F66))
-                Switch(checked = master, onCheckedChange = { master = it })
+                Column(Modifier.weight(1f)) {
+                    Text("记录权限使用", fontSize = 16.sp, color = Color(0xFF3A3F66))
+                    Text("开启后记录应用使用相机/录音/定位/通讯录等敏感权限", fontSize = 11.sp, color = Color(0xFF9AA0B4))
+                }
+                Switch(checked = recording, onCheckedChange = { v ->
+                    recording = v
+                    scope.launch {
+                        withContext(Dispatchers.IO) {
+                            if (v) {
+                                Shell.runSu("mkdir -p /data/system/thanox; touch /data/system/thanox/perm_log; chmod 666 /data/system/thanox/perm_log; printf '*' > /data/system/thanox/perm_notify; chmod 644 /data/system/thanox/perm_notify")
+                            } else {
+                                Shell.runSu(": > /data/system/thanox/perm_notify; chmod 644 /data/system/thanox/perm_notify")
+                            }
+                        }
+                        msg = if (v) "已开启记录" else "已关闭记录"
+                        loadRecords()
+                    }
+                })
             }
         }
-        Text(
-            "Thanox 权限管理独立于系统自带的权限控制，因此只要任意一处拒绝，则为拒绝。（本 App 无 hook 层，此处为界面复刻，开关暂仅记录）",
-            fontSize = 12.sp, color = Color(0xFF9AA0B4),
-            modifier = Modifier.padding(horizontal = 18.dp)
-        )
+        if (msg.isNotBlank()) Text(msg, fontSize = 12.sp, color = Color(0xFF6B5B95), modifier = Modifier.padding(horizontal = 18.dp))
 
-        LazyColumn(Modifier.fillMaxWidth().weight(1f).padding(top = 6.dp)) {
-            items(items, key = { it.first }) { (title, summary) ->
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(title, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(summary, fontSize = 11.sp, color = Color(0xFF9AA0B4), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    }
-                    Switch(
-                        checked = enabled.contains(title), enabled = master,
-                        onCheckedChange = { v -> enabled = if (v) enabled + title else enabled - title }
-                    )
+        Text("近期敏感权限使用记录（最新在上）", fontSize = 12.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp))
+        if (rows.isEmpty()) {
+            Text("暂无记录。开启上方「记录权限使用」后，应用使用敏感权限会出现在这里。", fontSize = 12.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(horizontal = 18.dp))
+        } else {
+            LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
+                items(rows) { line ->
+                    Text(line, fontSize = 13.sp, color = Color(0xFF3A3F66),
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp))
                 }
             }
         }
