@@ -61,3 +61,11 @@ github.tornaco.android.thanos.pro | enabled=1  ← 官方 Thanox
 - 实现：hook `com.android.server.notification.NotificationManagerService` 的 `enqueueNotificationInternal/enqueueNotification`（Android 13/SDK33），afterHooks 时若 `PowerManager.isInteractive()==false` 则 `wakeUp()`（反射调用，全 try/catch 防崩）
 - 真机验证（红米 bd6e7d6b）：`mWakefulness=Asleep` → `cmd notification post` → `mWakefulness=Awake`；LSPosed 日志 `[Thanox] notif -> wake screen`
 - 当前为全局生效（任何通知、屏灭即亮）；后续按 App/开关精细化
+
+## 自启拦截·第一步（观测）完成（2026-12-11）
+- Hook `com.android.server.am.ProcessList.startProcessLocked`（Android13 重载签名：`String(processName), ApplicationInfo, Boolean, Integer, HostingRecord, Integer, ...`）
+- 从 `ApplicationInfo.packageName` 取包名，从 `HostingRecord.getType()` 取启动来源
+- 实机验证：正确输出 `type=broadcast/service/content provider/activity`，例如
+  `proc-start: com.android.deskclock type=broadcast`、`...com.android.inputmethod.latin type=service`
+- 纯 after-hook 只读日志（前 100 条限流），零行为改变、零崩溃
+- 下一步（第二步·拦截）：命中「包在黑名单 且 type∈{broadcast,service,content provider}」→ beforeHook `setResult(null)` 阻断进程启动；黑名单来自文件（默认空=完全惰性，安全）；再真机验证某 App 被阻止自启
