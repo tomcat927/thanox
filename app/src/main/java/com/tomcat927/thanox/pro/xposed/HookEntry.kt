@@ -79,23 +79,28 @@ object NotifWakeHook {
  * 纯反射 + try/catch，不改变任何行为，零崩溃风险。
  */
 object ProcStartObserver {
+    private val seen = java.util.concurrent.atomic.AtomicInteger(0)
     fun install(cl: ClassLoader) {
         val cb = object : XC_MethodHook() {
             override fun afterHookedMethod(param: MethodHookParam) {
                 try {
+                    val n = seen.incrementAndGet()
                     var pkg: String? = null
-                    var type: String = ""
+                    var type: String = "?"
                     for (a in param.args) {
                         if (a == null) continue
                         val cn = a.javaClass.name
                         if (cn.endsWith("ProcessRecord")) {
                             pkg = runCatching { XposedHelpers.getObjectField(a, "processName") as? String }.getOrNull()
                         } else if (cn.endsWith("HostingRecord")) {
-                            type = runCatching { XposedHelpers.getObjectField(a, "mType") as? String }.getOrNull() ?: ""
+                            type = runCatching { XposedHelpers.getObjectField(a, "mType") as? String }.getOrNull() ?: "?"
                         }
                     }
-                    if (pkg != null && (type == "broadcast" || type == "service" || type == "contentprovider")) {
-                        XposedBridge.log("[Thanox] proc-start bg: $pkg type=$type")
+                    if (pkg != null && n <= 120) {
+                        XposedBridge.log("[Thanox] proc-start: $pkg type=$type")
+                    } else if (pkg == null && n <= 15) {
+                        val names = param.args.joinToString(",") { it?.javaClass?.simpleName ?: "null" }
+                        XposedBridge.log("[Thanox] proc-start args: $names")
                     }
                 } catch (_: Throwable) {
                 }
