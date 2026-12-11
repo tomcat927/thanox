@@ -138,3 +138,7 @@ github.tornaco.android.thanos.pro | enabled=1  ← 官方 Thanox
 - 应用信息区补：UID / 目标SDK / 安装来源(installerPackageName) / 安装时间 / 更新时间（真 PackageManager 数据）。
 - 首页运行图标墙 6→8。
 - 真机验证（bd6e7d6b, vb69）：360儿童卫士详情显示 包名/UID 10799/目标 SDK 33/安装来源 com.coolapk.market/安装·更新时间；截图核对。
+
+## 应用锁解锁记录/次数（2026-12-11）
+- 应用锁页顶部新增统计卡：解锁成功/拦截弹出/解锁失败 次数 + 最近 3 条应用锁日志（源自 Stats.recent 中的“应用锁 …”记录）。
+- 真机验证（bd6e7d6b, vb70）：应用锁页显示“解锁成功 2 次 · 拦截弹出 1 次 · 解锁失败 2 次”+ 最近记录行。
