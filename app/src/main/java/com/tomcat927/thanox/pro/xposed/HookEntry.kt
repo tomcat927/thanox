@@ -35,16 +35,38 @@ class HookEntry : IXposedHookLoadPackage {
 
 /** 通知亮屏：屏幕熄灭时收到通知自动点亮。 */
 object NotifWakeHook {
+    @Volatile private var lastRead = 0L
+    @Volatile private var wakeApps: Set<String> = emptySet()
+
     private fun enabled(): Boolean = try {
         val f = java.io.File("/data/system/thanox/notif_wake")
         if (f.exists() && f.canRead()) f.readText().trim() != "0" else true
     } catch (_: Throwable) { true }
+
+    private fun wakeApps(): Set<String> {
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastRead > 3000) {
+            lastRead = now
+            wakeApps = try {
+                val f = java.io.File("/data/system/thanox/notif_wake_apps")
+                if (f.exists() && f.canRead()) f.readLines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.toSet() else emptySet()
+            } catch (_: Throwable) { emptySet() }
+        }
+        return wakeApps
+    }
 
     fun install(cl: ClassLoader) {
         val cb = object : XC_MethodHook() {
             override fun afterHookedMethod(param: MethodHookParam) {
                 try {
                     if (!enabled()) return
+                    // per-app 名单：非空则仅这些应用的通知亮屏
+                    val apps = wakeApps()
+                    if (apps.isNotEmpty()) {
+                        val pkgRe = Regex("^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z0-9_]+)+$")
+                        val pkg = param.args.filterIsInstance<String>().firstOrNull { pkgRe.matches(it) && !it.contains("*") }
+                        if (pkg == null || !apps.contains(pkg)) return
+                    }
                     val ctx = contextOf(param.thisObject) ?: return
                     val pm = ctx.getSystemService(Context.POWER_SERVICE) ?: return
                     val cls = pm.javaClass

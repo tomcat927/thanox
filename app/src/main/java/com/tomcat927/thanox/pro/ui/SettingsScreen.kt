@@ -225,6 +225,7 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                 NavItem(Icons.Filled.History, "运行记录", "事件日志") { onNavigate(3) }
                 NavItem(Icons.Filled.Block, "后台运行限制", "禁止名单应用后台运行（Xposed）") { onNavigate(5) }
                 NavItem(Icons.Filled.Lock, "应用锁解锁历史", "解锁/失败/拦截记录") { onNavigate(6) }
+                NavItem(Icons.Filled.Notifications, "通知亮屏(按应用)", "仅名单应用通知点亮屏幕") { onNavigate(7) }
             }
         }
 

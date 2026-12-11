@@ -83,6 +83,8 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit) {
                     .lineSequence().map { it.trim() }.filter { it.isNotBlank() && !it.startsWith("(") }.toHashSet()
                 "hideapps" -> Shell.runSu("cat /data/system/thanox/hide_apps 2>/dev/null")
                     .lineSequence().map { it.trim() }.filter { it.isNotBlank() && !it.startsWith("(") }.toHashSet()
+                "notifwake" -> Shell.runSu("cat /data/system/thanox/notif_wake_apps 2>/dev/null")
+                    .lineSequence().map { it.trim() }.filter { it.isNotBlank() && !it.startsWith("(") }.toHashSet()
                 else -> mutableSetOf<String>()
             }
         }
@@ -120,6 +122,7 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit) {
             "permnotify" -> "隐私提醒：名单内应用使用敏感权限(相机/录音/定位/通讯录等)时记录提醒（Xposed）"
             "bgrestrict" -> "后台运行限制：名单内应用禁止后台组件(服务/广播/Provider)启动，等效无法后台运行（Xposed）"
             "hideapps" -> "隐匿：名单内应用对其他应用隐藏（不出现在应用列表/查询中）（Xposed）"
+            "notifwake" -> "通知亮屏(按应用)：名单非空时，仅这些应用的通知会点亮屏幕（Xposed）"
             "freeze" -> "冻结名单：开启=冻结该应用（pm suspend）"
             else -> ""
         }
@@ -247,6 +250,14 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit) {
                                         append("mkdir -p /data/system/thanox; : > /data/system/thanox/hide_apps; ")
                                         for (p in finalOn) append("echo ").append(p).append(" >> /data/system/thanox/hide_apps; ")
                                         append("chmod 644 /data/system/thanox/hide_apps")
+                                    }
+                                    Shell.runSu(cmd)
+                                } else if (mode == "notifwake") {
+                                    val finalOn = states.filter { it.value }.keys
+                                    val cmd = buildString {
+                                        append("mkdir -p /data/system/thanox; : > /data/system/thanox/notif_wake_apps; ")
+                                        for (p in finalOn) append("echo ").append(p).append(" >> /data/system/thanox/notif_wake_apps; ")
+                                        append("chmod 644 /data/system/thanox/notif_wake_apps")
                                     }
                                     Shell.runSu(cmd)
                                 }

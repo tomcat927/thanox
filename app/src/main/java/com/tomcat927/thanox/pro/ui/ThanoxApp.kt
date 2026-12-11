@@ -42,6 +42,7 @@ fun ThanoxApp() {
                     4 -> SettingsScreen(onNavigate = { tab = it })
                     5 -> AppToggleScreen("后台运行限制", "bgrestrict", onBack = { tab = 0 })
                     6 -> AppLockHistoryScreen(onBack = { tab = 0 })
+                    7 -> AppToggleScreen("通知亮屏(按应用)", "notifwake", onBack = { tab = 0 })
                     else -> SettingsScreen(onNavigate = { tab = it })
                 }
             }
