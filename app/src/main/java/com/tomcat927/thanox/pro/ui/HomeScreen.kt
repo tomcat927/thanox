@@ -240,7 +240,7 @@ fun HomeScreen(onTab: (Int) -> Unit) {
                         }
                     }
                     "后台运行" -> sub = "run"
-                    "智能冻结" -> sub = "freeze"
+                    "智能冻结" -> showFreeze = true
                     "后台启动" -> sub = "boot"
                     "任务清理" -> sub = "clean"
                     "最近打开" -> sub = "recent"
@@ -337,15 +337,11 @@ fun HomeScreen(onTab: (Int) -> Unit) {
         AlertDialog(
             onDismissRequest = { showFreeze = false },
             title = { Text("智能冻结") },
-            text = { Text("注意，冻结应用使用了Android系统的能力，意味着这些状态会跟随系统持久化，即使你卸载了Thanox，这些状态将依然会保留。\n\n将对后台第三方应用执行冻结（白名单 App 保留）。") },
+            text = { Text("注意，冻结应用使用了Android系统的能力，意味着这些状态会跟随系统持久化，即使你卸载了Thanox，这些状态将依然会保留。\n\n确认后进入「冻结应用」列表，按应用选择冻结（pm suspend）。") },
             confirmButton = {
                 TextButton(enabled = freezeLeft <= 0, onClick = {
                     showFreeze = false
-                    scope.launch {
-                        val n = withContext(Dispatchers.IO) { Rules.freezeBackground() }
-                        android.widget.Toast.makeText(ctx, "已冻结 $n 个应用", android.widget.Toast.LENGTH_SHORT).show()
-                        status = "已冻结 $n 个"
-                    }
+                    sub = "freeze"
                 }) { Text(if (freezeLeft > 0) "确定 ${freezeLeft}s" else "确定") }
             },
             dismissButton = { TextButton(onClick = { showFreeze = false }) { Text("取消") } }

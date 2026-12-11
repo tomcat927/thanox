@@ -73,7 +73,7 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit) {
                 "run" -> Prefs.allow()
                 "clean" -> Prefs.taskClean()
                 "boot" -> Prefs.bootAllow()
-                "freeze" -> mutableSetOf<String>()
+                "freeze" -> Prefs.freeze()
                 "applock" -> Prefs.applockLocal()
                 "wakelock" -> Shell.runSu("cat /data/system/thanox/wakelock_block 2>/dev/null")
                     .lineSequence().map { it.trim() }.filter { it.isNotBlank() && !it.startsWith("(") }.toHashSet()
@@ -206,6 +206,7 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit) {
                                     }
                                 } else if (mode == "freeze") {
                                     if (v) AppOps.suspendApp(a.pkg) else AppOps.unsuspendApp(a.pkg)
+                                    val f = Prefs.freeze(); if (v) f.add(a.pkg) else f.remove(a.pkg); Prefs.setFreeze(f)
                                 } else if (mode == "clean") {
                                     val t = Prefs.taskClean(); if (v) t.add(a.pkg) else t.remove(a.pkg); Prefs.setTaskClean(t)
                                 } else if (mode == "boot") {
