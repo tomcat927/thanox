@@ -122,3 +122,9 @@ github.tornaco.android.thanos.pro | enabled=1  ← 官方 Thanox
 - LockActivity 正确 PIN 后写 applock_unlock_<pkg>=now+60s，finish 揭示目标应用。
 - AppToggleScreen(applock) 同时维护 Prefs.applockLocal(服务用) 与 /data/system/thanox/applock_block(Xposed 冷启动拦截用)。
 - 真机验证（bd6e7d6b, vb66）：锁 com.activitymanager → 打开它 → topResumedActivity=LockActivity（自动弹出，显示 Activity Manager）；错 PIN 0000 → 密码错误停留；对 PIN 1234 → LockActivity 关闭、ResumedActivity=com.activitymanager；stats 记录开→弹锁屏→解锁失败→解锁成功→关；移出名单后打开不再锁。
+
+## 情景模式深化（多条件/多动作）（2026-12-11）
+- Profile 升级：新增 `actions: List<String>` 多动作；触发器新增 bluetooth_connected/bluetooth_disconnected（CleanupService 注册 BluetoothDevice.ACTION_ACL_* 接收）。
+- execProfile 循环多动作：cleanall(清理后台)/allow_bg(允许后台)/task_clean(任务清理)/freeze(冻结)/hide(写 hide_apps)/clean。
+- SceneScreen 新建对话框：多触发(灭屏/充电/蓝牙连/断)+目标应用集(无/某集)+多动作勾选；场景卡描述显示 触发→动作串联。
+- 真机验证（bd6e7d6b, vb67）：新建「场景2」灭屏→[清理后台+允许后台+隐藏] 目标 TG1 → 灭屏触发后 allow_pkgs 与 hide_apps 均写入 TG1 两应用；随后删除场景、清空 hide_apps、profiles_json=[] 恢复。
