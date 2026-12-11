@@ -230,3 +230,8 @@ github.tornaco.android.thanos.pro | enabled=1  ← 官方 Thanox
 - 用户明确指示：`微信代收` **无需复刻开发**，不计入对齐目标。
 - 因此上文各「微信代收」相关记录仅作过程参考；真实 com.tencent.mm 来源捕获的验证不再作为完成条件。
 - 其余对齐项（7 个 system_server hook、应用集联动、应用锁全链、情景模式多动作、权限管理/受监视、打开其他应用、经典双开降级、视觉对齐）为实际交付范围。
+
+## 系统返回键导航修复（2026-12-11）
+- 之前子页/页签按系统返回会直接 finish 退到桌面（缺 BackHandler）。对照官方 Thanox：页内返回是回到首页（同 Activity pop）。
+- 修复：ThanoxApp 加 BackHandler(tab!=0)->tab=0；HomeScreen 加 BackHandler(sub!=null)->sub=null；LockActivity 加空 BackHandler 防返回绕过锁屏。
+- 真机（bd6e7d6b, vb92）：任务清理页返回→首页(☰/Thanox Pro/一键加速，仍在 MainActivity)；设置页返回→首页；首页返回→退出到上一层。均不再误退桌面。
