@@ -212,3 +212,7 @@ github.tornaco.android.thanos.pro | enabled=1  ← 官方 Thanox
 - 新增 OpenOtherAppScreen：应用选择器(搜索)，点选即拉起该应用；拓展「打开其他应用」磁贴接入。
 - AppOps.launch 增强：getLaunchIntentForPackage 为 null 时用 monkey 兜底拉起（解决红米 queryIntentActivities 受限、pm 回退列表中部分应用拉起失败）。
 - 真机（bd6e7d6b, vb88）：打开其他应用 → 点 123云盘 → top=com.mfcloudcalculate.networkdisk/.activity.LauncherActivity, pid 12300（拉起成功）。
+
+## 首页磁贴视觉微调（2026-12-11）
+- 磁贴圆 56→58dp、图标 28→30dp、网格间距12→14、标签上距6→8，观感更接近 Thanox 首页。
+- 真机（bd6e7d6b, vb89）截图：加速7磁贴+隐私4磁贴配色/字形与 Thanox 一致（LSPosed/Magisk 横幅为系统弹窗，非本 App）。
