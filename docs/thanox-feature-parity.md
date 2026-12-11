@@ -61,6 +61,7 @@
 | 自启拦截 | ✅ | hook `ProcessList.startProcessLocked`，命中「包在黑名单 且 来源∈broadcast/service/content provider」→ `setResult(null)` 阻断；真机验证进程未起 + 日志 `blocked autostart … setResult=true`；黑名单 `/data/system/thanox/autostart_block`（默认空=惰性） |
 | 应用锁（禁止打开） | ✅ | 同上方法，名单 `/data/system/thanox/applock_block` 内应用任何来源(含 activity 冷启动)阻断；真机验证 `blocked applock … type=top-activity`、pid 空；App「隐私→应用锁」开关页写该文件 |
 | 唤醒锁拦截 | ✅ | hook `PowerManagerService.acquireWakeLockInternal`，名单 `/data/system/thanox/wakelock_block` 内 `setResult(null)` 跳过；真机验证微信申请被阻断 `blocked wakelock … setResult=true`；App「拓展→唤醒锁拦截」开关页写该文件 |
+| 权限访问提醒 | ✅ | hook `AppOpsService.noteOperation/startOperation`，名单 `/data/system/thanox/perm_notify`（或"*")内敏感权限使用记录 `perm-use: pkg op=…`；真机验证 READ_CONTACTS/COARSE_LOCATION 被记录；App「隐私→隐私提醒」开关页写该文件 |
 
 ## 结论
 - **功能对齐 ≈ 45–55%**；**主页面视觉相似 ≈ 75–85%**；**总体“复刻”≈ 55–65%**。

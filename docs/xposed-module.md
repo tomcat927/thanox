@@ -90,3 +90,9 @@ github.tornaco.android.thanos.pro | enabled=1  ← 官方 Thanox
 - hook `com.android.server.power.PowerManagerService.acquireWakeLockInternal`（Android13）；从字符串参数用“lowercase 点分包名”正则取真实包名；名单 `/data/system/thanox/wakelock_block` 内 → `setResult(null)` 跳过申请。
 - 真机验证：把微信加入名单 + force-stop + 拉起 → 日志多条 `[Thanox] blocked wakelock: com.tencent.mm … setResult=true`。清空后不再拦截。
 - App：首页「拓展→唤醒锁拦截」磁贴 → AppToggleScreen(wakelock) 开关列表，经 root 重写该文件。
+
+## 权限访问提醒 hook 完成（2026-12-11）
+- hook `com.android.server.appop.AppOpsService` 的 noteOperation/noteOperationUnchecked/startOperation/startOperationImpl/checkOperation；从参数取包名(点分小写正则)与 op code，映射 `AppOpsManager.opToName`；敏感 op(相机/录音/定位/通讯录/SMS/CALL/剪贴板等) 命中名单则记录。
+- 名单 `/data/system/thanox/perm_notify`（每行包名，或 "*" 全部；默认空=惰性）。
+- 真机验证：perm_notify="*" 后日志出现 `perm-use: com.google.android.gms op=COARSE_LOCATION`、`perm-use: com.android.providers.blockednumber op=READ_CONTACTS` 等。
+- App：首页「隐私→隐私提醒」磁贴 → AppToggleScreen(permnotify) 开关列表，root 重写该文件。
