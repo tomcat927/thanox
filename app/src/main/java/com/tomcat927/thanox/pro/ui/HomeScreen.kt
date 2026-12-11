@@ -385,7 +385,7 @@ private fun SectionCard(title: String, content: @Composable () -> Unit) {
 
 @Composable
 private fun TileGrid(items: List<Tile>, onClick: (String) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         items.chunked(4).forEach { row ->
             Row(Modifier.fillMaxWidth()) {
                 row.forEach { tile ->
@@ -394,15 +394,15 @@ private fun TileGrid(items: List<Tile>, onClick: (String) -> Unit) {
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Box(
-                            modifier = Modifier.size(56.dp).clip(CircleShape)
+                            modifier = Modifier.size(58.dp).clip(CircleShape)
                                 .background(if (tile.enabled) tile.bg else Color(0xFFEDEFF6)),
                             contentAlignment = Alignment.Center
                         ) { Icon(tile.icon, contentDescription = tile.label,
                             tint = if (tile.enabled) tile.fg else Color(0xFFB6BCCB),
-                            modifier = Modifier.size(28.dp)) }
+                            modifier = Modifier.size(30.dp)) }
                         Text(tile.label, fontSize = 12.sp, textAlign = TextAlign.Center,
                             color = if (tile.enabled) Color.Unspecified else Color(0xFFB6BCCB),
-                            modifier = Modifier.padding(top = 6.dp), maxLines = 2)
+                            modifier = Modifier.padding(top = 8.dp), maxLines = 2)
                     }
                 }
                 repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
