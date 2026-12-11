@@ -289,13 +289,17 @@ fun HomeScreen(onTab: (Int) -> Unit) {
                 Tile("微信代收", Icons.Filled.Chat, Color(0xFFE1F2E3), Color(0xFF2E7D32))
             )
             TileGrid(items) { label ->
-                if (label == "通知亮屏") {
-                    scope.launch {
-                        val v = withContext(Dispatchers.IO) { Shell.runSu("cat /data/system/thanox/notif_wake 2>/dev/null") }
-                        notifW = !(v.trim() == "0")
-                        showNotifW = true
+                when (label) {
+                    "通知亮屏" -> {
+                        scope.launch {
+                            val v = withContext(Dispatchers.IO) { Shell.runSu("cat /data/system/thanox/notif_wake 2>/dev/null") }
+                            notifW = !(v.trim() == "0")
+                            showNotifW = true
+                        }
                     }
-                } else unsupported(label)
+                    "记录器" -> onTab(3)
+                    else -> unsupported(label)
+                }
             }
         }
 
