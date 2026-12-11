@@ -131,13 +131,18 @@ object AppOps {
 
     /** 打开该 App。 */
     fun launch(context: Context, pkg: String): Boolean {
+        try {
+            val it = context.packageManager.getLaunchIntentForPackage(pkg)
+            if (it != null) {
+                it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(it)
+                return true
+            }
+        } catch (_: Throwable) { }
+        // 兜底：某些机型 queryIntentActivities 受限，用 monkey 拉起
         return try {
-            val it = context.packageManager.getLaunchIntentForPackage(pkg) ?: return false
-            it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            context.startActivity(it)
-            true
-        } catch (t: Throwable) {
-            false
-        }
+            val out = Shell.exec("monkey -p $pkg -c android.intent.category.LAUNCHER 1")
+            !out.contains("No activities found") && !out.contains("aborted") && !out.startsWith("错误")
+        } catch (_: Throwable) { false }
     }
 }
