@@ -183,6 +183,7 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
     var showGuide by remember { mutableStateOf(false) }
     var toast by remember { mutableStateOf("") }
     var hookCounts by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
+    var settingsSub by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
         backend = withContext(Dispatchers.IO) { backendLabelText() }
@@ -207,6 +208,11 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
         }
     }
 
+    if (settingsSub == "switches") {
+        FeatureSwitchesScreen(onBack = { settingsSub = null })
+        return
+    }
+
     Column(
         modifier = Modifier.fillMaxSize().padding(12.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -216,53 +222,11 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
             TextButton(onClick = { showGuide = true }) { Text("使用指导") }
         }
 
-        // ===== 功能入口（Thanox 汉堡=设置，子功能入口置于此）=====
-        SectionHeader("功能入口")
-        Card {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp)) {
-                NavItem(Icons.Filled.Apps, "全部应用", "浏览 / 三方·系统筛选 / 应用集") { onNavigate(1) }
-                NavItem(Icons.Filled.Bolt, "自动化", "锁屏清理 · 划卡即停 · 场景") { onNavigate(2) }
-                NavItem(Icons.Filled.History, "运行记录", "事件日志") { onNavigate(3) }
-                NavItem(Icons.Filled.Block, "后台运行限制", "禁止名单应用后台运行（Xposed）") { onNavigate(5) }
-                NavItem(Icons.Filled.Lock, "应用锁解锁历史", "解锁/失败/拦截记录") { onNavigate(6) }
-                NavItem(Icons.Filled.Notifications, "通知亮屏(按应用)", "仅名单应用通知点亮屏幕") { onNavigate(7) }
-            }
-        }
-
-        // ===== Xposed 功能状态 =====
-        SectionHeader("Xposed 功能状态")
-        Card {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)) {
-                if (hookCounts.isEmpty()) {
-                    Text("读取中…", fontSize = 12.sp, color = Color(0xFF9AA0B4))
-                } else {
-                    hookCounts.forEach { (name, value) ->
-                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(name, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                            Text(value, fontSize = 14.sp, color = Color(0xFF6B5B95))
-                        }
-                    }
-                }
-            }
-        }
-
         // ===== 通用 =====
         SectionHeader("通用")
         Card {
-            Column(Modifier.fillMaxWidth().padding(14.dp)) {
-                Text("执行后端：$backend", fontSize = 14.sp)
-                Spacer(Modifier.height(6.dp))
-                Button(onClick = {
-                    if (!ShizukuManager.hasPermission()) {
-                        ShizukuManager.requestPermission { backend = backendLabelText() }
-                    }
-                    backend = backendLabelText()
-                }) { Text("请求 Shizuku 授权 / 刷新") }
-            }
-        }
-        Card {
             Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)) {
-                DisabledRow(Icons.Filled.Tune, "功能开关", "本版在各功能页直接开关")
+                NavItem(Icons.Filled.Tune, "功能开关", "集中管理各项功能开关") { settingsSub = "switches" }
                 SettingSwitch(Icons.Filled.BatteryChargingFull, "尽力省电", "暂停后台启动记录、权限访问记录、隐匿记录，以尽可能节省系统资源和电量", eco) { v ->
                     eco = v; Prefs.putBool(Prefs.KEY_ECO_SAVER, v)
                     if (!v) Stats.log("尽力省电已关闭")
@@ -297,6 +261,45 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                 SettingSwitch(Icons.Filled.Notifications, "显示通知", "当自动应用模板后显示通知（需模板系统，本版不支持）", false, enabled = false) {}
                 DisabledRow(Icons.Filled.Tune, "模板设置", "基础功能（本版不支持）")
                 DisabledRow(Icons.Filled.FormatListBulleted, "配置模板", "本版不支持")
+            }
+        }
+
+        // ===== 本版扩展（非 Thanox 原版）=====
+        SectionHeader("本版扩展（非 Thanox 原版）")
+        Card {
+            Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                Text("执行后端：$backend", fontSize = 14.sp)
+                Spacer(Modifier.height(6.dp))
+                Button(onClick = {
+                    if (!ShizukuManager.hasPermission()) {
+                        ShizukuManager.requestPermission { backend = backendLabelText() }
+                    }
+                    backend = backendLabelText()
+                }) { Text("请求 Shizuku 授权 / 刷新") }
+            }
+        }
+        Card {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp)) {
+                NavItem(Icons.Filled.Apps, "全部应用", "浏览 / 三方·系统筛选 / 应用集") { onNavigate(1) }
+                NavItem(Icons.Filled.Bolt, "自动化", "锁屏清理 · 划卡即停 · 场景") { onNavigate(2) }
+                NavItem(Icons.Filled.History, "运行记录", "事件日志") { onNavigate(3) }
+                NavItem(Icons.Filled.Block, "后台运行限制", "禁止名单应用后台运行（Xposed）") { onNavigate(5) }
+                NavItem(Icons.Filled.Lock, "应用锁解锁历史", "解锁/失败/拦截记录") { onNavigate(6) }
+                NavItem(Icons.Filled.Notifications, "通知亮屏(按应用)", "仅名单应用通知点亮屏幕") { onNavigate(7) }
+            }
+        }
+        Card {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)) {
+                if (hookCounts.isEmpty()) {
+                    Text("读取中…", fontSize = 12.sp, color = Color(0xFF9AA0B4))
+                } else {
+                    hookCounts.forEach { (name, value) ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(name, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                            Text(value, fontSize = 14.sp, color = Color(0xFF6B5B95))
+                        }
+                    }
+                }
             }
         }
 
