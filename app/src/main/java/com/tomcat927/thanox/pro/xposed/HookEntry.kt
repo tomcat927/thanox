@@ -84,16 +84,21 @@ object ProcStartObserver {
     @Volatile private var lastRead = 0L
     @Volatile private var blockSet: Set<String> = emptySet()
 
-    /** 读取自启黑名单（默认文件不存在=空=完全惰性）。3 秒缓存。 */
+    /** 读取自启黑名单（/data/system 优先，system_server 必可读；兼容 /data/local/tmp）。默认不存在=空=惰性。3 秒缓存。 */
     private fun blockList(): Set<String> {
         val now = SystemClock.elapsedRealtime()
         if (now - lastRead > 3000) {
             lastRead = now
-            blockSet = try {
-                val f = java.io.File("/data/local/tmp/thanox/autostart_block")
-                if (f.exists()) f.readLines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.toSet()
-                else emptySet()
-            } catch (_: Throwable) { emptySet() }
+            val set = HashSet<String>()
+            for (p in arrayOf("/data/system/thanox/autostart_block", "/data/local/tmp/thanox/autostart_block")) {
+                try {
+                    val f = java.io.File(p)
+                    if (f.exists() && f.canRead()) {
+                        f.readLines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.forEach { set.add(it) }
+                    }
+                } catch (_: Throwable) { }
+            }
+            blockSet = set
         }
         return blockSet
     }
@@ -126,15 +131,17 @@ object ProcStartObserver {
             override fun beforeHookedMethod(param: MethodHookParam) {
                 try {
                     val bs = blockList()
+                    if (bs.isEmpty()) return
                     val (pkg, type) = dataOf(param)
                     val n = dbg.incrementAndGet()
-                    if (n <= 40 && pkg != null && (type == "broadcast" || type == "service" || type == "content provider")) {
-                        XposedBridge.log("[Thanox] start-check: $pkg type=$type inBlock=${bs.contains(pkg)} blockset=${bs.size}")
+                    if (n <= 80 && pkg != null) {
+                        XposedBridge.log("[Thanox] check: $pkg type=$type inBlock=${bs.contains(pkg)} size=${bs.size}")
                     }
-                    if (bs.isNotEmpty() && pkg != null && bs.contains(pkg) &&
+                    if (pkg != null && bs.contains(pkg) &&
                         (type == "broadcast" || type == "service" || type == "content provider" || type == "contentprovider")) {
-                        runCatching { param.setResult(null) }
-                        XposedBridge.log("[Thanox] blocked autostart: $pkg type=$type")
+                        var ok = false
+                        runCatching { param.setResult(null); ok = true }
+                        XposedBridge.log("[Thanox] blocked autostart: $pkg type=$type setResult=$ok")
                     }
                 } catch (_: Throwable) {
                 }
