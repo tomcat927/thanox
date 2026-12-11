@@ -14,8 +14,8 @@
 | 后台运行 | ✅ | 白名单：开启=允许后台+免清理（RUN/WAKE allow + 待机 active）；清理/冻结时白名单豁免 |
 | 任务清理 | ✅ | 任务清理名单：名单内 App 从最近任务划掉即强停（CleanupService 轮询） |
 | 智能冻结 | ✅ | 弹窗+10s倒计时 → 冻结后台第三方应用（白名单保留） |
-| 最近打开 | ✅ | 独立页面：`dumpsys activity recents` 顺序列包名+图标，可强停 |
-| 查看全部应用 | ✅ | Thanox 式浏览列表：▽三方/≡默认 真下拉筛选 + 图标列表点进详情；右下「应用集」FAB → 应用集页 |
+| 最近打开 | ✅ | 独立页面：`dumpsys activity recents` 顺序列包名+图标，可强停；标题+▽三方/≡默认 筛选+「共N个」 |
+| 查看全部应用 | ✅ | Thanox 式浏览列表：▽三方/≡默认 真下拉筛选 + 「共N个」计数 + 图标列表点进详情；右下「应用集」FAB → 应用集页 |
 | 应用集 | ✅ | 新建分组/加减 app（▽三方/≡默认）；整组一键：允许后台(白名单)/任务清理/清理/冻结/删除 + **Xposed 名单：自启拦截/唤醒锁拦截/后台限制/隐藏**（写 /data/system/thanox 对应名单）；持久化 appsets_json |
 | 隐匿 | ❌/⬜ | 彩色磁贴（原版外观）+ 点击提示“需Xposed，本版不支持” |
 | 权限管理 | ✅ | 功能版记录/观察页：PermNotifyHook 把敏感权限使用写入 `/data/system/thanox/perm_log`；App 页含「记录权限使用」开关(perm_notify="*")+实时记录列表；真机验证 maps FINE_LOCATION / gms COARSE_LOCATION 记录并展示 |
