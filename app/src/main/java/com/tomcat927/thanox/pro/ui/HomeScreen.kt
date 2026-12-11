@@ -506,7 +506,7 @@ private fun topRunningIcons(ctx: android.content.Context): List<ImageBitmap> {
             .map { it.trim().substringBefore(":") }.filter { it.contains(".") }.toSet()
         val third = Shell.exec("pm list packages -3").lineSequence()
             .map { it.removePrefix("package:").trim() }.toSet()
-        ps.intersect(third).filter { it != ctx.packageName }.take(6)
+        ps.intersect(third).filter { it != ctx.packageName }.take(8)
             .mapNotNull { loadAppIcon(ctx, it) }
     } catch (_: Throwable) {
         emptyList()

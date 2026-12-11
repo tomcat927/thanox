@@ -68,6 +68,26 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
         } catch (e: Throwable) { "" }
     }
 
+    val infoLines = remember(pkg) {
+        try {
+            val pm = ctx.packageManager
+            val pi = pm.getPackageInfo(pkg, 0)
+            val ai = pi.applicationInfo
+            val df = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
+            val inst = try {
+                if (android.os.Build.VERSION.SDK_INT >= 30) pm.getInstallSourceInfo(pkg).installingPackageName else pm.getInstallerPackageName(pkg)
+            } catch (e: Throwable) { null }
+            listOf(
+                "包名：$pkg",
+                "UID：${ai?.uid ?: "-"}",
+                "目标 SDK：${ai?.targetSdkVersion ?: "-"}",
+                "安装来源：${inst ?: "未知"}",
+                "安装时间：${df.format(java.util.Date(pi.firstInstallTime))}",
+                "更新时间：${df.format(java.util.Date(pi.lastUpdateTime))}"
+            )
+        } catch (e: Throwable) { emptyList<String>() }
+    }
+
     suspend fun refresh() {
         withContext(Dispatchers.IO) {
             bg = AppOps.readOp(pkg, "RUN_IN_BACKGROUND").contains("ignore")
@@ -103,6 +123,13 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
                 Text(label, fontSize = 17.sp, fontWeight = FontWeight.Medium)
                 Text(pkg, fontSize = 11.sp, color = CFaded)
                 if (versionStr.isNotBlank()) Text(versionStr, fontSize = 11.sp, color = CFaded)
+            }
+        }
+        if (infoLines.isNotEmpty()) {
+            Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, bottom = 6.dp)) {
+                infoLines.forEach { line ->
+                    Text(line, fontSize = 11.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(vertical = 1.dp))
+                }
             }
         }
 
