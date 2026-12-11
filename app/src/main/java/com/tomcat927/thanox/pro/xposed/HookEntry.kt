@@ -366,14 +366,28 @@ object HideAppsHook {
     }
 
     fun install(cl: ClassLoader) {
+        val dbg = java.util.concurrent.atomic.AtomicInteger(0)
         val cb = object : XC_MethodHook() {
             override fun afterHookedMethod(param: MethodHookParam) {
                 try {
                     refresh()
-                    if (hide.isEmpty()) return
                     val res = param.result ?: return
+                    if (dbg.incrementAndGet() <= 12) {
+                        val sz = runCatching {
+                            when {
+                                res.javaClass.name.contains("ParceledListSlice") -> (res.javaClass.getMethod("getList").invoke(res) as? List<*>)?.size
+                                res is List<*> -> res.size
+                                else -> null
+                            }
+                        }.getOrNull()
+                        XposedBridge.log("[Thanox] hidecheck ${param.method?.name} cls=${res.javaClass.simpleName} size=$sz hide=${hide.size}")
+                    }
+                    if (hide.isEmpty()) return
                     val filtered = filterResult(res, hide)
-                    if (filtered != null) param.result = filtered
+                    if (filtered != null) {
+                        param.result = filtered
+                        XposedBridge.log("[Thanox] hide-filter applied: ${param.method?.name}")
+                    }
                 } catch (_: Throwable) {
                 }
             }
