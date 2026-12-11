@@ -128,6 +128,7 @@ fun HomeScreen(onTab: (Int) -> Unit) {
             "dualapp" -> DualAppScreen(onBack = { sub = null })
             "yihua" -> FeatureUnsupportedScreen("移花接木", "官方用于拦截/替换应用行为或数据（需 Xposed hook），本版无法等价实现。", onBack = { sub = null })
             "guaiguai" -> FeatureUnsupportedScreen("乖巧模式", "官方用于对待应用行为进行约束/引导（需 Xposed hook），本版无法等价实现。", onBack = { sub = null })
+            "blurcard" -> FeatureUnsupportedScreen("卡片模糊", "用户确认无需复刻（不在范围）。官方依赖系统最近任务(Recents) hook 对任务卡片施加模糊，本版不提供。", onBack = { sub = null })
             "perm" -> PermissionScreen(onBack = { sub = null })
             "running" -> RunningAppsScreen(onBack = { sub = null })
             "menu" -> MenuScreen(onSelect = { t -> sub = null; onTab(t) }, onBack = { sub = null })
@@ -264,6 +265,7 @@ fun HomeScreen(onTab: (Int) -> Unit) {
                     "权限管理" -> sub = "perm"
                     "应用锁" -> sub = "applock"
                     "隐私提醒" -> sub = "permnotify"
+                    "卡片模糊" -> sub = "blurcard"
                     else -> unsupported(label)
                 }
             }

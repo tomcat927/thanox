@@ -235,3 +235,7 @@ github.tornaco.android.thanos.pro | enabled=1  ← 官方 Thanox
 - 之前子页/页签按系统返回会直接 finish 退到桌面（缺 BackHandler）。对照官方 Thanox：页内返回是回到首页（同 Activity pop）。
 - 修复：ThanoxApp 加 BackHandler(tab!=0)->tab=0；HomeScreen 加 BackHandler(sub!=null)->sub=null；LockActivity 加空 BackHandler 防返回绕过锁屏。
 - 真机（bd6e7d6b, vb92）：任务清理页返回→首页(☰/Thanox Pro/一键加速，仍在 MainActivity)；设置页返回→首页；首页返回→退出到上一层。均不再误退桌面。
+
+## 范围变更：卡片模糊 无需复刻（用户确认，2026-12-11）
+- 用户明确指示：`卡片模糊` 也 **不做 / 无需复刻**，不计入对齐目标。
+- 该功能官方依赖系统 Recents(最近任务) UI 的 hook（Launcher3/SystemUI 的 TaskView 施加 RenderEffect），本 App 不实现；磁贴点击仅打开诚实说明页，不做假开关。
