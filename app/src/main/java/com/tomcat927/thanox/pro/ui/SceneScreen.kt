@@ -40,13 +40,26 @@ import androidx.compose.ui.unit.sp
 import com.tomcat927.thanox.pro.core.Prefs
 import com.tomcat927.thanox.pro.core.Profile
 import com.tomcat927.thanox.pro.core.Profiles
+import com.tomcat927.thanox.pro.core.AppSets
 import com.tomcat927.thanox.pro.core.Stats
 
 private fun triggerLabel(t: String, fg: String): String = when (t) {
     "screen_off" -> "灭屏"
     "charging" -> "充电"
+    "bluetooth_connected" -> "蓝牙连接"
+    "bluetooth_disconnected" -> "蓝牙断开"
     "foreground" -> "前台${if (fg.isBlank()) "" else "：$fg"}"
     else -> t
+}
+
+private fun actLabel(a: String): String = when (a) {
+    "cleanall" -> "清理后台"
+    "allow_bg" -> "允许后台"
+    "task_clean" -> "任务清理"
+    "freeze" -> "冻结"
+    "hide" -> "隐藏"
+    "restrict" -> "压制"
+    else -> a
 }
 
 private fun actionLabel(a: String, n: Int): String = when (a) {
@@ -64,6 +77,8 @@ fun SceneScreen(onBack: () -> Unit) {
     var showAdd by remember { mutableStateOf(false) }
     var newName by remember { mutableStateOf("") }
     var newTrigger by remember { mutableStateOf("screen_off") }
+    var newSet by remember { mutableStateOf("") }
+    var selActs by remember { mutableStateOf(setOf("cleanall")) }
 
     fun reload() { scenes = Profiles.load() }
     androidx.compose.runtime.LaunchedEffect(Unit) { reload() }
@@ -73,7 +88,7 @@ fun SceneScreen(onBack: () -> Unit) {
             TextButton(onClick = onBack) { Text("←", fontSize = 22.sp) }
             Text("情景模式", fontSize = 20.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 6.dp))
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = { newName = "场景${scenes.size + 1}"; newTrigger = "screen_off"; showAdd = true }) { Text("＋", fontSize = 22.sp) }
+            TextButton(onClick = { newName = "场景${scenes.size + 1}"; newTrigger = "screen_off"; newSet = ""; selActs = setOf("cleanall"); showAdd = true }) { Text("＋", fontSize = 22.sp) }
         }
 
         Card(Modifier.fillMaxWidth().padding(16.dp), shape = RoundedCornerShape(24.dp),
@@ -98,7 +113,8 @@ fun SceneScreen(onBack: () -> Unit) {
                         }
                         Text("👤 Thanox", fontSize = 11.sp, color = Color(0xFF9AA0B4))
                         Text("#v1", fontSize = 11.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(top = 2.dp))
-                        Text(triggerLabel(p.trigger, p.foregroundPkg) + " 时，" + actionLabel(p.action, p.pkgs.size),
+                        val actText = (if (p.actions.isNotEmpty()) p.actions else listOf(p.action)).joinToString(" + ") { actLabel(it) }
+                        Text(triggerLabel(p.trigger, p.foregroundPkg) + " → " + actText + (if (p.pkgs.isNotEmpty()) " · ${p.pkgs.size} 个应用" else ""),
                             fontSize = 13.sp, color = Color(0xFF444A66), modifier = Modifier.padding(top = 8.dp))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                             TextButton(onClick = { Profiles.remove(p.id); reload() }) { Text("🗑 移除", fontSize = 13.sp) }
@@ -119,22 +135,46 @@ fun SceneScreen(onBack: () -> Unit) {
                     OutlinedTextField(value = newName, onValueChange = { newName = it }, label = { Text("名称") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.size(8.dp))
                     Text("触发条件", fontSize = 12.sp, color = Color(0xFF9AA0B4))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 4.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
                         TriggerChip("灭屏", newTrigger == "screen_off") { newTrigger = "screen_off" }
                         TriggerChip("充电", newTrigger == "charging") { newTrigger = "charging" }
                     }
-                    Text("动作：清理全部后台（白名单保留）", fontSize = 12.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(top = 8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+                        TriggerChip("蓝牙连接", newTrigger == "bluetooth_connected") { newTrigger = "bluetooth_connected" }
+                        TriggerChip("蓝牙断开", newTrigger == "bluetooth_disconnected") { newTrigger = "bluetooth_disconnected" }
+                    }
+                    Spacer(Modifier.size(8.dp))
+                    Text("目标应用集（可空：仅清理后台）", fontSize = 12.sp, color = Color(0xFF9AA0B4))
+                    val sets = remember(showAdd) { AppSets.load() }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+                        TriggerChip("无", newSet == "") { newSet = "" }
+                        sets.take(3).forEach { s -> TriggerChip(s.name, newSet == s.name) { newSet = s.name } }
+                    }
+                    Spacer(Modifier.size(8.dp))
+                    Text("动作（可多选）", fontSize = 12.sp, color = Color(0xFF9AA0B4))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+                        TriggerChip("清理后台", "cleanall" in selActs) { selActs = if ("cleanall" in selActs) selActs - "cleanall" else selActs + "cleanall" }
+                        TriggerChip("允许后台", "allow_bg" in selActs) { selActs = if ("allow_bg" in selActs) selActs - "allow_bg" else selActs + "allow_bg" }
+                        TriggerChip("任务清理", "task_clean" in selActs) { selActs = if ("task_clean" in selActs) selActs - "task_clean" else selActs + "task_clean" }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+                        TriggerChip("冻结", "freeze" in selActs) { selActs = if ("freeze" in selActs) selActs - "freeze" else selActs + "freeze" }
+                        TriggerChip("隐藏", "hide" in selActs) { selActs = if ("hide" in selActs) selActs - "hide" else selActs + "hide" }
+                    }
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
                     val name = newName.trim().ifBlank { "场景" }
+                    val pkgs = if (newSet.isBlank()) emptyList()
+                        else (AppSets.load().firstOrNull { it.name == newSet }?.pkgs?.toList() ?: emptyList())
+                    val acts = selActs.toList().ifEmpty { listOf("cleanall") }
                     Profiles.add(Profile(
                         id = "scene_" + System.currentTimeMillis(),
                         name = name, trigger = newTrigger, foregroundPkg = "",
-                        action = "cleanall", pkgs = emptyList(), enabled = true
+                        action = acts.first(), pkgs = pkgs, actions = acts, enabled = true
                     ))
-                    Stats.log("情景模式 新建 $name ($newTrigger)")
+                    Stats.log("情景模式 新建 $name ($newTrigger) 动作=$acts 目标=${pkgs.size}")
                     showAdd = false; reload()
                 }) { Text("创建") }
             },

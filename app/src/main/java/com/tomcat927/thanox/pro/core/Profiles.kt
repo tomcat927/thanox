@@ -15,6 +15,7 @@ data class Profile(
     val foregroundPkg: String,
     val action: String,
     val pkgs: List<String>,
+    val actions: List<String> = emptyList(),
     val enabled: Boolean = true
 )
 
@@ -39,6 +40,12 @@ object Profiles {
                     foregroundPkg = o.optString("foregroundPkg", ""),
                     action = o.optString("action", "cleanup"),
                     pkgs = pk,
+                    actions = run {
+                        val aa = o.optJSONArray("actions")
+                        val l = ArrayList<String>()
+                        if (aa != null) for (i2 in 0 until aa.length()) l.add(aa.optString(i2))
+                        l
+                    },
                     enabled = o.optBoolean("enabled", true)
                 )
             )
@@ -56,6 +63,7 @@ object Profiles {
             o.put("foregroundPkg", p.foregroundPkg)
             o.put("action", p.action)
             o.put("pkgs", JSONArray(p.pkgs))
+            o.put("actions", JSONArray(p.actions))
             o.put("enabled", p.enabled)
             arr.put(o)
         }

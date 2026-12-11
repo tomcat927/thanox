@@ -49,6 +49,8 @@ class CleanupService : Service() {
                 Intent.ACTION_SCREEN_OFF -> onScreenOff()
                 Intent.ACTION_SCREEN_ON -> onScreenOn()
                 Intent.ACTION_POWER_CONNECTED -> runProfiles("charging")
+                android.bluetooth.BluetoothDevice.ACTION_ACL_CONNECTED -> runProfiles("bluetooth_connected")
+                android.bluetooth.BluetoothDevice.ACTION_ACL_DISCONNECTED -> runProfiles("bluetooth_disconnected")
             }
         }
     }
@@ -62,6 +64,8 @@ class CleanupService : Service() {
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_POWER_CONNECTED)
+            addAction(android.bluetooth.BluetoothDevice.ACTION_ACL_CONNECTED)
+            addAction(android.bluetooth.BluetoothDevice.ACTION_ACL_DISCONNECTED)
         }
         ContextCompat.registerReceiver(this, sysReceiver, f, ContextCompat.RECEIVER_NOT_EXPORTED)
         scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
@@ -192,13 +196,36 @@ class CleanupService : Service() {
     }
 
     private fun execProfile(p: Profile) {
-        when (p.action) {
-            "restrict" -> { AppOps.restrict(p.pkgs); Stats.log("场景[${p.name}] 压制 ${p.pkgs.size} 个") }
-            "allow" -> { AppOps.allow(p.pkgs); Stats.log("场景[${p.name}] 放行 ${p.pkgs.size} 个") }
-            "cleanall" -> { val n = Rules.cleanBackground(); Stats.log("场景[${p.name}] 清理后台 $n 个（白名单保留）") }
-            else -> {
-                for (x in p.pkgs) Shell.exec("am force-stop $x")
-                Stats.log("场景[${p.name}] 清理 ${p.pkgs.size} 个")
+        val acts = if (p.actions.isNotEmpty()) p.actions else listOf(p.action)
+        for (a in acts) {
+            when (a) {
+                "restrict" -> { AppOps.restrict(p.pkgs); Stats.log("场景[${p.name}] 压制 ${p.pkgs.size} 个") }
+                "allow", "allow_bg" -> {
+                    val s = Prefs.allow(); s.addAll(p.pkgs); Prefs.setAllow(s)
+                    for (x in p.pkgs) {
+                        AppOps.setOp(x, "RUN_IN_BACKGROUND", "allow")
+                        AppOps.setOp(x, "RUN_ANY_IN_BACKGROUND", "allow")
+                        AppOps.setOp(x, "WAKE_LOCK", "allow")
+                        AppOps.setStandby(x, "active")
+                    }
+                    Stats.log("场景[${p.name}] 允许后台 ${p.pkgs.size} 个")
+                }
+                "task_clean" -> { val t = Prefs.taskClean(); t.addAll(p.pkgs); Prefs.setTaskClean(t); Stats.log("场景[${p.name}] 任务清理 ${p.pkgs.size} 个") }
+                "freeze" -> { for (x in p.pkgs) AppOps.suspendApp(x); Stats.log("场景[${p.name}] 冻结 ${p.pkgs.size} 个") }
+                "hide" -> {
+                    if (p.pkgs.isNotEmpty()) {
+                        val sb = StringBuilder("mkdir -p /data/system/thanox; touch /data/system/thanox/hide_apps; ")
+                        for (x in p.pkgs) sb.append("grep -qxF '").append(x).append("' /data/system/thanox/hide_apps || echo ").append(x).append(" >> /data/system/thanox/hide_apps; ")
+                        sb.append("chmod 644 /data/system/thanox/hide_apps")
+                        Shell.runSu(sb.toString())
+                    }
+                    Stats.log("场景[${p.name}] 隐藏 ${p.pkgs.size} 个")
+                }
+                "cleanall" -> { val n = Rules.cleanBackground(); Stats.log("场景[${p.name}] 清理后台 $n 个（白名单保留）") }
+                else -> {
+                    for (x in p.pkgs) Shell.exec("am force-stop $x")
+                    Stats.log("场景[${p.name}] 清理 ${p.pkgs.size} 个")
+                }
             }
         }
     }
