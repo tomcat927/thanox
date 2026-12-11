@@ -169,3 +169,7 @@ github.tornaco.android.thanos.pro | enabled=1  ← 官方 Thanox
 ## 首页视觉对齐：Swap 可用（2026-12-11）
 - 首页 Mem/Swap 图例均显示「百分比 + (可用 X GB)」，Swap 可用由 /proc/meminfo SwapFree 计算。对齐 Thanox。
 - 真机（bd6e7d6b, vb78）截图：Mem 44%(可用6.1GB) / Swap 0%(可用4.0GB)。
+
+## 权限记录点击跳转（2026-12-11）
+- 权限管理页每条记录可点击 → 打开该应用的应用详情（AppConfigScreen）。
+- 真机验证（bd6e7d6b, vb79）：watch=maps 生成记录后，权限管理点 com.google.android.apps.maps 记录 → 打开其应用详情（应用信息/包名 com.google.android.apps.maps）。
