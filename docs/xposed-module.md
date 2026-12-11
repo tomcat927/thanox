@@ -173,3 +173,8 @@ github.tornaco.android.thanos.pro | enabled=1  ← 官方 Thanox
 ## 权限记录点击跳转（2026-12-11）
 - 权限管理页每条记录可点击 → 打开该应用的应用详情（AppConfigScreen）。
 - 真机验证（bd6e7d6b, vb79）：watch=maps 生成记录后，权限管理点 com.google.android.apps.maps 记录 → 打开其应用详情（应用信息/包名 com.google.android.apps.maps）。
+
+## 微信代收 来源分类 UI 验证（2026-12-11）
+- （真实微信通知需他人来信触发，故用受控种子：将采集记录来源改写为 com.tencent.mm 以验证 UI 桶/标签/筛选，随后还原）
+- 真机（bd6e7d6b, vb79）：微信代收页 chips「全部 200 / 微信 200 / 其他 0」，点“微信”仅显示微信行并带绿色「微信」来源标签；截图确认。
+- 说明：实时微信桶依赖真实 com.tencent.mm 通知；分类=按 pkg 判定，逻辑与“其他”一致（已双向验证）。
