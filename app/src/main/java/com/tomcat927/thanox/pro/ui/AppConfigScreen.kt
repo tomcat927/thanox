@@ -59,6 +59,8 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
     var inTaskClean by remember { mutableStateOf(false) }
     var inBootAllow by remember { mutableStateOf(false) }
     var inWatch by remember { mutableStateOf(false) }
+    var inHide by remember { mutableStateOf(false) }
+    var inNotifWake by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
     var confirmDisable by remember { mutableStateOf(false) }
 
@@ -103,6 +105,8 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
             inTaskClean = Prefs.taskClean().contains(pkg)
             inBootAllow = Prefs.bootAllow().contains(pkg)
             inWatch = try { Shell.runSu("grep -qxF '$pkg' /data/system/thanox/watch_apps 2>/dev/null && echo 1 || echo 0").contains("1") } catch (_: Throwable) { false }
+            inHide = try { Shell.runSu("grep -qxF '$pkg' /data/system/thanox/hide_apps 2>/dev/null && echo 1 || echo 0").contains("1") } catch (_: Throwable) { false }
+            inNotifWake = try { Shell.runSu("grep -qxF '$pkg' /data/system/thanox/notif_wake_apps 2>/dev/null && echo 1 || echo 0").contains("1") } catch (_: Throwable) { false }
         }
     }
     LaunchedEffect(pkg) { refresh() }
@@ -169,7 +173,15 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
             inTaskClean = t.contains(pkg)
             Stats.log("详情 任务清理 ${pkg} -> $v"); status = "任务清理 -> $v"
         }
-        DisabledInfo("隐匿", "隐私伪装（需 Xposed，本版不支持）")
+        Item("隐匿", "对本应用隐藏（不出现在其他应用查询；Xposed）", inHide) { v ->
+            scope.launch {
+                withContext(Dispatchers.IO) {
+                    if (v) Shell.runSu("mkdir -p /data/system/thanox; touch /data/system/thanox/hide_apps; grep -qxF '$pkg' /data/system/thanox/hide_apps || echo $pkg >> /data/system/thanox/hide_apps; chmod 644 /data/system/thanox/hide_apps")
+                    else Shell.runSu("touch /data/system/thanox/hide_apps; grep -vxF '$pkg' /data/system/thanox/hide_apps > /data/system/thanox/hide_apps.tmp 2>/dev/null; mv /data/system/thanox/hide_apps.tmp /data/system/thanox/hide_apps; chmod 644 /data/system/thanox/hide_apps")
+                }
+                inHide = v; Stats.log("详情 隐匿 ${pkg} -> $v"); status = "隐匿 -> $v"
+            }
+        }
         Item("受监视的应用", "应用使用敏感权限(相机/定位/通讯录等)时记录提醒（Xposed）", inWatch) { v ->
             scope.launch {
                 withContext(Dispatchers.IO) {
@@ -180,7 +192,15 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
                 Stats.log("详情 受监视 ${pkg} -> $v"); status = "受监视 -> $v"
             }
         }
-        DisabledInfo("通知亮屏", "收到通知时亮屏（需 Xposed，本版不支持）")
+        Item("通知亮屏", "本应用的通知点亮屏幕（加入 notif_wake_apps；Xposed）", inNotifWake) { v ->
+            scope.launch {
+                withContext(Dispatchers.IO) {
+                    if (v) Shell.runSu("mkdir -p /data/system/thanox; touch /data/system/thanox/notif_wake_apps; grep -qxF '$pkg' /data/system/thanox/notif_wake_apps || echo $pkg >> /data/system/thanox/notif_wake_apps; chmod 644 /data/system/thanox/notif_wake_apps")
+                    else Shell.runSu("touch /data/system/thanox/notif_wake_apps; grep -vxF '$pkg' /data/system/thanox/notif_wake_apps > /data/system/thanox/notif_wake_apps.tmp 2>/dev/null; mv /data/system/thanox/notif_wake_apps.tmp /data/system/thanox/notif_wake_apps; chmod 644 /data/system/thanox/notif_wake_apps")
+                }
+                inNotifWake = v; Stats.log("详情 通知亮屏 ${pkg} -> $v"); status = "通知亮屏 -> $v"
+            }
+        }
 
         Section("高级 AppOps")
         Item("后台任意", "常驻后台 / 关联启动（RUN_ANY_IN_BACKGROUND）", any) { v ->
