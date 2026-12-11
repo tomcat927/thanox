@@ -14,7 +14,8 @@ data class Profile(
     val trigger: String,
     val foregroundPkg: String,
     val action: String,
-    val pkgs: List<String>
+    val pkgs: List<String>,
+    val enabled: Boolean = true
 )
 
 object Profiles {
@@ -37,7 +38,8 @@ object Profiles {
                     trigger = o.optString("trigger", "screen_off"),
                     foregroundPkg = o.optString("foregroundPkg", ""),
                     action = o.optString("action", "cleanup"),
-                    pkgs = pk
+                    pkgs = pk,
+                    enabled = o.optBoolean("enabled", true)
                 )
             )
         }
@@ -54,6 +56,7 @@ object Profiles {
             o.put("foregroundPkg", p.foregroundPkg)
             o.put("action", p.action)
             o.put("pkgs", JSONArray(p.pkgs))
+            o.put("enabled", p.enabled)
             arr.put(o)
         }
         Prefs.putStr(Prefs.KEY_PROFILES, arr.toString())

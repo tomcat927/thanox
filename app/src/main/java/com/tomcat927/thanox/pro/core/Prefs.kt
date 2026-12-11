@@ -25,6 +25,7 @@ object Prefs {
     const val KEY_STATS = "stats_json"
     const val KEY_ECO_SAVER = "eco_saver_enabled"   // 尽力省电：暂停运行记录
     const val KEY_APPSETS = "appsets_json"           // 应用集（分组）
+    const val KEY_SCENES_MASTER = "scenes_master_enabled"  // 情景模式总开关
     const val KEY_UPDATE_MANIFEST = "update_manifest_url"
 
     fun init(ctx: Context) {

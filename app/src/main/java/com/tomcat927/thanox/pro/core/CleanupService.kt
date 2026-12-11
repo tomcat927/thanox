@@ -153,13 +153,15 @@ class CleanupService : Service() {
 
     // ---- 场景 ----
     private fun runProfiles(trigger: String) {
-        val list = Profiles.load().filter { it.trigger == trigger }
+        if (!Prefs.getBool(Prefs.KEY_SCENES_MASTER, true)) return
+        val list = Profiles.load().filter { it.trigger == trigger && it.enabled }
         if (list.isEmpty()) return
         scope?.launch { for (p in list) execProfile(p) }
     }
 
     private fun runProfilesForeground(fg: String) {
-        val list = Profiles.load().filter { it.trigger == "foreground" && it.foregroundPkg == fg }
+        if (!Prefs.getBool(Prefs.KEY_SCENES_MASTER, true)) return
+        val list = Profiles.load().filter { it.trigger == "foreground" && it.foregroundPkg == fg && it.enabled }
         if (list.isEmpty()) return
         scope?.launch { for (p in list) execProfile(p) }
     }
@@ -168,6 +170,7 @@ class CleanupService : Service() {
         when (p.action) {
             "restrict" -> { AppOps.restrict(p.pkgs); Stats.log("场景[${p.name}] 压制 ${p.pkgs.size} 个") }
             "allow" -> { AppOps.allow(p.pkgs); Stats.log("场景[${p.name}] 放行 ${p.pkgs.size} 个") }
+            "cleanall" -> { val n = Rules.cleanBackground(); Stats.log("场景[${p.name}] 清理后台 $n 个（白名单保留）") }
             else -> {
                 for (x in p.pkgs) Shell.exec("am force-stop $x")
                 Stats.log("场景[${p.name}] 清理 ${p.pkgs.size} 个")
