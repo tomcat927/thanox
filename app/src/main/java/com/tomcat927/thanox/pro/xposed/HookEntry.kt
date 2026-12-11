@@ -393,9 +393,15 @@ object HideAppsHook {
             }
         }
         try {
-            val pms = XposedHelpers.findClass("com.android.server.pm.PackageManagerService", cl)
-            for (m in arrayOf("getInstalledPackages", "getInstalledApplications", "queryIntentActivitiesInternal", "queryIntentActivities")) {
-                XposedBridge.hookAllMethods(pms, m, cb)
+            val targets = arrayOf(
+                "com.android.server.pm.PackageManagerService",
+                "com.android.server.pm.ComputerEngine"
+            )
+            for (tn in targets) {
+                val c = runCatching { XposedHelpers.findClass(tn, cl) }.getOrNull() ?: continue
+                for (m in arrayOf("getInstalledPackages", "getInstalledApplications", "queryIntentActivitiesInternal", "queryIntentActivities")) {
+                    XposedBridge.hookAllMethods(c, m, cb)
+                }
             }
             XposedBridge.log("[Thanox] HideAppsHook installed")
         } catch (t: Throwable) {
