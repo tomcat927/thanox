@@ -86,6 +86,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import android.app.ActivityManager
 import android.content.Context
+import androidx.activity.compose.BackHandler
 import androidx.compose.ui.platform.LocalContext
 
 private data class HomeStats(
@@ -108,6 +109,7 @@ fun HomeScreen(onTab: (Int) -> Unit) {
     var freezeLeft by remember { mutableStateOf(10) }
     var showNotifW by remember { mutableStateOf(false) }
     var notifW by remember { mutableStateOf(true) }
+    BackHandler(enabled = sub != null) { sub = null }
     if (sub != null) {
         when (sub) {
             "run" -> AppToggleScreen("后台运行", "run", onBack = { sub = null })

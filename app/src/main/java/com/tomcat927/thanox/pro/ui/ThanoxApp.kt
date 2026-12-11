@@ -1,6 +1,7 @@
 package com.tomcat927.thanox.pro.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,6 +24,7 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun ThanoxApp() {
     var tab by remember { mutableStateOf(0) }
+    BackHandler(enabled = tab != 0) { tab = 0 }
     Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFFF2F3F7)) {
         Column(Modifier.fillMaxSize()) {
             if (tab >= 2) {

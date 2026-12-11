@@ -3,6 +3,7 @@ package com.tomcat927.thanox.pro
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -43,6 +44,7 @@ class LockActivity : ComponentActivity() {
         val label = intent.getStringExtra("label") ?: ""
         setContent {
             MaterialTheme {
+                BackHandler { } // 阻止返回绕过锁屏
                 Surface(Modifier.fillMaxSize()) { LockScreen(label) { finish() } }
             }
         }
