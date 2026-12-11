@@ -124,6 +124,8 @@ fun HomeScreen(onTab: (Int) -> Unit) {
             "wechat" -> WeChatCollectScreen(onBack = { sub = null })
             "openapp" -> OpenOtherAppScreen(onBack = { sub = null })
             "dualapp" -> DualAppScreen(onBack = { sub = null })
+            "yihua" -> FeatureUnsupportedScreen("移花接木", "官方用于拦截/替换应用行为或数据（需 Xposed hook），本版无法等价实现。", onBack = { sub = null })
+            "guaiguai" -> FeatureUnsupportedScreen("乖巧模式", "官方用于对待应用行为进行约束/引导（需 Xposed hook），本版无法等价实现。", onBack = { sub = null })
             "perm" -> PermissionScreen(onBack = { sub = null })
             "running" -> RunningAppsScreen(onBack = { sub = null })
             "menu" -> MenuScreen(onSelect = { t -> sub = null; onTab(t) }, onBack = { sub = null })
@@ -283,6 +285,8 @@ fun HomeScreen(onTab: (Int) -> Unit) {
                     "唤醒锁拦截" -> sub = "wakelock"
                     "打开其他应用" -> sub = "openapp"
                     "经典双开" -> sub = "dualapp"
+                    "移花接木" -> sub = "yihua"
+                    "乖巧模式" -> sub = "guaiguai"
                     else -> unsupported(label)
                 }
             }
