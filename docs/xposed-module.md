@@ -152,3 +152,8 @@ github.tornaco.android.thanos.pro | enabled=1  ← 官方 Thanox
 - WeChatCollectScreen：展示「已代收通知(最新在上)」+「开启通知使用权」按钮(打开系统通知监听设置)；首页「通知中心→微信代收」接入。
 - 真机验证（bd6e7d6b, vb73）：`cmd notification allow_listener` 授予后 `cmd notification post` 测试通知 → wechat_notif_log 记录 `{妈妈, 晚饭吃了吗…}`；页面显示「微信代收(降级)」+「已代收通知 共99条」+列表（截图）。
 - 说明：不 hook 微信本体，完整代收需 Xposed；本页为可行子集（通知监听记录）。
+
+## 受监视的应用 功能化（2026-12-11）
+- 应用详情「受监视的应用」由禁用行改为可用开关：开启写入 /data/system/thanox/watch_apps（该应用敏感权限使用被监控）。
+- PermNotifyHook 监控集合 = perm_notify(或"*") ∪ watch_apps；命中敏感 op 记录到 perm_log。
+- 真机验证（bd6e7d6b, vb75）：watch_apps=com.google.android.apps.maps 且 perm_notify 空 → 打开地图仍记录 `maps FINE_LOCATION`（watch 链路生效）；UI 在 360儿童卫士详情开启「受监视」→ watch_apps 增加 com.qihoo360.antilostwatch。
