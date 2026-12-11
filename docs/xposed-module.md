@@ -203,3 +203,7 @@ github.tornaco.android.thanos.pro | enabled=1  ← 官方 Thanox
 ## 应用详情 隐匿/通知亮屏 真开关（2026-12-11）
 - 详情「隐匿」开关→写 hide_apps（本应用对其他应用隐藏）；「通知亮屏」开关→写 notif_wake_apps（本应用通知点亮屏幕）。至此详情配置项全部为真开关/真记录（受监视、隐匿、通知亮屏均接 hook）。
 - 真机（bd6e7d6b, vb85）：360儿童卫士详情开「隐匿」→ hide_apps 增 com.qihoo360.antilostwatch；开「通知亮屏」→ notif_wake_apps 增同包；清理后恢复。
+
+## 设置页 分组头/间距优化（2026-12-11）
+- SectionHeader 字号13/中黑/上间距16下6，分块更清晰（Thanox 风格）；功能入口 6 行(新增 通知亮屏(按应用))带图标徽章。
+- 真机（bd6e7d6b, vb86）截图：功能入口/Xposed 功能状态 分组清晰，6 行图标 + 箭头。
