@@ -199,3 +199,7 @@ github.tornaco.android.thanos.pro | enabled=1  ← 官方 Thanox
 - NotifWakeHook 增 per-app：读 /data/system/thanox/notif_wake_apps，非空时仅这些包的通知会点亮屏幕；空=全部（受全局 notif_wake 控制）。从 String 参数取通知包名。
 - App：设置「功能入口→通知亮屏(按应用)」→ AppToggleScreen(notifwake) 写名单(tab7)。
 - 真机（bd6e7d6b, vb84）：名单=com.tencent.mm 时发 shell 通知 → 保持 Asleep（不亮）；清空名单后同通知 → Asleep→Awake（点亮）。按应用门控双向验证通过。
+
+## 应用详情 隐匿/通知亮屏 真开关（2026-12-11）
+- 详情「隐匿」开关→写 hide_apps（本应用对其他应用隐藏）；「通知亮屏」开关→写 notif_wake_apps（本应用通知点亮屏幕）。至此详情配置项全部为真开关/真记录（受监视、隐匿、通知亮屏均接 hook）。
+- 真机（bd6e7d6b, vb85）：360儿童卫士详情开「隐匿」→ hide_apps 增 com.qihoo360.antilostwatch；开「通知亮屏」→ notif_wake_apps 增同包；清理后恢复。
