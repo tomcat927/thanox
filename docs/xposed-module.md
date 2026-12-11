@@ -1,0 +1,51 @@
+# Thanox 个人版 · Xposed / LSPosed 模块方案
+
+## 背景
+纯 Shizuku/root（appops/am/pm）无法实现自启拦截、后台/唤醒锁拦截、权限提醒、通知亮屏、隐匿/应用锁等——这些都需要 **Xposed hook**。
+本机（红米 Note 12 Turbo，`bd6e7d6b`）已装 **Magisk(alpha) + Zygisk + Zygisk-LSPosed**，具备加载 Xposed 模块的能力。
+
+## 官方 Thanox 如何实现（已核实，APK 实测 + 源码）
+- 许可：**Apache-2.0**（可参考/复用，需署名）
+- 编译依赖：**经典 Xposed API 82**（官方仓库自带 `android/android_sdk/xposed-api-82.jar`）
+- 自建抽象层 `patchx-lib`：
+  - `IXposedHook`（钩子接口）
+  - `ISystemServerLoaded`（system_server 加载完成时注册钩子）
+  - `IPackageLoaded`（按目标包注入时注册钩子）
+  - `XposedRuntime` / `XposedAdapter` / `Hooks.kt` / `XposedLogger`
+  - 注解处理器 `@XposedHook`（`xposed_hook_annotation` + `xposed_hook_compiler`）自动生成钩子注册表
+- 装机 Pro 版打包为**新版 LibXposed 模块**：`META-INF/xposed/{module.prop,java_init.list,scope.list}`
+  - `module.prop`: `minApiVersion=53 targetApiVersion=100 staticScope=false`
+  - `java_init.list`: `...services.xposed.LSPosedHookEntry`
+  - `scope.list`: `system`（注入 system_server）
+
+## 我们的落地方案（当前进度）
+1. 采用与官方同源的 **xposed-api-82.jar**（已 vendor 到 `app/libs/xposed-api-82.jar`，`compileOnly(files(...))`）
+2. AndroidManifest 声明经典模块元数据：
+   - `xposedmodule=true` / `xposeddescription` / `xposedminversion=82` / `xposedscope=@array/xposed_scope`
+3. `app/src/main/assets/xposed_init` → `com.tomcat927.thanox.pro.xposed.HookEntry`
+4. `HookEntry`（`IXposedHookLoadPackage`）先只打日志验证加载；后续按「ISystemServerLoaded / IPackageLoaded」拆分各功能
+5. 默认作用域 `xposed_scope` 仅 `com.tomcat927.thanox.pro`（安全验证，不动系统框架）
+
+### 验证：LSPosed 已识别模块
+查询 `/data/adb/lspd/config/modules_config.db` 的 `modules` 表：
+```
+com.tomcat927.thanox.pro | enabled=0   ← 被识别，待启用
+github.tornaco.android.thanos.pro | enabled=1  ← 官方 Thanox
+```
+说明 APK 是有效 LSPosed 模块。
+
+## 启用步骤（设备端，用户操作）
+1. 打开 LSPosed 管理器 → 模块 → 勾选「Thanox」(com.tomcat927.thanox.pro)
+2. 作用域：先只勾「Thanox」自身验证加载；要做系统级拦截再勾「系统框架(android)」
+3. 重启手机
+4. 验证：`adb logcat -d | grep -i '\[Thanox\]'` 或看 `/data/adb/lspd/log/modules_*.log`
+
+## 后续路线（逐功能移植，参考官方 patchx 结构）
+- 自启拦截：hook `ActivityThread` / `Instrumentation` 或 `ActivityManagerService` 的启动路径（system_server 侧）
+- 后台运行限制 / 唤醒锁 / JobScheduler / Service 名级拦截：system_server 侧 hook
+- 权限访问提醒（剪贴板/传感器/包查询）：system_server `AppOps`/权限回调
+- 通知亮屏：`NotificationManagerService` hook
+- 隐匿/应用锁：`PackageManager` / Activity 启动拦截
+- 每条 hook 必须窄作用域、可开关、失败不崩目标进程（try/catch + 远程配置）
+
+> 注意：hook 写错会导致目标应用/系统进程崩溃。务必小步、可回滚、真机验证。
