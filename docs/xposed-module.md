@@ -165,3 +165,7 @@ github.tornaco.android.thanos.pro | enabled=1  ← 官方 Thanox
 ## 微信代收 来源分类（2026-12-11）
 - NotifLog.entries() 结构化(pkg/title/text)；WeChatCollectScreen 增加来源筛选 chips 全部/微信(com.tencent.mm)/其他 + 计数 + 微信绿色来源标签；列表按来源过滤。
 - 真机验证（bd6e7d6b, vb77）：通知监听授予后 chips 显示「全部 200 / 微信 0 / 其他 200」，列表来源标签(clash/shell 归其他)；截图确认。微信桶由真实 com.tencent.mm 通知填充（同一 pkg 判定）。
+
+## 首页视觉对齐：Swap 可用（2026-12-11）
+- 首页 Mem/Swap 图例均显示「百分比 + (可用 X GB)」，Swap 可用由 /proc/meminfo SwapFree 计算。对齐 Thanox。
+- 真机（bd6e7d6b, vb78）截图：Mem 44%(可用6.1GB) / Swap 0%(可用4.0GB)。

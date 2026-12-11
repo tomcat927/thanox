@@ -7,7 +7,7 @@
 ## 首页
 | 入口 | 状态 | 说明 |
 |---|---|---|
-| CPU / Mem 环 | ✅ | Mem 走 `ActivityManager`，CPU 读 `/proc/stat`（需 root 更准） |
+| CPU / Mem 环 | ✅ | Mem 走 `ActivityManager`，CPU 读 `/proc/stat`；Mem/Swap 图例均显示百分比+可用(GB)（对齐 Thanox） |
 | 正在运行 N（可点开） | ✅ | `ps` ∩ `pm list packages -3`，点开运行中列表可强停 |
 | 一键加速 | ✅ | 清理全部后台第三方（排除前台/自身/白名单），白名单模型 |
 | 后台启动 | ⚠️ | 设备未暴露自启 op，开关仅记录（后台启动允许名单，仅存储不拦截） |
