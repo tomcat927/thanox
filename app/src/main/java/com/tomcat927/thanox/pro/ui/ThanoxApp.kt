@@ -39,6 +39,8 @@ fun ThanoxApp() {
                     1 -> AppsScreen(onBack = { tab = 0 })
                     2 -> AutomationScreen()
                     3 -> LogsScreen()
+                    4 -> SettingsScreen(onNavigate = { tab = it })
+                    5 -> AppToggleScreen("后台运行限制", "bgrestrict", onBack = { tab = 0 })
                     else -> SettingsScreen(onNavigate = { tab = it })
                 }
             }

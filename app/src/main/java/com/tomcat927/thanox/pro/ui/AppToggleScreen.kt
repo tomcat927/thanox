@@ -80,6 +80,8 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit) {
                     .lineSequence().map { it.trim() }.filter { it.isNotBlank() && !it.startsWith("(") }.toHashSet()
                 "permnotify" -> Shell.runSu("cat /data/system/thanox/perm_notify 2>/dev/null")
                     .lineSequence().map { it.trim() }.filter { it.isNotBlank() && !it.startsWith("(") }.toHashSet()
+                "bgrestrict" -> Shell.runSu("cat /data/system/thanox/bg_restrict 2>/dev/null")
+                    .lineSequence().map { it.trim() }.filter { it.isNotBlank() && !it.startsWith("(") }.toHashSet()
                 else -> mutableSetOf<String>()
             }
         }
@@ -115,6 +117,7 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit) {
             "applock" -> "应用锁：名单内应用禁止打开（Xposed 冷启动拦截，需本模块生效）"
             "wakelock" -> "唤醒锁拦截：名单内应用申请 WakeLock 将被拦截（Xposed，需本模块生效）"
             "permnotify" -> "隐私提醒：名单内应用使用敏感权限(相机/录音/定位/通讯录等)时记录提醒（Xposed）"
+            "bgrestrict" -> "后台运行限制：名单内应用禁止后台组件(服务/广播/Provider)启动，等效无法后台运行（Xposed）"
             "freeze" -> "冻结名单：开启=冻结该应用（pm suspend）"
             else -> ""
         }
@@ -208,6 +211,14 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit) {
                                         append("mkdir -p /data/system/thanox; : > /data/system/thanox/perm_notify; ")
                                         for (p in finalOn) append("echo ").append(p).append(" >> /data/system/thanox/perm_notify; ")
                                         append("chmod 644 /data/system/thanox/perm_notify")
+                                    }
+                                    Shell.runSu(cmd)
+                                } else if (mode == "bgrestrict") {
+                                    val finalOn = states.filter { it.value }.keys
+                                    val cmd = buildString {
+                                        append("mkdir -p /data/system/thanox; : > /data/system/thanox/bg_restrict; ")
+                                        for (p in finalOn) append("echo ").append(p).append(" >> /data/system/thanox/bg_restrict; ")
+                                        append("chmod 644 /data/system/thanox/bg_restrict")
                                     }
                                     Shell.runSu(cmd)
                                 }

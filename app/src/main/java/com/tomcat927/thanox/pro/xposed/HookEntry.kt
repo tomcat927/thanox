@@ -92,6 +92,7 @@ object ProcStartObserver {
     @Volatile private var lastRead = 0L
     @Volatile private var autoSet: Set<String> = emptySet()
     @Volatile private var lockSet: Set<String> = emptySet()
+    @Volatile private var bgSet: Set<String> = emptySet()
 
     private fun readPkgs(vararg paths: String): Set<String> {
         val set = HashSet<String>()
@@ -111,6 +112,7 @@ object ProcStartObserver {
             lastRead = now
             autoSet = readPkgs("/data/system/thanox/autostart_block", "/data/local/tmp/thanox/autostart_block")
             lockSet = readPkgs("/data/system/thanox/applock_block")
+            bgSet = readPkgs("/data/system/thanox/bg_restrict")
         }
     }
 
@@ -142,7 +144,7 @@ object ProcStartObserver {
             override fun beforeHookedMethod(param: MethodHookParam) {
                 try {
                     refresh()
-                    if (autoSet.isEmpty() && lockSet.isEmpty()) return
+                    if (autoSet.isEmpty() && lockSet.isEmpty() && bgSet.isEmpty()) return
                     val (pkg, type) = dataOf(param)
                     if (pkg == null) return
                     val isBg = type == "broadcast" || type == "service" || type == "content provider" || type == "contentprovider"
@@ -151,6 +153,13 @@ object ProcStartObserver {
                         var ok = false
                         runCatching { param.setResult(null); ok = true }
                         XposedBridge.log("[Thanox] blocked applock: $pkg type=$type setResult=$ok")
+                        return
+                    }
+                    // 后台运行限制：名单内禁止后台来源(service/broadcast/content provider)启动
+                    if (bgSet.contains(pkg) && isBg) {
+                        var ok = false
+                        runCatching { param.setResult(null); ok = true }
+                        XposedBridge.log("[Thanox] blocked bg-restrict: $pkg type=$type setResult=$ok")
                         return
                     }
                     // 自启拦截：仅后台来源

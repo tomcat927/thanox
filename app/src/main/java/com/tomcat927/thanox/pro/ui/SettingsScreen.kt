@@ -202,6 +202,7 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                 NavItem("全部应用", "浏览 / 三方·系统筛选 / 应用集") { onNavigate(1) }
                 NavItem("自动化", "锁屏清理 · 划卡即停 · 场景") { onNavigate(2) }
                 NavItem("运行记录", "事件日志") { onNavigate(3) }
+                NavItem("后台运行限制", "禁止名单应用后台运行（Xposed）") { onNavigate(5) }
             }
         }
 
