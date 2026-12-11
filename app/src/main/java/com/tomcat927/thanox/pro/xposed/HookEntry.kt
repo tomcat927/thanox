@@ -80,6 +80,7 @@ object NotifWakeHook {
  */
 object ProcStartObserver {
     private val seen = java.util.concurrent.atomic.AtomicInteger(0)
+    private val dbg = java.util.concurrent.atomic.AtomicInteger(0)
     @Volatile private var lastRead = 0L
     @Volatile private var blockSet: Set<String> = emptySet()
 
@@ -97,25 +98,40 @@ object ProcStartObserver {
         return blockSet
     }
 
+    /** 兼容两种重载：从 ApplicationInfo 或 ProcessRecord.info 取包名；从 HostingRecord.getType 取来源。 */
+    private fun dataOf(param: XC_MethodHook.MethodHookParam): Pair<String?, String> {
+        var pkg: String? = null
+        var type = "?"
+        for (a in param.args) {
+            if (a == null) continue
+            val cn = a.javaClass.name
+            when {
+                cn == "android.content.pm.ApplicationInfo" ->
+                    pkg = pkg ?: runCatching { XposedHelpers.getObjectField(a, "packageName") as? String }.getOrNull()
+                cn.endsWith("ProcessRecord") -> {
+                    val info = runCatching { XposedHelpers.getObjectField(a, "info") }.getOrNull()
+                    if (info != null) pkg = pkg ?: runCatching { XposedHelpers.getObjectField(info, "packageName") as? String }.getOrNull()
+                    if (pkg == null) pkg = runCatching { XposedHelpers.getObjectField(a, "processName") as? String }.getOrNull()?.substringBefore(":")
+                }
+                cn.endsWith("HostingRecord") ->
+                    type = runCatching { XposedHelpers.callMethod(a, "getType") as? String }.getOrNull() ?: "?"
+            }
+        }
+        if (pkg == null && param.args.isNotEmpty() && param.args[0] is String) pkg = (param.args[0] as String).substringBefore(":")
+        return pkg to type
+    }
+
     fun install(cl: ClassLoader) {
         val cb = object : XC_MethodHook() {
-            // 第二步：拦截——黑名单 + 后台来源 → 阻断进程启动
             override fun beforeHookedMethod(param: MethodHookParam) {
                 try {
                     val bs = blockList()
-                    if (bs.isEmpty()) return
-                    var pkg: String? = null
-                    var type = "?"
-                    for (a in param.args) {
-                        if (a == null) continue
-                        val cn = a.javaClass.name
-                        if (cn == "android.content.pm.ApplicationInfo") {
-                            pkg = pkg ?: runCatching { XposedHelpers.getObjectField(a, "packageName") as? String }.getOrNull()
-                        } else if (cn.endsWith("HostingRecord")) {
-                            type = runCatching { XposedHelpers.callMethod(a, "getType") as? String }.getOrNull() ?: "?"
-                        }
+                    val (pkg, type) = dataOf(param)
+                    val n = dbg.incrementAndGet()
+                    if (n <= 40 && pkg != null && (type == "broadcast" || type == "service" || type == "content provider")) {
+                        XposedBridge.log("[Thanox] start-check: $pkg type=$type inBlock=${bs.contains(pkg)} blockset=${bs.size}")
                     }
-                    if (pkg != null && bs.contains(pkg) &&
+                    if (bs.isNotEmpty() && pkg != null && bs.contains(pkg) &&
                         (type == "broadcast" || type == "service" || type == "content provider" || type == "contentprovider")) {
                         runCatching { param.setResult(null) }
                         XposedBridge.log("[Thanox] blocked autostart: $pkg type=$type")
@@ -124,22 +140,11 @@ object ProcStartObserver {
                 }
             }
 
-            // 观测（限流，仅后台来源，前 30 条）
             override fun afterHookedMethod(param: MethodHookParam) {
                 try {
                     val n = seen.incrementAndGet()
-                    if (n > 30) return
-                    var pkg: String? = null
-                    var type = "?"
-                    for (a in param.args) {
-                        if (a == null) continue
-                        val cn = a.javaClass.name
-                        if (cn == "android.content.pm.ApplicationInfo") {
-                            pkg = pkg ?: runCatching { XposedHelpers.getObjectField(a, "packageName") as? String }.getOrNull()
-                        } else if (cn.endsWith("HostingRecord")) {
-                            type = runCatching { XposedHelpers.callMethod(a, "getType") as? String }.getOrNull() ?: "?"
-                        }
-                    }
+                    if (n > 20) return
+                    val (pkg, type) = dataOf(param)
                     if (pkg != null && (type == "broadcast" || type == "service" || type == "content provider")) {
                         XposedBridge.log("[Thanox] proc-start: $pkg type=$type")
                     }
