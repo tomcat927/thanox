@@ -128,3 +128,8 @@ github.tornaco.android.thanos.pro | enabled=1  ← 官方 Thanox
 - execProfile 循环多动作：cleanall(清理后台)/allow_bg(允许后台)/task_clean(任务清理)/freeze(冻结)/hide(写 hide_apps)/clean。
 - SceneScreen 新建对话框：多触发(灭屏/充电/蓝牙连/断)+目标应用集(无/某集)+多动作勾选；场景卡描述显示 触发→动作串联。
 - 真机验证（bd6e7d6b, vb67）：新建「场景2」灭屏→[清理后台+允许后台+隐藏] 目标 TG1 → 灭屏触发后 allow_pkgs 与 hide_apps 均写入 TG1 两应用；随后删除场景、清空 hide_apps、profiles_json=[] 恢复。
+
+## 权限管理 功能化（记录/观察页）（2026-12-11）
+- PermNotifyHook 命中敏感权限(op)时，追加记录到 /data/system/thanox/perm_log（时间 pkg op，行数上限裁剪）。
+- PermissionScreen 改为功能页：记录开关(写 perm_notify="*"，并创建 perm_log 666) + 读取 perm_log 展示“近期敏感权限使用记录”，刷新。
+- 真机验证（bd6e7d6b, vb68）：开启记录后打开地图/相机 → perm_log 出现 com.google.android.apps.maps FINE_LOCATION / gms COARSE_LOCATION；App「权限管理」页逐条展示（截图）；关闭记录并清空日志。
