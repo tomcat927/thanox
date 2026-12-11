@@ -220,3 +220,8 @@ github.tornaco.android.thanos.pro | enabled=1  ← 官方 Thanox
 ## 经典双开 降级子集（2026-12-11）
 - DualAppScreen：说明（同时运行两实例依赖系统应用双开/工作资料，本版不自建克隆）+「打开系统应用双开设置」按钮（尝试 com.miui.securitycenter 双开 Activity，失败回退系统设置）。
 - 真机（bd6e7d6b, vb90）：拓展「经典双开」→ 页面(降级说明+按钮)；点按钮 → top=com.android.settings/.homepage.SettingsHomepageActivity（回退系统设置，跳转生效）。
+
+## 移花接木/乖巧模式 诚实说明页（2026-12-11）
+- 新增 FeatureUnsupportedScreen：标题+说明“本版不支持（需 Xposed/专有实现）”，不做假开关。
+- 拓展「移花接木」「乖巧模式」磁贴点击打开该说明页（替换原 toast）。
+- 真机（bd6e7d6b, vb91）：两磁贴分别打开「移花接木（本版不支持）」「乖巧模式（本版不支持）」说明页。
