@@ -101,3 +101,8 @@ github.tornaco.android.thanos.pro | enabled=1  ← 官方 Thanox
 - 在 ProcStartObserver 增加 `bg_restrict` 名单（`/data/system/thanox/bg_restrict`）：名单内应用的后台来源(service/broadcast/content provider)启动一律 setResult(null) 阻断（等同该应用无法后台运行）。
 - 真机验证：本应用入 bg_restrict + force-stop + root 发 BOOT_COMPLETED(-f 0x20) → pid 空、日志 `blocked bg-restrict: com.tomcat927.thanox.pro type=broadcast setResult=true`；清空后正常启动。
 - App：设置「功能入口→后台运行限制」→ AppToggleScreen(bgrestrict) 开关列表（root 写文件）。
+
+## 隐匿（隐藏应用）hook 完成（2026-12-11）
+- hook `com.android.server.pm.PackageManagerService` 与 `com.android.server.pm.ComputerEngine`(Android13 实际实现) 的 getInstalledPackages / getInstalledApplications / queryIntentActivitiesInternal；afterHook 过滤结果中 `/data/system/thanox/hide_apps` 名单内的包（ParceledListSlice 重建 / List 直接过滤）。
+- 真机验证：hide_apps=com.activitymanager → `pm list packages | grep activitymanager` 为空（隐藏），日志 `hide-filter applied: getInstalledPackages/getInstalledApplications/queryIntentActivitiesInternal`；清空名单后重新出现。
+- App：首页「隐私→隐匿」磁贴 → AppToggleScreen(hideapps) 开关列表，root 写该文件。
