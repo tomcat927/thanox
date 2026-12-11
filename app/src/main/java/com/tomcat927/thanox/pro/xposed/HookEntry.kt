@@ -32,10 +32,16 @@ class HookEntry : IXposedHookLoadPackage {
 
 /** 通知亮屏：屏幕熄灭时收到通知自动点亮。 */
 object NotifWakeHook {
+    private fun enabled(): Boolean = try {
+        val f = java.io.File("/data/system/thanox/notif_wake")
+        if (f.exists() && f.canRead()) f.readText().trim() != "0" else true
+    } catch (_: Throwable) { true }
+
     fun install(cl: ClassLoader) {
         val cb = object : XC_MethodHook() {
             override fun afterHookedMethod(param: MethodHookParam) {
                 try {
+                    if (!enabled()) return
                     val ctx = contextOf(param.thisObject) ?: return
                     val pm = ctx.getSystemService(Context.POWER_SERVICE) ?: return
                     val cls = pm.javaClass

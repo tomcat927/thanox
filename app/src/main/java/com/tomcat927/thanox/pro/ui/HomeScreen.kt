@@ -105,6 +105,8 @@ fun HomeScreen(onTab: (Int) -> Unit) {
     var runIcons by remember { mutableStateOf<List<ImageBitmap>>(emptyList()) }
     var showFreeze by remember { mutableStateOf(false) }
     var freezeLeft by remember { mutableStateOf(10) }
+    var showNotifW by remember { mutableStateOf(false) }
+    var notifW by remember { mutableStateOf(true) }
     if (sub != null) {
         when (sub) {
             "run" -> AppToggleScreen("后台运行", "run", onBack = { sub = null })
@@ -278,7 +280,15 @@ fun HomeScreen(onTab: (Int) -> Unit) {
                 Tile("记录器", Icons.Filled.PlayCircleFilled, Color(0xFFEDE3F7), Color(0xFF7A4FB0)),
                 Tile("微信代收", Icons.Filled.Chat, Color(0xFFE1F2E3), Color(0xFF2E7D32))
             )
-            TileGrid(items) { label -> unsupported(label) }
+            TileGrid(items) { label ->
+                if (label == "通知亮屏") {
+                    scope.launch {
+                        val v = withContext(Dispatchers.IO) { Shell.runSu("cat /data/system/thanox/notif_wake 2>/dev/null") }
+                        notifW = !(v.trim() == "0")
+                        showNotifW = true
+                    }
+                } else unsupported(label)
+            }
         }
 
         if (status.isNotBlank()) Text(status, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
@@ -311,6 +321,36 @@ fun HomeScreen(onTab: (Int) -> Unit) {
                 }) { Text(if (freezeLeft > 0) "确定 ${freezeLeft}s" else "确定") }
             },
             dismissButton = { TextButton(onClick = { showFreeze = false }) { Text("取消") } }
+        )
+    }
+
+    if (showNotifW) {
+        AlertDialog(
+            onDismissRequest = { showNotifW = false },
+            title = { Text("通知亮屏（Xposed）") },
+            text = {
+                Column {
+                    Text("屏幕熄灭时收到通知自动点亮屏幕。")
+                    Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("启用", modifier = Modifier.weight(1f))
+                        androidx.compose.material3.Switch(checked = notifW, onCheckedChange = { notifW = it })
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val on = notifW
+                    showNotifW = false
+                    scope.launch {
+                        withContext(Dispatchers.IO) {
+                            Shell.runSu("mkdir -p /data/system/thanox; echo ${if (on) "1" else "0"} > /data/system/thanox/notif_wake; chmod 644 /data/system/thanox/notif_wake")
+                        }
+                        status = "通知亮屏 -> ${if (on) "开" else "关"}"
+                    }
+                }) { Text("保存") }
+            },
+            dismissButton = { TextButton(onClick = { showNotifW = false }) { Text("取消") } }
         )
     }
 }
