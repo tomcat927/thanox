@@ -55,3 +55,9 @@ github.tornaco.android.thanos.pro | enabled=1  ← 官方 Thanox
 - LSPosed 日志：Loading legacy module com.tomcat927.thanox.pro → Loading class ...xposed.HookEntry → [Thanox] hook loaded in com.tomcat927.thanox.pro (pid=11995)。
 - 结论：Xposed 模块骨架端到端可用（识别→启用→注入→HookEntry 执行）。
 - 下一步：把 scope 增加 system（注入 system_server）以承载自启/后台/唤醒锁等系统级 hook；逐功能实现。
+
+## 第一个真实 hook 已跑通：通知亮屏（2026-12-11）
+- 作用域新增 `system`（注入 system_server），开机稳定无 bootloop：`[Thanox] hook loaded in android (pid=...)`
+- 实现：hook `com.android.server.notification.NotificationManagerService` 的 `enqueueNotificationInternal/enqueueNotification`（Android 13/SDK33），afterHooks 时若 `PowerManager.isInteractive()==false` 则 `wakeUp()`（反射调用，全 try/catch 防崩）
+- 真机验证（红米 bd6e7d6b）：`mWakefulness=Asleep` → `cmd notification post` → `mWakefulness=Awake`；LSPosed 日志 `[Thanox] notif -> wake screen`
+- 当前为全局生效（任何通知、屏灭即亮）；后续按 App/开关精细化
