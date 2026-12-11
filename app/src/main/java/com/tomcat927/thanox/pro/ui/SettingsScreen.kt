@@ -175,6 +175,7 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
     var eco by remember { mutableStateOf(Prefs.getBool(Prefs.KEY_ECO_SAVER, false)) }
     var showGuide by remember { mutableStateOf(false) }
     var toast by remember { mutableStateOf("") }
+    var hookCounts by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
 
     LaunchedEffect(Unit) {
         backend = withContext(Dispatchers.IO) { backendLabelText() }
@@ -183,6 +184,19 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
             val info = withContext(Dispatchers.IO) { UpdateManager.checkForUpdate(ctx, vc) }
             upInfo = info
             if (info != null) upStatus = "发现新版本 v${info.versionCode}（当前 $vc）"
+        }
+        hookCounts = withContext(Dispatchers.IO) {
+            fun c(p: String) = try { Shell.runSu("grep -c . $p 2>/dev/null").trim().toIntOrNull() ?: 0 } catch (_: Throwable) { 0 }
+            listOf(
+                "应用锁" to "${Prefs.applockLocal().size}",
+                "白名单(免清理)" to "${Prefs.allow().size}",
+                "任务清理" to "${Prefs.taskClean().size}",
+                "自启拦截" to "${c("/data/system/thanox/autostart_block")}",
+                "唤醒锁拦截" to "${c("/data/system/thanox/wakelock_block")}",
+                "后台运行限制" to "${c("/data/system/thanox/bg_restrict")}",
+                "隐匿" to "${c("/data/system/thanox/hide_apps")}",
+                "权限记录" to (if (runCatching { Shell.runSu("cat /data/system/thanox/perm_notify 2>/dev/null") }.getOrDefault("").contains("*")) "开" else "关")
+            )
         }
     }
 
@@ -203,6 +217,23 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                 NavItem("自动化", "锁屏清理 · 划卡即停 · 场景") { onNavigate(2) }
                 NavItem("运行记录", "事件日志") { onNavigate(3) }
                 NavItem("后台运行限制", "禁止名单应用后台运行（Xposed）") { onNavigate(5) }
+            }
+        }
+
+        // ===== Xposed 功能状态 =====
+        SectionHeader("Xposed 功能状态")
+        Card {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)) {
+                if (hookCounts.isEmpty()) {
+                    Text("读取中…", fontSize = 12.sp, color = Color(0xFF9AA0B4))
+                } else {
+                    hookCounts.forEach { (name, value) ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(name, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                            Text(value, fontSize = 14.sp, color = Color(0xFF6B5B95))
+                        }
+                    }
+                }
             }
         }
 
