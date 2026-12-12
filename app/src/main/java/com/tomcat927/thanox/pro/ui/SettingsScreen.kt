@@ -212,6 +212,10 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
         FeatureSwitchesScreen(onBack = { settingsSub = null })
         return
     }
+    if (settingsSub == "recovery") {
+        RecoveryScreen(onBack = { settingsSub = null })
+        return
+    }
 
     Column(
         modifier = Modifier.fillMaxSize().padding(12.dp).verticalScroll(rememberScrollState()),
@@ -233,7 +237,7 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                 }
                 SettingSwitch(Icons.Filled.Shield, "应用稳定性维护", "防止因禁用/干扰应用组件导致的应用或系统崩溃（需 Xposed，本版不支持）", false, enabled = false) {}
                 SettingSwitch(Icons.Filled.FormatListBulleted, "全局白名单", "内置：系统、电话、媒体等核心应用默认受保护（不可关闭）", true, enabled = false) {}
-                DisabledRow(Icons.Filled.SettingsBackupRestore, "恢复工具", "见下方「数据 / 迁移」导入导出")
+                NavItem(Icons.Filled.SettingsBackupRestore, "恢复工具", "恢复应用组件/后台规则设置") { settingsSub = "recovery" }
                 Row(
                     Modifier.fillMaxWidth().clickable {
                         copyToClipboard(ctx, "https://github.com/tomcat927/thanox/issues")
