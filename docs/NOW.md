@@ -30,6 +30,7 @@ v0.12「白名单模型」+ 设置页「忠实结构」重构 — **真机回归
 - [x] 后台保护改为独立真实名单（2026-12-12，`Prefs.KEY_PROTECT`+`Rules.cleanBackground`+`AppToggleScreen` mode=protect）：与 allow_pkgs 分离、清理跳过、无「使用」卡；真机验证勾选写 protect_pkgs(已还原)
 - [x] 经典双开页补官方实验性警告文案（2026-12-12，`DualAppScreen`；官方 InfiniteZ 系统分身需专有服务，本版为降级入口）：控件树验证 hasWarn=true
 - [x] 设置「应用稳定性维护」说明对齐官方措辞（仍禁用并标注需 Xposed，符合不做假开关）：控件树验证
+- [x] 设置「开发者」分节复刻官方（2026-12-12，`SettingsScreen`）：导出日志(SAF)/显示当前活动(dumpsys 弹窗实取 MainActivity)/流量详情(跳系统)/新版权限管理·Test New home screen(禁用)；控件树验证
 - [x] 应用列表补「❄冻结」FAB（2026-12-12，`AppsScreen`）：右下双 FAB=冻结(进智能冻结列表)/应用集，对齐官方雪花冻结入口；真机验证
 - [x] AppToggle 各功能页「使用"<功能>"」卡主开关改为真开关（2026-12-12，`AppToggleScreen` 接 `Features`，按 mode 映射功能名）：持久化 + 关闭后首页入口闸停；真机验证 后台运行 开关 off→disabled_features=后台运行、首页入口被挡、经功能开关开回
 - [x] AppToggle 各功能页 Info(ⓘ) 可点弹功能说明（2026-12-12，对齐官方 Info）：真机验证 任务清理页 ⓘ→弹「任务清理名单…」说明+知道了
