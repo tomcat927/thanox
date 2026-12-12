@@ -230,6 +230,7 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
             inFreeze = v; Stats.log("详情 智能冻结 ${pkg} -> $v"); status = "智能冻结 -> $v"
         }
         DisabledInfo("活检解冻（DOL）", "检测到应用启动请求后自动解冻该应用（需 Xposed，本版不支持）")
+        DisabledInfo("乖巧模式", "应用回到后台自动停止所有服务或使其处于待机（需 Xposed，本版不支持）")
 
         Section("高级 AppOps")
         Item("后台任意", "常驻后台 / 关联启动（RUN_ANY_IN_BACKGROUND）", any) { v ->
