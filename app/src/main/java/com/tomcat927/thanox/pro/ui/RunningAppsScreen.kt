@@ -2,6 +2,7 @@ package com.tomcat927.thanox.pro.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,9 +19,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -40,6 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tomcat927.thanox.pro.core.AppOps
 import com.tomcat927.thanox.pro.core.ProcApp
 import com.tomcat927.thanox.pro.core.ProcManage
 import com.tomcat927.thanox.pro.core.Rules
@@ -60,6 +65,7 @@ fun RunningAppsScreen(onBack: () -> Unit) {
     var loading by remember { mutableStateOf(true) }
     var query by remember { mutableStateOf("") }
     var showSearch by remember { mutableStateOf(false) }
+    var detail by remember { mutableStateOf<ProcApp?>(null) }
 
     suspend fun refresh() {
         loading = true
@@ -80,7 +86,9 @@ fun RunningAppsScreen(onBack: () -> Unit) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text("←", fontSize = 22.sp) }
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = { showSearch = !showSearch; if (!showSearch) query = "" }) { Text(if (showSearch) "取消" else "搜索") }
+            IconButton(onClick = { showSearch = !showSearch; if (!showSearch) query = "" }) {
+                Icon(Icons.Filled.Search, contentDescription = "搜索", tint = Color(0xFF6B5B95))
+            }
             TextButton(onClick = { scope.launch { refresh() } }) { Text("刷新") }
         }
         Text("进程管理", fontSize = 30.sp, fontWeight = FontWeight.Bold,
@@ -105,9 +113,9 @@ fun RunningAppsScreen(onBack: () -> Unit) {
                 val cache = filtered(cached)
                 LazyColumn(Modifier.fillMaxSize()) {
                     item { SectionHeader("运行中 - ${run.size}") }
-                    items(run, key = { "r-" + it.pkg }) { ProcRow(ctx, it) }
+                    items(run, key = { "r-" + it.pkg }) { ProcRow(ctx, it) { detail = it } }
                     item { SectionHeader("缓存中 - ${cache.size}") }
-                    items(cache, key = { "c-" + it.pkg }) { ProcRow(ctx, it) }
+                    items(cache, key = { "c-" + it.pkg }) { ProcRow(ctx, it) { detail = it } }
                     item { SectionHeader("未在运行 - $notRunning") }
                     item { Spacer(Modifier.height(90.dp)) }
                 }
@@ -125,6 +133,30 @@ fun RunningAppsScreen(onBack: () -> Unit) {
             ) { Icon(Icons.Filled.Bolt, contentDescription = "Boost") }
         }
     }
+
+    detail?.let { a ->
+        AlertDialog(
+            onDismissRequest = { detail = null },
+            title = { Text(a.label) },
+            text = {
+                Text(
+                    "包名：${a.pkg}\n进程数：${a.procCount}\n状态：${if (a.running) "运行中" else "缓存中"}\n" +
+                            "内存：${a.memMb} MB\nCPU：${a.cpuPct}%\n已运行：${a.runTime}"
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    scope.launch {
+                        withContext(Dispatchers.IO) { AppOps.forceStop(listOf(a.pkg)) }
+                        Stats.log("进程管理 停止 ${a.pkg}")
+                        detail = null
+                        refresh()
+                    }
+                }) { Text("停止") }
+            },
+            dismissButton = { TextButton(onClick = { detail = null }) { Text("取消") } }
+        )
+    }
 }
 
 @Composable
@@ -134,9 +166,9 @@ private fun SectionHeader(text: String) {
 }
 
 @Composable
-private fun ProcRow(ctx: android.content.Context, a: ProcApp) {
+private fun ProcRow(ctx: android.content.Context, a: ProcApp, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
