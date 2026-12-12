@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.OutlinedTextField
@@ -68,6 +69,7 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit) {
         else -> title
     }
     var master by remember { mutableStateOf(Features.isEnabled(featKey)) }
+    var showInfo by remember { mutableStateOf(false) }
     var searchMode by remember { mutableStateOf(false) }
     var typeFilter by remember { mutableStateOf("三方") }
     var sortBy by remember { mutableStateOf("默认") }
@@ -158,7 +160,7 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit) {
             colors = CardDefaults.cardColors(containerColor = Color(0xFFE8EAF3))) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("使用“$title”", fontSize = 16.sp, modifier = Modifier.weight(1f), color = Color(0xFF3A3F66))
-                Text("ⓘ", fontSize = 16.sp, color = Color(0xFF9AA0B4))
+                Text("ⓘ", fontSize = 16.sp, color = Color(0xFF9AA0B4), modifier = Modifier.clickable { showInfo = true })
                 Spacer(Modifier.width(12.dp))
                 Switch(checked = master, onCheckedChange = { v ->
                     master = v
@@ -279,6 +281,15 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit) {
                     })
                 }
             }
+        }
+
+        if (showInfo) {
+            AlertDialog(
+                onDismissRequest = { showInfo = false },
+                title = { Text(title) },
+                text = { Text(if (hint.isNotBlank()) hint else "本功能说明。") },
+                confirmButton = { TextButton(onClick = { showInfo = false }) { Text("知道了") } }
+            )
         }
     }
 }
