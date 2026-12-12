@@ -16,11 +16,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -48,6 +51,7 @@ import com.tomcat927.thanox.pro.core.AppOps
 import com.tomcat927.thanox.pro.core.ProcApp
 import com.tomcat927.thanox.pro.core.ProcManage
 import com.tomcat927.thanox.pro.core.Rules
+import com.tomcat927.thanox.pro.core.Shell
 import com.tomcat927.thanox.pro.core.Stats
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -77,6 +81,11 @@ fun RunningAppsScreen(onBack: () -> Unit) {
     }
 
     LaunchedEffect(thirdOnly) { refresh() }
+
+    detail?.let { a ->
+        ProcDetailScreen(a.pkg, a.label, onBack = { detail = null })
+        return
+    }
 
     fun filtered(list: List<ProcApp>): List<ProcApp> =
         if (query.isBlank()) list
@@ -134,29 +143,6 @@ fun RunningAppsScreen(onBack: () -> Unit) {
         }
     }
 
-    detail?.let { a ->
-        AlertDialog(
-            onDismissRequest = { detail = null },
-            title = { Text(a.label) },
-            text = {
-                Text(
-                    "包名：${a.pkg}\n进程数：${a.procCount}  服务数：${a.serviceCount}\n状态：${if (a.running) "运行中" else "缓存中"}\n" +
-                            "内存：${a.memMb} MB\nCPU：${a.cpuPct}%\n已运行：${a.runTime}"
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    scope.launch {
-                        withContext(Dispatchers.IO) { AppOps.forceStop(listOf(a.pkg)) }
-                        Stats.log("进程管理 停止 ${a.pkg}")
-                        detail = null
-                        refresh()
-                    }
-                }) { Text("停止") }
-            },
-            dismissButton = { TextButton(onClick = { detail = null }) { Text("取消") } }
-        )
-    }
 }
 
 @Composable
@@ -189,5 +175,92 @@ private fun ProcRow(ctx: android.content.Context, a: ProcApp, onClick: () -> Uni
             Text("${a.memMb} MB", fontSize = 13.sp, color = Color(0xFF3A3F66))
             Text("CPU ${a.cpuPct}%", fontSize = 11.sp, color = Color(0xFF9AA0B4))
         }
+    }
+}
+
+/** 应用运行状态详情（对齐官方 RunningAppStateDetailsActivity）：进程(id/内存) + 服务列表 + 停止。 */
+@Composable
+private fun ProcDetailScreen(pkg: String, label: String, onBack: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var procs by remember { mutableStateOf<List<Triple<Int, Long, String>>>(emptyList()) }
+    var services by remember { mutableStateOf<List<String>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var confirmStop by remember { mutableStateOf(false) }
+
+    LaunchedEffect(pkg) {
+        val r = withContext(Dispatchers.IO) {
+            val ps = Shell.exec("ps -A -o PID,RSS,NAME").lineSequence()
+                .map { it.trim().split(Regex("\\s+")) }
+                .filter { it.size >= 3 && (it[2] == pkg || it[2].startsWith("$pkg.")) }
+                .map { Triple(it[0].toIntOrNull() ?: 0, ((it[1].toLongOrNull() ?: 0L) / 1024), it[2]) }
+                .toList()
+            val svc = Shell.exec("dumpsys activity services $pkg").lineSequence()
+                .mapNotNull { line ->
+                    Regex("ServiceRecord\\{[^ ]+ \\S+ ([^/]+)/([^}]+)\\}").find(line)?.let { m ->
+                        if (m.groupValues[1] == pkg) m.groupValues[2] else null
+                    }
+                }.toList()
+            Pair(ps, svc)
+        }
+        procs = r.first
+        services = r.second
+        loading = false
+    }
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onBack) { Text("←", fontSize = 22.sp) }
+            Text(label, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp))
+        }
+        if (loading) {
+            Text("读取中…", fontSize = 13.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(16.dp))
+        } else {
+            SectionHeader("进程 - ${procs.size}")
+            if (procs.isEmpty()) {
+                Text("无进程", fontSize = 13.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(18.dp))
+            }
+            procs.forEach { (pid, mem, name) ->
+                Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(name, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("id: $pid · 运行中", fontSize = 11.sp, color = Color(0xFF9AA0B4))
+                    }
+                    Text("$mem MB", fontSize = 13.sp, color = Color(0xFF3A3F66))
+                }
+            }
+            SectionHeader("服务 - ${services.size}")
+            if (services.isEmpty()) {
+                Text("无服务", fontSize = 13.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(18.dp))
+            }
+            services.forEach { cls ->
+                Text(cls.substringAfterLast('.'), fontSize = 15.sp,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Row(Modifier.fillMaxWidth().padding(20.dp)) {
+                Button(onClick = { confirmStop = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text("停止 $label")
+                }
+            }
+        }
+    }
+
+    if (confirmStop) {
+        AlertDialog(
+            onDismissRequest = { confirmStop = false },
+            title = { Text("停止 $label") },
+            text = { Text("将强制停止该应用（am force-stop），你确定吗？") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmStop = false
+                    scope.launch {
+                        withContext(Dispatchers.IO) { AppOps.forceStop(listOf(pkg)) }
+                        Stats.log("进程详情 停止 $pkg")
+                        onBack()
+                    }
+                }) { Text("停止") }
+            },
+            dismissButton = { TextButton(onClick = { confirmStop = false }) { Text("取消") } }
+        )
     }
 }
