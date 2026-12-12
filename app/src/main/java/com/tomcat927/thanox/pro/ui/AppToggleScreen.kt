@@ -198,7 +198,6 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit) {
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
                         Text(a.label, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(a.pkg, fontSize = 11.sp, color = Color(0xFF9AA0B4), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Switch(checked = on, enabled = master, onCheckedChange = { v ->
                         states = states + (a.pkg to v)
