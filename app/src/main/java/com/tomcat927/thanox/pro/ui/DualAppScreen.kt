@@ -51,6 +51,12 @@ fun DualAppScreen(onBack: () -> Unit) {
                 }, modifier = Modifier.fillMaxWidth()) { Text("打开系统应用双开设置") }
             }
         }
+        Text(
+            "该功能为实验性功能，尚不稳定，建议你开启该功能之前，做好数据备份，防止出现意外缺陷而导致数据损失。\n" +
+                    "分身开启后如果无法输入文字，可尝试自行安装输入法到分身系统中。\n" +
+                    "部分设备开启分身后可能需要重启设备才能正常使用。",
+            fontSize = 12.sp, color = Color(0xFFB26A00), modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp)
+        )
         Text("提示：若无“应用双开”，可改用 设置 → 用户与账户 → 工作资料/多用户 实现隔离双开。",
             fontSize = 12.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(horizontal = 18.dp))
     }
