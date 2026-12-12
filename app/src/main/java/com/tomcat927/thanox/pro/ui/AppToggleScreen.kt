@@ -70,6 +70,8 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit) {
     }
     var master by remember { mutableStateOf(Features.isEnabled(featKey)) }
     var showInfo by remember { mutableStateOf(false) }
+    var showPin by remember { mutableStateOf(false) }
+    var pinInput by remember { mutableStateOf("") }
     var searchMode by remember { mutableStateOf(false) }
     var typeFilter by remember { mutableStateOf("三方") }
     var sortBy by remember { mutableStateOf("默认") }
@@ -116,6 +118,9 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text("←", fontSize = 22.sp) }
             Spacer(Modifier.weight(1f))
+            if (mode == "applock") {
+                TextButton(onClick = { pinInput = ""; showPin = true }) { Text("⚙ 设置", fontSize = 14.sp) }
+            }
             TextButton(onClick = { searchMode = !searchMode }) { Text("🔍", fontSize = 18.sp) }
         }
         Text(title, fontSize = 30.sp, fontWeight = FontWeight.Bold,
@@ -287,6 +292,34 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit) {
                 title = { Text(title) },
                 text = { Text(if (hint.isNotBlank()) hint else "本功能说明。") },
                 confirmButton = { TextButton(onClick = { showInfo = false }) { Text("知道了") } }
+            )
+        }
+
+        if (showPin) {
+            AlertDialog(
+                onDismissRequest = { showPin = false },
+                title = { Text("应用锁设置") },
+                text = {
+                    Column {
+                        Text("修改解锁密码（默认 1234）", fontSize = 12.sp, color = Color(0xFF9AA0B4))
+                        OutlinedTextField(
+                            value = pinInput, onValueChange = { pinInput = it },
+                            label = { Text("新密码") }, singleLine = true,
+                            modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val p = pinInput.trim()
+                        if (p.isNotBlank()) {
+                            Prefs.putStr(Prefs.KEY_APPLOCK_PIN, p)
+                            Stats.log("应用锁 修改密码")
+                        }
+                        showPin = false
+                    }) { Text("保存") }
+                },
+                dismissButton = { TextButton(onClick = { showPin = false }) { Text("取消") } }
             )
         }
     }
