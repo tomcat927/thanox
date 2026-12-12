@@ -63,6 +63,7 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
     var inWatch by remember { mutableStateOf(false) }
     var inHide by remember { mutableStateOf(false) }
     var inNotifWake by remember { mutableStateOf(false) }
+    var inFreeze by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
     var confirmDisable by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
@@ -107,6 +108,7 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
             inAllow = Prefs.allow().contains(pkg)
             inTaskClean = Prefs.taskClean().contains(pkg)
             inBootAllow = Prefs.bootAllow().contains(pkg)
+            inFreeze = Prefs.freeze().contains(pkg)
             inWatch = try { Shell.runSu("grep -qxF '$pkg' /data/system/thanox/watch_apps 2>/dev/null && echo 1 || echo 0").contains("1") } catch (_: Throwable) { false }
             inHide = try { Shell.runSu("grep -qxF '$pkg' /data/system/thanox/hide_apps 2>/dev/null && echo 1 || echo 0").contains("1") } catch (_: Throwable) { false }
             inNotifWake = try { Shell.runSu("grep -qxF '$pkg' /data/system/thanox/notif_wake_apps 2>/dev/null && echo 1 || echo 0").contains("1") } catch (_: Throwable) { false }
@@ -220,6 +222,12 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
                 }
                 inNotifWake = v; Stats.log("详情 通知亮屏 ${pkg} -> $v"); status = "通知亮屏 -> $v"
             }
+        }
+
+        Section("冻结")
+        Item("智能冻结", "把不常用的应用冻结起来（加入智能冻结列表）", inFreeze) { v ->
+            val f = Prefs.freeze(); if (v) f.add(pkg) else f.remove(pkg); Prefs.setFreeze(f)
+            inFreeze = v; Stats.log("详情 智能冻结 ${pkg} -> $v"); status = "智能冻结 -> $v"
         }
 
         Section("高级 AppOps")
