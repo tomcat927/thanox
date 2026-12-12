@@ -171,7 +171,7 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
             inBootAllow = b.contains(pkg)
             Stats.log("详情 后台启动(记录) ${pkg} -> $v"); status = "后台启动(记录) -> $v"
         }
-        Item("后台运行", "开启=允许其在后台运行并免清理（白名单）；关闭=不保护", inAllow) { v ->
+        Item("后台运行", "「后台运行」开关打开后，屏幕熄灭后会进行一次进程清理；勾选的应用锁屏后可以继续运行，也就是说锁屏清理时不清理这些应用，另外在执行一键加速（清理下面没勾选的应用的后台）时也保留这些应用", inAllow) { v ->
             scope.launch {
                 withContext(Dispatchers.IO) {
                     val s = Prefs.allow(); if (v) s.add(pkg) else s.remove(pkg); Prefs.setAllow(s)
