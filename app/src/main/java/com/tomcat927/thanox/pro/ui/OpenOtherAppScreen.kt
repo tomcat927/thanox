@@ -4,6 +4,7 @@ import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -44,9 +45,13 @@ fun OpenOtherAppScreen(onBack: () -> Unit) {
     val ctx = LocalContext.current
     var apps by remember { mutableStateOf<List<AppEntry>>(emptyList()) }
     var query by remember { mutableStateOf("") }
+    var typeFilter by remember { mutableStateOf("三方") }
     LaunchedEffect(Unit) { apps = withContext(Dispatchers.IO) { AppOps.listLaunchable(ctx) } }
-    val shown = remember(apps, query) {
-        if (query.isBlank()) apps else apps.filter { it.label.contains(query, true) || it.pkg.contains(query, true) }
+    val shown = remember(apps, query, typeFilter) {
+        apps.filter { a ->
+            (query.isBlank() || a.label.contains(query, true) || a.pkg.contains(query, true)) &&
+                (typeFilter == "所有" || !a.system)
+        }
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -56,6 +61,14 @@ fun OpenOtherAppScreen(onBack: () -> Unit) {
         }
         OutlinedTextField(value = query, onValueChange = { query = it }, label = { Text("搜索") }, singleLine = true,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp))
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = { typeFilter = "三方" }) {
+                Text("三方", fontSize = 14.sp, color = if (typeFilter == "三方") Color(0xFF6B5B95) else Color(0xFF9AA0B4))
+            }
+            TextButton(onClick = { typeFilter = "所有" }) {
+                Text("所有", fontSize = 14.sp, color = if (typeFilter == "所有") Color(0xFF6B5B95) else Color(0xFF9AA0B4))
+            }
+        }
         LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
             items(shown, key = { it.pkg }) { a ->
                 Row(
