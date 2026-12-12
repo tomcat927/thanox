@@ -202,7 +202,7 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
                 inHide = v; Stats.log("详情 隐匿 ${pkg} -> $v"); status = "隐匿 -> $v"
             }
         }
-        Item("受监视的应用", "应用使用敏感权限(相机/定位/通讯录等)时记录提醒（Xposed）", inWatch) { v ->
+        Item("受监视的应用", "应用使用某些权限(相机/定位/通讯录等)时发出提醒（Xposed）", inWatch) { v ->
             scope.launch {
                 withContext(Dispatchers.IO) {
                     if (v) Shell.runSu("mkdir -p /data/system/thanox; touch /data/system/thanox/watch_apps; grep -qxF '$pkg' /data/system/thanox/watch_apps || echo $pkg >> /data/system/thanox/watch_apps; chmod 644 /data/system/thanox/watch_apps")
