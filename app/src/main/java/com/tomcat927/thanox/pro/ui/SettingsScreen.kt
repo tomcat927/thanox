@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.FormatListBulleted
 import androidx.compose.material.icons.filled.Handyman
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.SettingsBackupRestore
@@ -185,6 +186,7 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
     var toast by remember { mutableStateOf("") }
     var hookCounts by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
     var settingsSub by remember { mutableStateOf<String?>(null) }
+    var showLicenses by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         backend = withContext(Dispatchers.IO) { backendLabelText() }
@@ -413,13 +415,23 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
             }
         }
 
+        // ===== 关于 =====
+        SectionHeader("关于")
         Card {
-            Column(Modifier.fillMaxWidth().padding(14.dp)) {
-                Text("Thanox v0.12.0", fontSize = 15.sp)
-                Text("github.com/tomcat927/thanox", fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("纯 GitHub Actions 构建 · 无本地 Android 环境", fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)) {
+                Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                    Text("应用信息", fontSize = 16.sp)
+                    Text("Thanox Pro v0.12.0 (12) · com.tomcat927.thanox.pro", fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("纯 GitHub Actions 构建 · 无本地 Android 环境", fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                NavItem(Icons.Filled.Info, "开放源代码许可", "第三方开源组件许可（Apache-2.0 等）") { showLicenses = true }
+                NavItem(Icons.Filled.Flag, "GitHub 仓库", "github.com/tomcat927/thanox") {
+                    copyToClipboard(ctx, "https://github.com/tomcat927/thanox"); toast = "已复制仓库地址"
+                }
+                if (toast.isNotBlank()) Text(toast, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(bottom = 6.dp))
             }
         }
     }
@@ -438,6 +450,23 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                 )
             },
             confirmButton = { TextButton(onClick = { showGuide = false }) { Text("知道了") } }
+        )
+    }
+
+    if (showLicenses) {
+        AlertDialog(
+            onDismissRequest = { showLicenses = false },
+            title = { Text("开放源代码许可") },
+            text = {
+                Text(
+                    "• AndroidX / Jetpack Compose — Apache-2.0\n" +
+                        "• Kotlin / kotlinx.coroutines — Apache-2.0\n" +
+                        "• Material Components — Apache-2.0\n" +
+                        "• Xposed API 82 — Apache-2.0\n" +
+                        "• org.json — Android 平台内置"
+                )
+            },
+            confirmButton = { TextButton(onClick = { showLicenses = false }) { Text("知道了") } }
         )
     }
 }
