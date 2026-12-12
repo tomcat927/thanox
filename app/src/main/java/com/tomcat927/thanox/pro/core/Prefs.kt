@@ -33,6 +33,9 @@ object Prefs {
     const val KEY_SCENES_MASTER = "scenes_master_enabled"  // 情景模式总开关
     const val KEY_UPDATE_MANIFEST = "update_manifest_url"
     const val KEY_GLOBAL_WHITELIST = "global_whitelist_enabled"  // 全局白名单（危险设置项，默认开）
+    const val KEY_RUN_KEEP_FG = "run_keep_fg"          // 后台运行策略：不清理前台应用（默认开）
+    const val KEY_RUN_KEEP_NOTIF = "run_keep_notif"    // 后台运行策略：不清理有通知应用
+    const val KEY_RUN_KEEP_RECENT = "run_keep_recent"  // 后台运行策略：不清理最近任务里的应用
 
     fun init(ctx: Context) {
         if (!::sp.isInitialized) {

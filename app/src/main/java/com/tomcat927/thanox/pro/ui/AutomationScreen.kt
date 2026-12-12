@@ -91,6 +91,9 @@ fun AutomationScreen() {
     var delay by remember { mutableStateOf(Prefs.getInt(Prefs.KEY_LOCK_DELAY, 5)) }
     var swipeOn by remember { mutableStateOf(Prefs.getBool(Prefs.KEY_SWIPE_ENABLED, false)) }
     var bootOn by remember { mutableStateOf(Prefs.getBool(Prefs.KEY_BOOT_REPLAY, true)) }
+    var keepFg by remember { mutableStateOf(Prefs.getBool(Prefs.KEY_RUN_KEEP_FG, true)) }
+    var keepNotif by remember { mutableStateOf(Prefs.getBool(Prefs.KEY_RUN_KEEP_NOTIF, false)) }
+    var keepRecent by remember { mutableStateOf(Prefs.getBool(Prefs.KEY_RUN_KEEP_RECENT, false)) }
     var profiles by remember { mutableStateOf(Profiles.load()) }
     var apps by remember { mutableStateOf<List<AppEntry>>(emptyList()) }
     var editorOpen by remember { mutableStateOf(false) }
@@ -142,6 +145,15 @@ fun AutomationScreen() {
                     bootOn = v
                     Prefs.putBool(Prefs.KEY_BOOT_REPLAY, v)
                 }
+            }
+        }
+
+        Card {
+            Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                Text("后台运行策略（一键加速/锁屏清理时保留）", fontSize = 14.sp)
+                SwitchRow("不清理前台应用", "正在前台使用的应用保留", keepFg) { v -> keepFg = v; Prefs.putBool(Prefs.KEY_RUN_KEEP_FG, v) }
+                SwitchRow("不清理有通知应用", "有未读通知的应用保留", keepNotif) { v -> keepNotif = v; Prefs.putBool(Prefs.KEY_RUN_KEEP_NOTIF, v) }
+                SwitchRow("不清理最近任务里的应用", "最近任务列表内的应用保留", keepRecent) { v -> keepRecent = v; Prefs.putBool(Prefs.KEY_RUN_KEEP_RECENT, v) }
             }
         }
 

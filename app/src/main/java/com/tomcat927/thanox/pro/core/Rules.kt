@@ -18,18 +18,35 @@ object Rules {
     /** 清理全部后台第三方应用（排除前台/自身/白名单）。 */
     fun killAll(): Int = cleanBackground()
 
-    /** 一键加速：清理有进程的第三方后台应用（排除当前前台 App、自身、白名单），返回清理个数。 */
+    /**
+     * 一键加速：清理有进程的第三方后台应用，返回清理个数。
+     * 保留：自身、白名单；按「后台运行策略」可保留：前台应用 / 有通知应用 / 最近任务里的应用。
+     */
     fun cleanBackground(): Int {
         val allow = try { Prefs.allow() } catch (_: Throwable) { mutableSetOf<String>() }
+        val keepFg = Prefs.getBool(Prefs.KEY_RUN_KEEP_FG, true)
+        val keepNotif = Prefs.getBool(Prefs.KEY_RUN_KEEP_NOTIF, false)
+        val keepRecent = Prefs.getBool(Prefs.KEY_RUN_KEEP_RECENT, false)
         val running = try { Shell.exec("ps -A -o NAME") } catch (e: Throwable) { "" }
             .lineSequence().map { it.trim().substringBefore(":") }.filter { it.contains(".") }.toSet()
         val third = try { Shell.exec("pm list packages -3") } catch (e: Throwable) { "" }
             .lineSequence().map { it.removePrefix("package:").trim() }.filter { it.isNotBlank() }.toSet()
         val fgLine = try { Shell.exec("dumpsys activity activities") } catch (e: Throwable) { "" }
         val fg = Regex("topResumedActivity[^\\n]*?([A-Za-z0-9_.]+)/").find(fgLine)?.groupValues?.get(1) ?: ""
+        val notifSet: Set<String> = if (!keepNotif) emptySet() else
+            Regex("pkg=([A-Za-z0-9_.]+)")
+                .findAll(try { Shell.exec("dumpsys notification --noredact") } catch (e: Throwable) { "" })
+                .map { it.groupValues[1] }.toSet()
+        val recentSet: Set<String> = if (!keepRecent) emptySet() else
+            Regex("realActivity=\\{([A-Za-z0-9_.]+)/")
+                .findAll(try { Shell.exec("dumpsys activity recents") } catch (e: Throwable) { "" })
+                .map { it.groupValues[1] }.toSet()
         var n = 0
         for (p in running.intersect(third)) {
-            if (p == fg || p == "com.tomcat927.thanox.pro" || allow.contains(p)) continue
+            if (p == "com.tomcat927.thanox.pro" || allow.contains(p)) continue
+            if (keepFg && p == fg) continue
+            if (keepNotif && p in notifSet) continue
+            if (keepRecent && p in recentSet) continue
             Shell.exec("am force-stop $p")
             n++
         }
