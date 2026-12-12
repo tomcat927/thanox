@@ -66,7 +66,7 @@
 | 应用锁 | ✅ | LockActivity 锁屏页+PIN；自动触发(服务轮询→锁屏，60s宽限)；Xposed 冷启动拦截兜底；统计移至**独立「应用锁解锁历史」页(完整事件+成功/失败/拦截汇总)**，应用锁列表页不显示统计卡(对齐官方)；页顶栏「⚙ 设置」→应用锁设置(改 PIN)；受监视命中可跳转详情；页顶栏「⚙ 设置」→应用锁设置(修改 PIN，默认 1234，写 KEY_APPLOCK_PIN) |
 | 唤醒锁拦截 | ✅ | hook `PowerManagerService.acquireWakeLockInternal`，名单 `/data/system/thanox/wakelock_block` 内 `setResult(null)` 跳过；真机验证微信申请被阻断 `blocked wakelock … setResult=true`；App「拓展→唤醒锁拦截」开关页写该文件 |
 | 权限访问提醒 | ✅ | hook `AppOpsService.noteOperation/startOperation`，名单 `/data/system/thanox/perm_notify`（或"*")内敏感权限使用记录 `perm-use: pkg op=…`；真机验证 READ_CONTACTS/COARSE_LOCATION 被记录；App「隐私→隐私提醒」开关页写该文件 |
-| 后台运行限制 | ✅ | ProcStartObserver `bg_restrict` 名单：名单内应用后台来源(service/broadcast/provider)启动阻断 `setResult(null)`；真机验证 `blocked bg-restrict … setResult=true`、pid 空；App「设置→功能入口→后台运行限制」开关页写 `/data/system/thanox/bg_restrict` |
+| 后台运行限制 | ✅ | ProcStartObserver `bg_restrict` 名单：名单内应用后台来源(service/broadcast/provider)启动阻断 `setResult(null)`；真机验证 `blocked bg-restrict … setResult=true`、pid 空；App「设置→本版扩展→后台运行限制」开关页写 `/data/system/thanox/bg_restrict`；真机验证勾选写入 123云盘=com.mfcloudcalculate.networkdisk、取消后清空(0字节) |
 | 隐匿（隐藏应用） | ✅ | hook `PackageManagerService`/`ComputerEngine` getInstalledPackages/Applications/queryIntentActivitiesInternal，按 `/data/system/thanox/hide_apps` 过滤结果（ParceledListSlice/List）；真机验证隐藏后 `pm list packages` 查不到、清空后恢复；App「隐私→隐匿」开关页写该文件 |
 
 ## 结论
