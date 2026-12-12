@@ -180,6 +180,7 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
     var directUp by remember { mutableStateOf(UpdateManager.isDirect(ctx)) }
     var notifUp by remember { mutableStateOf(UpdateManager.isNotif(ctx)) }
     var eco by remember { mutableStateOf(Prefs.getBool(Prefs.KEY_ECO_SAVER, false)) }
+    var gw by remember { mutableStateOf(Prefs.getBool(Prefs.KEY_GLOBAL_WHITELIST, true)) }
     var showGuide by remember { mutableStateOf(false) }
     var toast by remember { mutableStateOf("") }
     var hookCounts by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
@@ -236,7 +237,9 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                     if (!v) Stats.log("尽力省电已关闭")
                 }
                 SettingSwitch(Icons.Filled.Shield, "应用稳定性维护", "防止因禁用/干扰应用组件导致的应用或系统崩溃（需 Xposed，本版不支持）", false, enabled = false) {}
-                SettingSwitch(Icons.Filled.FormatListBulleted, "全局白名单", "内置：系统、电话、媒体等核心应用默认受保护（不可关闭）", true, enabled = false) {}
+                SettingSwitch(Icons.Filled.FormatListBulleted, "全局白名单", "危险设置项：内置系统/电话/媒体等核心应用默认受保护；关闭后允许对这些核心应用执行停用/冻结，可能导致系统异常，请谨慎。", gw) { v ->
+                    gw = v; Prefs.putBool(Prefs.KEY_GLOBAL_WHITELIST, v); Stats.log("全局白名单 -> $v")
+                }
                 NavItem(Icons.Filled.SettingsBackupRestore, "恢复工具", "恢复应用组件/后台规则设置") { settingsSub = "recovery" }
                 Row(
                     Modifier.fillMaxWidth().clickable {

@@ -23,7 +23,8 @@ object AppOps {
         "android"
     )
 
-    fun canDisable(pkg: String): Boolean = !guard.contains(pkg)
+    fun canDisable(pkg: String): Boolean =
+        !(Prefs.getBool(Prefs.KEY_GLOBAL_WHITELIST, true) && guard.contains(pkg))
 
     fun listLaunchable(context: Context): List<AppEntry> {
         val pm = context.packageManager

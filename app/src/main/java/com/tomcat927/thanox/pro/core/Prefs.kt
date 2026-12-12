@@ -32,6 +32,7 @@ object Prefs {
     const val KEY_FREEZE_WARN_ACK = "freeze_warn_ack"  // 智能冻结：持久化警告是否已确认（首次进入提示一次）
     const val KEY_SCENES_MASTER = "scenes_master_enabled"  // 情景模式总开关
     const val KEY_UPDATE_MANIFEST = "update_manifest_url"
+    const val KEY_GLOBAL_WHITELIST = "global_whitelist_enabled"  // 全局白名单（危险设置项，默认开）
 
     fun init(ctx: Context) {
         if (!::sp.isInitialized) {
