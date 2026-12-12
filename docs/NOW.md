@@ -19,7 +19,7 @@ v0.12「白名单模型」+ 设置页「忠实结构」重构 — **真机回归
 - [x] v0.12 全流程回归通过（build run `48616749240`，见 `docs/regression-checklist.md`）
 - [x] 真机回归复跑 2026-12-12（bd6e7d6b）：全部 6 板块通过；同步清单第三节「不支持项样式」（隐匿/受监视/通知亮屏=真开关+Xposed 名单）与第四节「权限管理」（记录+日志页）措辞
 - [x] 首页顶栏复刻官方（2026-12-12 实测官方 `NavActivity`）：左 ☰=设置、右上=电源图标→「立即重启」二次确认（`su -c reboot`）；删除自造「系统状态」弹窗，状态卡点击改为进「进程/运行」页
-- [x] 进程管理页复刻官方 ProcessManage（2026-12-12，`ProcManage.kt`+重写 `RunningAppsScreen.kt`）：运行中/缓存中/未在运行分段+计数、每应用 进程数/已运行/内存/CPU、全部·三方筛选、右下 Boost 一键清理；行点击→详情(查看+停止)；真机验证通过
+- [x] 进程管理页复刻官方 ProcessManage（2026-12-12，`ProcManage.kt`+重写 `RunningAppsScreen.kt`）：运行中/缓存中/未在运行分段+计数、每应用 进程数/已运行/内存/CPU、全部·三方筛选、右下 Boost 一键清理；行点击→应用运行状态详情页(进程 id/内存 + 服务列表 + 停止确认，对齐官方 RunningAppStateDetails)；真机验证通过
 - [x] 设置「功能开关」子页复刻官方（2026-12-12，`Features.kt`+重写 `FeatureSwitchesScreen.kt`）：逐功能开关 23 项，首页各分组入口按开关真闸停（关闭→toast 不执行）；真机验证通过（关闭「查看全部应用」→toast 且不跳转，已还原）
 - [x] 设置「恢复工具」子页复刻官方（2026-12-12，`Recovery.kt`+`RecoveryScreen.kt`）：恢复应用组件设置(解冻/还原AppOps/清空拦截名单)+手动恢复说明；真机验证「已恢复 2 项」
 - [x] 设置「全局白名单」改为真开关（2026-12-12，`Prefs.KEY_GLOBAL_WHITELIST`+`AppOps.canDisable`）：官方危险说明文案，控制核心应用停用/冻结保护，默认开；真机验证开关渲染+off/on 持久化
