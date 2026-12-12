@@ -1,0 +1,141 @@
+package com.tomcat927.thanox.pro.core
+
+import android.content.Context
+
+private data class P(val pid: Int, val uid: Int, val rss: Long, val elapsed: String, val name: String)
+private class Agg { var count = 0; var rss = 0L; var elapsed = "00:00:00"; var running = false }
+
+/** 进程管理页的单个应用条目（对齐官方 Thanox「进程管理」的行样式）。 */
+data class ProcApp(
+    val pkg: String,
+    val label: String,
+    val procCount: Int,
+    val memMb: Long,
+    val runTime: String,
+    val cpuPct: Int,
+    val running: Boolean // true=运行中, false=缓存中
+)
+
+/**
+ * 进程管理数据汇总（复刻官方 ProcessManage）。
+ * 数据来源：root/shell 的 `ps`(RSS/ELAPSED) + `top`(CPU%) + `/proc/<pid>/oom_score_adj`(运行/缓存) + `pm list packages`。
+ */
+object ProcManage {
+
+    private fun fmtElapsed(e: String): String {
+        val p = e.split(":")
+        return when (p.size) {
+            3 -> {
+                val h = p[0].toIntOrNull() ?: 0
+                val m = p[1].toIntOrNull() ?: 0
+                val s = p[2].toIntOrNull() ?: 0
+                if (h > 0) String.format("%02d:%02d", h, m) else String.format("%02d:%02d", m, s)
+            }
+            2 -> e
+            else -> e
+        }
+    }
+
+    private fun pkgSet(out: String): Set<String> =
+        out.lineSequence().map { it.removePrefix("package:").trim() }.filter { it.isNotBlank() }.toSet()
+
+    /** 返回 (运行中, 缓存中, 未在运行数量)。thirdOnly=false 时包含系统应用。 */
+    fun load(ctx: Context, thirdOnly: Boolean): Triple<List<ProcApp>, List<ProcApp>, Int> {
+        val third = try { pkgSet(Shell.exec("pm list packages -3")) } catch (_: Throwable) { emptySet<String>() }
+        val all = try { pkgSet(Shell.exec("pm list packages")) } catch (_: Throwable) { emptySet<String>() }
+
+        // uid -> 包名（首个别名）
+        val uidToPkg = HashMap<Int, String>()
+        try {
+            Regex("package:(\\S+)\\s+uid:(\\d+)").findAll(Shell.exec("pm list packages -U")).forEach {
+                val pkg = it.groupValues[1]
+                val uid = it.groupValues[2].toIntOrNull()
+                if (uid != null && !uidToPkg.containsKey(uid)) uidToPkg[uid] = pkg
+            }
+        } catch (_: Throwable) { }
+
+        // 标签（启动器可见的 app 才有名字，其余退回包名）
+        val labels = HashMap<String, String>()
+        try { AppOps.listLaunchable(ctx).forEach { e -> labels[e.pkg] = e.label } } catch (_: Throwable) { }
+
+        val procs = ArrayList<P>()
+        try {
+            for (line in Shell.exec("ps -A -o PID,UID,RSS,ELAPSED,NAME").lineSequence()) {
+                val t = line.trim().split(Regex("\\s+"))
+                if (t.size < 5) continue
+                val pid = t[0].toIntOrNull() ?: continue
+                val uid = t[1].toIntOrNull() ?: continue
+                val rss = t[2].toLongOrNull() ?: 0L
+                val elapsed = t[3]
+                val name = t[4]
+                if (!name.contains(".")) continue
+                procs.add(P(pid, uid, rss, elapsed, name))
+            }
+        } catch (_: Throwable) { }
+
+        // 每进程 oom_score_adj（一次 shell 批量读）
+        val oom = HashMap<Int, Int>()
+        if (procs.isNotEmpty()) {
+            try {
+                val cmd = "for p in " + procs.joinToString(" ") { it.pid.toString() } +
+                        "; do echo \"\$p \$(cat /proc/\$p/oom_score_adj 2>/dev/null)\"; done"
+                for (line in Shell.exec(cmd).lineSequence()) {
+                    val t = line.trim().split(" ")
+                    if (t.size >= 2) {
+                        val pid = t[0].toIntOrNull(); val adj = t[1].toIntOrNull()
+                        if (pid != null && adj != null) oom[pid] = adj
+                    }
+                }
+            } catch (_: Throwable) { }
+        }
+
+        // 每包 CPU%（top 批处理一次）
+        val cpu = HashMap<String, Int>()
+        try {
+            for (line in Shell.exec("top -b -n 1 -m 500").lineSequence()) {
+                val t = line.trim().split(Regex("\\s+"))
+                if (t.size >= 12) {
+                    val c = t[8].toDoubleOrNull() ?: continue
+                    val name = t[11]
+                    if (!name.contains(".")) continue
+                    val key = name.substringBefore(":")
+                    cpu[key] = (cpu[key] ?: 0) + c.toInt()
+                }
+            }
+        } catch (_: Throwable) { }
+
+        // 按包聚合
+        val agg = LinkedHashMap<String, Agg>()
+        for (p in procs) {
+            val pkg = uidToPkg[p.uid] ?: p.name.substringBefore(":")
+            if (thirdOnly && pkg !in third) continue
+            val a = agg.getOrPut(pkg) { Agg() }
+            a.count += 1
+            a.rss += p.rss
+            if (p.elapsed > a.elapsed) a.elapsed = p.elapsed
+            if ((oom[p.pid] ?: 0) < 900) a.running = true
+        }
+
+        val running = ArrayList<ProcApp>()
+        val cached = ArrayList<ProcApp>()
+        for ((pkg, a) in agg) {
+            val pa = ProcApp(
+                pkg = pkg,
+                label = labels[pkg] ?: pkg,
+                procCount = a.count,
+                memMb = a.rss / 1024,
+                runTime = fmtElapsed(a.elapsed),
+                cpuPct = cpu[pkg] ?: 0,
+                running = a.running
+            )
+            if (a.running) running.add(pa) else cached.add(pa)
+        }
+        running.sortWith(compareByDescending<ProcApp> { it.cpuPct }.thenByDescending { it.memMb })
+        cached.sortByDescending { it.memMb }
+
+        val universe = if (thirdOnly) third else all
+        val runningPkgs = agg.keys
+        val notRunning = universe.count { it !in runningPkgs && it != "android" && it != "com.tomcat927.thanox.pro" }
+        return Triple(running, cached, notRunning)
+    }
+}
