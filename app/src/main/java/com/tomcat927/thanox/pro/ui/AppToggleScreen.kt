@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tomcat927.thanox.pro.core.AppEntry
 import com.tomcat927.thanox.pro.core.AppOps
+import com.tomcat927.thanox.pro.core.Features
 import com.tomcat927.thanox.pro.core.Prefs
 import com.tomcat927.thanox.pro.core.Shell
 import com.tomcat927.thanox.pro.core.Stats
@@ -60,7 +61,13 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit) {
     var apps by remember { mutableStateOf<List<AppEntry>>(emptyList()) }
     var query by remember { mutableStateOf("") }
     var states by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
-    var master by remember { mutableStateOf(true) }
+    val featKey = when (mode) {
+        "run" -> "后台运行"; "freeze" -> "智能冻结"; "clean" -> "任务清理"; "boot" -> "后台启动"
+        "notifwake" -> "通知亮屏"; "hideapps" -> "隐匿"; "permnotify" -> "隐私提醒"
+        "applock" -> "应用锁"; "wakelock" -> "唤醒锁拦截"; "bgrestrict" -> "后台运行限制"
+        else -> title
+    }
+    var master by remember { mutableStateOf(Features.isEnabled(featKey)) }
     var searchMode by remember { mutableStateOf(false) }
     var typeFilter by remember { mutableStateOf("三方") }
     var sortBy by remember { mutableStateOf("默认") }
@@ -153,7 +160,11 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit) {
                 Text("使用“$title”", fontSize = 16.sp, modifier = Modifier.weight(1f), color = Color(0xFF3A3F66))
                 Text("ⓘ", fontSize = 16.sp, color = Color(0xFF9AA0B4))
                 Spacer(Modifier.width(12.dp))
-                Switch(checked = master, onCheckedChange = { master = it })
+                Switch(checked = master, onCheckedChange = { v ->
+                    master = v
+                    Features.setEnabled(featKey, v)
+                    Stats.log("$title 总开关 -> $v")
+                })
             }
         }
 
