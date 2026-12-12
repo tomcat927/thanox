@@ -3,6 +3,9 @@ package com.tomcat927.thanox.pro.ui
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -74,6 +77,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 private fun backendLabelText(): String = when {
     ShizukuManager.canExec() -> "Shizuku ✓"
@@ -187,6 +193,17 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
     var hookCounts by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
     var settingsSub by remember { mutableStateOf<String?>(null) }
     var showLicenses by remember { mutableStateOf(false) }
+    var devShowActivity by remember { mutableStateOf(false) }
+    var devActivity by remember { mutableStateOf("") }
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        if (uri != null) {
+            try {
+                val fmt = SimpleDateFormat("MM-dd HH:mm:ss", Locale.getDefault())
+                val text = Stats.recent().joinToString("\n") { fmt.format(Date(it.first)) + "  " + it.second }
+                ctx.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) }
+            } catch (_: Throwable) {}
+        }
+    }
 
     LaunchedEffect(Unit) {
         backend = withContext(Dispatchers.IO) { backendLabelText() }
@@ -434,6 +451,28 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                     modifier = Modifier.padding(bottom = 6.dp))
             }
         }
+
+        // ===== 开发者 =====
+        SectionHeader("开发者")
+        Card {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp)) {
+                NavItem(Icons.Filled.History, "导出日志", "导出运行日志到文件（SAF）") { exportLauncher.launch("thanox-log.txt") }
+                NavItem(Icons.Filled.Info, "显示当前活动", "读取当前前台 Activity（dumpsys）") {
+                    updateScope.launch {
+                        devActivity = withContext(Dispatchers.IO) {
+                            val o = Shell.exec("dumpsys activity activities")
+                            Regex("topResumedActivity[^\\n]*").find(o)?.value ?: "未取到"
+                        }
+                        devShowActivity = true
+                    }
+                }
+                NavItem(Icons.Filled.Bolt, "流量详情", "打开系统数据使用详情") {
+                    try { ctx.startActivity(Intent("android.settings.DATA_USAGE_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Throwable) {}
+                }
+                DisabledRow(Icons.Filled.Tune, "新版权限管理", "本版不提供（官方开发者项）")
+                DisabledRow(Icons.Filled.FormatListBulleted, "Test New home screen", "本版不提供（官方开发者项）")
+            }
+        }
     }
 
     if (showGuide) {
@@ -450,6 +489,15 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                 )
             },
             confirmButton = { TextButton(onClick = { showGuide = false }) { Text("知道了") } }
+        )
+    }
+
+    if (devShowActivity) {
+        AlertDialog(
+            onDismissRequest = { devShowActivity = false },
+            title = { Text("当前活动") },
+            text = { Text(devActivity) },
+            confirmButton = { TextButton(onClick = { devShowActivity = false }) { Text("知道了") } }
         )
     }
 
