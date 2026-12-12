@@ -17,6 +17,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -63,6 +65,7 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
     var inNotifWake by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
     var confirmDisable by remember { mutableStateOf(false) }
+    var showMenu by remember { mutableStateOf(false) }
 
     val versionStr = remember(pkg) {
         try {
@@ -114,6 +117,25 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text("←", fontSize = 22.sp) }
+            Spacer(Modifier.weight(1f))
+            Box {
+                TextButton(onClick = { showMenu = true }) { Text("⋮", fontSize = 22.sp) }
+                DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                    DropdownMenuItem(text = { Text("复制包名") }, onClick = {
+                        copyToClipboard(ctx, pkg); status = "已复制包名"; showMenu = false
+                    })
+                    DropdownMenuItem(text = { Text("打开应用") }, onClick = {
+                        status = if (AppOps.launch(ctx, pkg)) "已请求打开" else "打开失败"; showMenu = false
+                    })
+                    DropdownMenuItem(text = { Text("强制停止") }, onClick = {
+                        showMenu = false
+                        scope.launch {
+                            withContext(Dispatchers.IO) { AppOps.forceStop(listOf(pkg)) }
+                            Stats.log("详情强停 $pkg"); status = "已强停"; refresh()
+                        }
+                    })
+                }
+            }
         }
 
         Section("应用信息")

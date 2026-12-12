@@ -90,7 +90,7 @@ private fun currentVersionCode(ctx: Context): Int = try {
     0
 }
 
-private fun copyToClipboard(ctx: Context, text: String) {
+internal fun copyToClipboard(ctx: Context, text: String) {
     val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     cm.setPrimaryClip(ClipData.newPlainText("thanox", text))
 }
