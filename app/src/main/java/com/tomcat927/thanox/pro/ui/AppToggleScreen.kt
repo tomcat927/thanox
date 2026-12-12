@@ -145,23 +145,6 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
         if (hint.isNotBlank()) Text(hint, fontSize = 12.sp, color = Color(0xFF9AA0B4),
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
 
-        if (mode == "applock") {
-            val stat = remember { Stats.recent() }
-            val okN = stat.count { it.second.contains("解锁成功") }
-            val blockN = stat.count { it.second.contains("应用锁 弹锁屏") }
-            val failN = stat.count { it.second.contains("解锁失败") }
-            Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFFF1ECF8))) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
-                    Text("解锁成功 $okN 次 · 拦截弹出 $blockN 次 · 解锁失败 $failN 次", fontSize = 13.sp, color = Color(0xFF6B5B95))
-                    val recent = stat.filter { it.second.contains("应用锁") }.take(3)
-                    recent.forEach { (t, m) ->
-                        Text("· " + m, fontSize = 11.sp, color = Color(0xFF9AA0B4), maxLines = 1)
-                    }
-                }
-            }
-        }
-
         // 总开关卡
         Card(Modifier.fillMaxWidth().padding(16.dp), shape = RoundedCornerShape(24.dp),
             colors = CardDefaults.cardColors(containerColor = Color(0xFFE8EAF3))) {
