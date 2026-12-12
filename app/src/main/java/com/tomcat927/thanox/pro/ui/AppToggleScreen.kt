@@ -56,7 +56,7 @@ import kotlinx.coroutines.withContext
  * mode = "run"(后台运行) 或 "freeze"(智能冻结)。
  */
 @Composable
-fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit) {
+fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSettings: (() -> Unit)? = null) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var apps by remember { mutableStateOf<List<AppEntry>>(emptyList()) }
@@ -118,6 +118,9 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text("←", fontSize = 22.sp) }
             Spacer(Modifier.weight(1f))
+            if (mode == "run" && onOpenSettings != null) {
+                TextButton(onClick = { onOpenSettings() }) { Text("⚙ 设置", fontSize = 14.sp) }
+            }
             if (mode == "applock") {
                 TextButton(onClick = { pinInput = ""; showPin = true }) { Text("⚙ 设置", fontSize = 14.sp) }
             }

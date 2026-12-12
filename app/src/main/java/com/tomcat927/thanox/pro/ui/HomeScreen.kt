@@ -113,7 +113,7 @@ fun HomeScreen(onTab: (Int) -> Unit) {
     BackHandler(enabled = sub != null) { sub = null }
     if (sub != null) {
         when (sub) {
-            "run" -> AppToggleScreen("后台运行", "run", onBack = { sub = null })
+            "run" -> AppToggleScreen("后台运行", "run", onBack = { sub = null }, onOpenSettings = { sub = null; onTab(2) })
             "freeze" -> AppToggleScreen("智能冻结", "freeze", onBack = { sub = null })
             "boot" -> AppToggleScreen("后台启动", "boot", onBack = { sub = null })
             "clean" -> AppToggleScreen("任务清理", "clean", onBack = { sub = null })
