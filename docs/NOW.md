@@ -25,7 +25,7 @@ v0.12「白名单模型」+ 设置页「忠实结构」重构 — **真机回归
 - [x] 设置「全局白名单」改为真开关（2026-12-12，`Prefs.KEY_GLOBAL_WHITELIST`+`AppOps.canDisable`）：官方危险说明文案，控制核心应用停用/冻结保护，默认开；真机验证开关渲染+off/on 持久化
 - [x] 设置「关于」分节复刻官方（2026-12-12，`SettingsScreen`）：应用信息(版本/包名/构建)+开放源代码许可(弹窗 Apache-2.0 等)+GitHub 仓库入口；真机验证
 - [x] 运行记录「导出」（2026-12-12，`LogsScreen` 用 SAF CreateDocument 写运行日志，对齐官方「导出日志」）：真机验证打开系统文件选择器
-- [x] 应用详情页顶栏（2026-12-12，`AppConfigScreen`）：移除不可点假 ⚙(hasGear=false) + 加官方样式「更多选项 ⋮」(复制包名/打开应用/强制停止)；隐匿行摘要改「未设置/已隐藏」、受监视说明改「应用使用某些权限时发出提醒」(均对齐官方)；控件树验证
+- [x] 应用详情页顶栏（2026-12-12，`AppConfigScreen`）：移除不可点假 ⚙(hasGear=false) + 加官方样式「更多选项 ⋮」(复制包名/打开应用/强制停止)；隐匿行摘要改「未设置/已隐藏」、受监视说明改「应用使用某些权限时发出提醒」、新增「冻结」段·智能冻结成员开关(写 Prefs.freeze)(均对齐官方)；控件树/freeze_pkgs 验证
 - [x] 打开其他应用页加筛选 chips 三方/所有（2026-12-12，`OpenOtherAppScreen`，对齐官方 AioAppList 筛选样式；官方真实语义=跨应用启动控制需 Xposed，本版为启动器降级）：控件树验证
 - [x] 后台保护改为独立真实名单（2026-12-12，`Prefs.KEY_PROTECT`+`Rules.cleanBackground`+`AppToggleScreen` mode=protect）：与 allow_pkgs 分离、清理跳过、无「使用」卡；真机验证勾选写 protect_pkgs(已还原)
 - [x] 经典双开页补官方实验性警告文案（2026-12-12，`DualAppScreen`；官方 InfiniteZ 系统分身需专有服务，本版为降级入口）：控件树验证 hasWarn=true
