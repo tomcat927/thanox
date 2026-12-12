@@ -27,6 +27,7 @@ v0.12「白名单模型」+ 设置页「忠实结构」重构 — **真机回归
 - [x] 运行记录「导出」（2026-12-12，`LogsScreen` 用 SAF CreateDocument 写运行日志，对齐官方「导出日志」）：真机验证打开系统文件选择器
 - [x] 应用详情页顶栏（2026-12-12，`AppConfigScreen`）：移除不可点假 ⚙(hasGear=false) + 加官方样式「更多选项 ⋮」(复制包名/打开应用/强制停止)；隐匿行摘要改「未设置/已隐藏」(对齐官方)；控件树验证
 - [x] 打开其他应用页加筛选 chips 三方/所有（2026-12-12，`OpenOtherAppScreen`，对齐官方 AioAppList 筛选样式；官方真实语义=跨应用启动控制需 Xposed，本版为启动器降级）：控件树验证
+- [x] 后台保护改为独立真实名单（2026-12-12，`Prefs.KEY_PROTECT`+`Rules.cleanBackground`+`AppToggleScreen` mode=protect）：与 allow_pkgs 分离、清理跳过、无「使用」卡；真机验证勾选写 protect_pkgs(已还原)
 - [x] 应用列表补「❄冻结」FAB（2026-12-12，`AppsScreen`）：右下双 FAB=冻结(进智能冻结列表)/应用集，对齐官方雪花冻结入口；真机验证
 - [x] AppToggle 各功能页「使用"<功能>"」卡主开关改为真开关（2026-12-12，`AppToggleScreen` 接 `Features`，按 mode 映射功能名）：持久化 + 关闭后首页入口闸停；真机验证 后台运行 开关 off→disabled_features=后台运行、首页入口被挡、经功能开关开回
 - [x] AppToggle 各功能页 Info(ⓘ) 可点弹功能说明（2026-12-12，对齐官方 Info）：真机验证 任务清理页 ⓘ→弹「任务清理名单…」说明+知道了
