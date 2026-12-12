@@ -140,7 +140,7 @@ fun RunningAppsScreen(onBack: () -> Unit) {
             title = { Text(a.label) },
             text = {
                 Text(
-                    "包名：${a.pkg}\n进程数：${a.procCount}\n状态：${if (a.running) "运行中" else "缓存中"}\n" +
+                    "包名：${a.pkg}\n进程数：${a.procCount}  服务数：${a.serviceCount}\n状态：${if (a.running) "运行中" else "缓存中"}\n" +
                             "内存：${a.memMb} MB\nCPU：${a.cpuPct}%\n已运行：${a.runTime}"
                 )
             },
@@ -182,7 +182,8 @@ private fun ProcRow(ctx: android.content.Context, a: ProcApp, onClick: () -> Uni
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(a.label, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("${a.procCount}个进程 · 已运行 ${a.runTime}", fontSize = 11.sp, color = Color(0xFF9AA0B4))
+            val procSvc = if (a.serviceCount > 0) "${a.procCount}个进程和${a.serviceCount}个服务" else "${a.procCount}个进程"
+            Text("$procSvc · 已运行 ${a.runTime}", fontSize = 11.sp, color = Color(0xFF9AA0B4))
         }
         Column(horizontalAlignment = Alignment.End) {
             Text("${a.memMb} MB", fontSize = 13.sp, color = Color(0xFF3A3F66))

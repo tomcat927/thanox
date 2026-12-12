@@ -10,6 +10,7 @@ data class ProcApp(
     val pkg: String,
     val label: String,
     val procCount: Int,
+    val serviceCount: Int,
     val memMb: Long,
     val runTime: String,
     val cpuPct: Int,
@@ -89,6 +90,16 @@ object ProcManage {
             } catch (_: Throwable) { }
         }
 
+        // 每包运行中的服务数（dumpsys activity services 的 packageName= 行）
+        val svc = HashMap<String, Int>()
+        try {
+            for (line in Shell.exec("dumpsys activity services").lineSequence()) {
+                val m = Regex("packageName=(\\S+)").find(line) ?: continue
+                val p = m.groupValues[1]
+                svc[p] = (svc[p] ?: 0) + 1
+            }
+        } catch (_: Throwable) { }
+
         // 每包 CPU%（top 批处理一次）
         val cpu = HashMap<String, Int>()
         try {
@@ -123,6 +134,7 @@ object ProcManage {
                 pkg = pkg,
                 label = labels[pkg] ?: pkg,
                 procCount = a.count,
+                serviceCount = svc[pkg] ?: 0,
                 memMb = a.rss / 1024,
                 runTime = fmtElapsed(a.elapsed),
                 cpuPct = cpu[pkg] ?: 0,
