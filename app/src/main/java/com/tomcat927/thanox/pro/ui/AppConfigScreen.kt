@@ -114,8 +114,6 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text("←", fontSize = 22.sp) }
-            Spacer(Modifier.weight(1f))
-            Text("⚙", fontSize = 18.sp, modifier = Modifier.padding(12.dp))
         }
 
         Section("应用信息")
