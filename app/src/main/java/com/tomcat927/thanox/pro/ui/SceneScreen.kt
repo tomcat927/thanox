@@ -79,6 +79,7 @@ fun SceneScreen(onBack: () -> Unit) {
     var newName by remember { mutableStateOf("") }
     var newTrigger by remember { mutableStateOf("screen_off") }
     var newSet by remember { mutableStateOf("") }
+    var newFg by remember { mutableStateOf("") }
     var selActs by remember { mutableStateOf(setOf("cleanall")) }
 
     fun reload() { scenes = Profiles.load() }
@@ -89,7 +90,7 @@ fun SceneScreen(onBack: () -> Unit) {
             TextButton(onClick = onBack) { Text("←", fontSize = 22.sp) }
             Text("情景模式", fontSize = 20.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 6.dp))
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = { newName = "场景${scenes.size + 1}"; newTrigger = "screen_off"; newSet = ""; selActs = setOf("cleanall"); showAdd = true }) { Text("＋ 新建", fontSize = 16.sp) }
+            TextButton(onClick = { newName = "场景${scenes.size + 1}"; newTrigger = "screen_off"; newSet = ""; newFg = ""; selActs = setOf("cleanall"); showAdd = true }) { Text("＋ 新建", fontSize = 16.sp) }
             Box {
                 TextButton(onClick = { menuOpen = true }) { Text("⋮", fontSize = 22.sp) }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
@@ -155,6 +156,14 @@ fun SceneScreen(onBack: () -> Unit) {
                         TriggerChip("蓝牙连接", newTrigger == "bluetooth_connected") { newTrigger = "bluetooth_connected" }
                         TriggerChip("蓝牙断开", newTrigger == "bluetooth_disconnected") { newTrigger = "bluetooth_disconnected" }
                     }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+                        TriggerChip("前台App", newTrigger == "foreground") { newTrigger = "foreground" }
+                    }
+                    if (newTrigger == "foreground") {
+                        OutlinedTextField(value = newFg, onValueChange = { newFg = it },
+                            label = { Text("前台包名，如 com.tencent.mm") }, singleLine = true,
+                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
+                    }
                     Spacer(Modifier.size(8.dp))
                     Text("目标应用集（可空：仅清理后台）", fontSize = 12.sp, color = Color(0xFF9AA0B4))
                     val sets = remember(showAdd) { AppSets.load() }
@@ -183,7 +192,7 @@ fun SceneScreen(onBack: () -> Unit) {
                     val acts = selActs.toList().ifEmpty { listOf("cleanall") }
                     Profiles.add(Profile(
                         id = "scene_" + System.currentTimeMillis(),
-                        name = name, trigger = newTrigger, foregroundPkg = "",
+                        name = name, trigger = newTrigger, foregroundPkg = if (newTrigger == "foreground") newFg.trim() else "",
                         action = acts.first(), pkgs = pkgs, actions = acts, enabled = true
                     ))
                     Stats.log("情景模式 新建 $name ($newTrigger) 动作=$acts 目标=${pkgs.size}")
