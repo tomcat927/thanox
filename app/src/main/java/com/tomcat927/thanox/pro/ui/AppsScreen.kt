@@ -56,6 +56,7 @@ fun AppsScreen(onBack: () -> Unit = {}) {
     var detailPkg by remember { mutableStateOf<String?>(null) }
     var detailLabel by remember { mutableStateOf("") }
     var showSets by remember { mutableStateOf(false) }
+    var showFreeze by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         apps = withContext(Dispatchers.IO) { AppOps.listLaunchable(ctx) }
@@ -63,6 +64,11 @@ fun AppsScreen(onBack: () -> Unit = {}) {
 
     if (showSets) {
         AppSetsScreen(onBack = { showSets = false })
+        return
+    }
+
+    if (showFreeze) {
+        AppToggleScreen("智能冻结", "freeze", onBack = { showFreeze = false })
         return
     }
 
@@ -137,13 +143,23 @@ fun AppsScreen(onBack: () -> Unit = {}) {
             }
         }
 
-        // 右下「应用集」FAB（Thanox 有此入口；本版无应用集能力）
-        Box(
-            Modifier.align(Alignment.BottomEnd).padding(20.dp)
-                .clip(RoundedCornerShape(16.dp)).background(Color(0xFFDDE3F5))
-                .clickable { showSets = true }
-                .padding(horizontal = 20.dp, vertical = 14.dp)
-        ) { Text("应用集", fontSize = 14.sp, color = Color(0xFF3A3F66)) }
+        // 右下 FAB 列：冻结（对齐官方雪花冻结入口）+ 应用集
+        Column(
+            Modifier.align(Alignment.BottomEnd).padding(20.dp),
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                Modifier.clip(RoundedCornerShape(16.dp)).background(Color(0xFFDCE6F8))
+                    .clickable { showFreeze = true }
+                    .padding(horizontal = 20.dp, vertical = 14.dp)
+            ) { Text("❄ 冻结", fontSize = 14.sp, color = Color(0xFF2F5FA8)) }
+            Box(
+                Modifier.clip(RoundedCornerShape(16.dp)).background(Color(0xFFDDE3F5))
+                    .clickable { showSets = true }
+                    .padding(horizontal = 20.dp, vertical = 14.dp)
+            ) { Text("应用集", fontSize = 14.sp, color = Color(0xFF3A3F66)) }
+        }
     }
 }
 
