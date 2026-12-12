@@ -106,7 +106,6 @@ fun HomeScreen(onTab: (Int) -> Unit) {
     var showStats by remember { mutableStateOf(false) }
     var runIcons by remember { mutableStateOf<List<ImageBitmap>>(emptyList()) }
     var showFreeze by remember { mutableStateOf(false) }
-    var freezeLeft by remember { mutableStateOf(10) }
     var showNotifW by remember { mutableStateOf(false) }
     var notifW by remember { mutableStateOf(true) }
     BackHandler(enabled = sub != null) { sub = null }
@@ -150,16 +149,6 @@ fun HomeScreen(onTab: (Int) -> Unit) {
             stats = withContext(Dispatchers.IO) { readStats(ctx) }
             runIcons = withContext(Dispatchers.IO) { topRunningIcons(ctx) }
             delay(3000)
-        }
-    }
-
-    LaunchedEffect(showFreeze) {
-        if (showFreeze) {
-            freezeLeft = 10
-            while (freezeLeft > 0) {
-                delay(1000)
-                freezeLeft--
-            }
         }
     }
 
@@ -240,7 +229,11 @@ fun HomeScreen(onTab: (Int) -> Unit) {
                         }
                     }
                     "后台运行" -> sub = "run"
-                    "智能冻结" -> showFreeze = true
+                    "智能冻结" -> if (Prefs.getBool(Prefs.KEY_FREEZE_WARN_ACK, false)) {
+                        sub = "freeze"
+                    } else {
+                        showFreeze = true
+                    }
                     "后台启动" -> sub = "boot"
                     "任务清理" -> sub = "clean"
                     "最近打开" -> sub = "recent"
@@ -337,12 +330,13 @@ fun HomeScreen(onTab: (Int) -> Unit) {
         AlertDialog(
             onDismissRequest = { showFreeze = false },
             title = { Text("智能冻结") },
-            text = { Text("注意，冻结应用使用了Android系统的能力，意味着这些状态会跟随系统持久化，即使你卸载了Thanox，这些状态将依然会保留。\n\n确认后进入「冻结应用」列表，按应用选择冻结（pm suspend）。") },
+            text = { Text("注意，冻结应用使用了Android系统的能力，意味着这些状态会跟随系统持久化，即使你卸载了Thanox，这些状态将依然会保留。\n\n确认后进入「冻结应用」列表，按应用选择冻结（pm suspend）。\n\n（此提示仅首次显示。）") },
             confirmButton = {
-                TextButton(enabled = freezeLeft <= 0, onClick = {
+                TextButton(onClick = {
+                    Prefs.putBool(Prefs.KEY_FREEZE_WARN_ACK, true)
                     showFreeze = false
                     sub = "freeze"
-                }) { Text(if (freezeLeft > 0) "确定 ${freezeLeft}s" else "确定") }
+                }) { Text("确定") }
             },
             dismissButton = { TextButton(onClick = { showFreeze = false }) { Text("取消") } }
         )
