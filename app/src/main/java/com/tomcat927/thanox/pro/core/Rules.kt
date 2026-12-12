@@ -50,6 +50,7 @@ object Rules {
             Shell.exec("am force-stop $p")
             n++
         }
+        if (n > 0 && Prefs.getBool(Prefs.KEY_RUN_SHOW_NOTIF, false)) Notify.postClean(n)
         return n
     }
 

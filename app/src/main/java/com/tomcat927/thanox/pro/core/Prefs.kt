@@ -10,6 +10,7 @@ import android.content.SharedPreferences
 object Prefs {
     private const val NAME = "thanox_prefs"
     private lateinit var sp: SharedPreferences
+    lateinit var appCtx: Context  // 供后台清理发通知等使用（init 时赋值）
 
     // keys
     const val KEY_RESTRICTED = "restricted_pkgs"      // 旧「压名单」键（仅用于迁移到白名单/任务清理）
@@ -36,9 +37,11 @@ object Prefs {
     const val KEY_RUN_KEEP_FG = "run_keep_fg"          // 后台运行策略：不清理前台应用（默认开）
     const val KEY_RUN_KEEP_NOTIF = "run_keep_notif"    // 后台运行策略：不清理有通知应用
     const val KEY_RUN_KEEP_RECENT = "run_keep_recent"  // 后台运行策略：不清理最近任务里的应用
+    const val KEY_RUN_SHOW_NOTIF = "run_show_notif"    // 后台运行策略：清理时显示通知
 
     fun init(ctx: Context) {
         if (!::sp.isInitialized) {
+            appCtx = ctx.applicationContext
             sp = ctx.applicationContext.getSharedPreferences(NAME, Context.MODE_PRIVATE)
             // 迁移旧「压名单」→ 任务清理名单（保持既有数据意图）
             if (!sp.contains(KEY_TASK_CLEAN) && sp.contains(KEY_RESTRICTED)) {
