@@ -116,7 +116,6 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text("←", fontSize = 22.sp) }
             Spacer(Modifier.weight(1f))
-            Text("⚙", fontSize = 20.sp, modifier = Modifier.padding(12.dp))
             TextButton(onClick = { searchMode = !searchMode }) { Text("🔍", fontSize = 18.sp) }
         }
         Text(title, fontSize = 30.sp, fontWeight = FontWeight.Bold,
