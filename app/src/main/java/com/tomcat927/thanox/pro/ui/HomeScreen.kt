@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Pets
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PlayCircleFilled
+import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.SensorsOff
@@ -103,7 +104,7 @@ private data class HomeStats(
 fun HomeScreen(onTab: (Int) -> Unit) {
     val ctx = LocalContext.current
     var sub by remember { mutableStateOf<String?>(null) }
-    var showStats by remember { mutableStateOf(false) }
+    var showReboot by remember { mutableStateOf(false) }
     var runIcons by remember { mutableStateOf<List<ImageBitmap>>(emptyList()) }
     var showFreeze by remember { mutableStateOf(false) }
     var showNotifW by remember { mutableStateOf(false) }
@@ -159,14 +160,14 @@ fun HomeScreen(onTab: (Int) -> Unit) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = { onTab(4) }) { Text("☰", fontSize = 22.sp) }
             Spacer(Modifier.weight(1f))
-            Box(Modifier.size(34.dp).clip(CircleShape).background(Color(0xFFE3E6F2)).clickable { showStats = true }, contentAlignment = Alignment.Center) {
-                Text("◐", fontSize = 16.sp, color = Color(0xFF3A3F66))
+            Box(Modifier.size(34.dp).clip(CircleShape).background(Color(0xFFE3E6F2)).clickable { showReboot = true }, contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.PowerSettingsNew, contentDescription = "立即重启", tint = Color(0xFF3A3F66), modifier = Modifier.size(20.dp))
             }
         }
         Text("Thanox Pro", fontSize = 30.sp, fontWeight = FontWeight.Bold)
 
         // 状态卡：CPU 环 + Mem/Swap 环
-        Card(modifier = Modifier.fillMaxWidth().clickable { showStats = true }, shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+        Card(modifier = Modifier.fillMaxWidth().clickable { sub = "running" }, shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -316,13 +317,19 @@ fun HomeScreen(onTab: (Int) -> Unit) {
         Spacer(Modifier.height(4.dp))
     }
 
-    if (showStats) {
+    if (showReboot) {
         AlertDialog(
-            onDismissRequest = { showStats = false },
-            title = { Text("系统状态") },
-            text = { Text("CPU ${stats.cpu}%\nMem ${stats.memPct}%（可用 ${stats.availGb}）\nSwap ${stats.swapPct}%\n正在运行 ${stats.running} 个第三方应用") },
-            confirmButton = { TextButton(onClick = { showStats = false; sub = "running" }) { Text("运行中应用") } },
-            dismissButton = { TextButton(onClick = { showStats = false }) { Text("关闭") } }
+            onDismissRequest = { showReboot = false },
+            title = { Text("立即重启") },
+            text = { Text("你确定吗？请谨慎操作！") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showReboot = false
+                    Stats.log("立即重启")
+                    scope.launch { withContext(Dispatchers.IO) { Shell.runSu("reboot") } }
+                }) { Text("确定") }
+            },
+            dismissButton = { TextButton(onClick = { showReboot = false }) { Text("取消") } }
         )
     }
 
