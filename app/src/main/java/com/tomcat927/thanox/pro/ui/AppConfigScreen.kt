@@ -214,7 +214,7 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
                 Stats.log("详情 受监视 ${pkg} -> $v"); status = "受监视 -> $v"
             }
         }
-        Item("通知亮屏", "本应用的通知点亮屏幕（加入 notif_wake_apps；Xposed）", inNotifWake) { v ->
+        Item("通知亮屏", "", inNotifWake) { v ->
             scope.launch {
                 withContext(Dispatchers.IO) {
                     if (v) Shell.runSu("mkdir -p /data/system/thanox; touch /data/system/thanox/notif_wake_apps; grep -qxF '$pkg' /data/system/thanox/notif_wake_apps || echo $pkg >> /data/system/thanox/notif_wake_apps; chmod 644 /data/system/thanox/notif_wake_apps")
@@ -331,7 +331,7 @@ private fun Item(title: String, summary: String, checked: Boolean, enabled: Bool
     ) {
         Column(Modifier.weight(1f).padding(end = 10.dp)) {
             Text(title, fontSize = 16.sp, color = if (enabled) Color.Unspecified else CFaded)
-            Text(summary, fontSize = 11.sp, color = Color(0xFF9AA0B4))
+            if (summary.isNotBlank()) Text(summary, fontSize = 11.sp, color = Color(0xFF9AA0B4))
         }
         Switch(checked = checked, enabled = enabled, onCheckedChange = onChange)
     }
