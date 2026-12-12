@@ -75,6 +75,7 @@ fun SceneScreen(onBack: () -> Unit) {
     var scenes by remember { mutableStateOf<List<Profile>>(emptyList()) }
     var master by remember { mutableStateOf(Prefs.getBool(Prefs.KEY_SCENES_MASTER, true)) }
     var showAdd by remember { mutableStateOf(false) }
+    var menuOpen by remember { mutableStateOf(false) }
     var newName by remember { mutableStateOf("") }
     var newTrigger by remember { mutableStateOf("screen_off") }
     var newSet by remember { mutableStateOf("") }
@@ -89,6 +90,17 @@ fun SceneScreen(onBack: () -> Unit) {
             Text("情景模式", fontSize = 20.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 6.dp))
             Spacer(Modifier.weight(1f))
             TextButton(onClick = { newName = "场景${scenes.size + 1}"; newTrigger = "screen_off"; newSet = ""; selActs = setOf("cleanall"); showAdd = true }) { Text("＋ 新建", fontSize = 16.sp) }
+            Box {
+                TextButton(onClick = { menuOpen = true }) { Text("⋮", fontSize = 22.sp) }
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    DropdownMenuItem(text = { Text("全部启用") }, onClick = {
+                        scenes.forEach { Profiles.update(it.copy(enabled = true)) }; reload(); Stats.log("情景模式 全部启用"); menuOpen = false
+                    })
+                    DropdownMenuItem(text = { Text("全部停用") }, onClick = {
+                        scenes.forEach { Profiles.update(it.copy(enabled = false)) }; reload(); Stats.log("情景模式 全部停用"); menuOpen = false
+                    })
+                }
+            }
         }
 
         Card(Modifier.fillMaxWidth().padding(16.dp), shape = RoundedCornerShape(24.dp),
@@ -100,7 +112,7 @@ fun SceneScreen(onBack: () -> Unit) {
         }
 
         if (scenes.isEmpty()) {
-            Text("暂无情景。点右上「＋」新建：灭屏/充电时自动清理后台（白名单保留）。",
+            Text("暂无情景。点右上「＋ 新建」新建：灭屏/充电时自动清理后台（白名单保留）。",
                 fontSize = 12.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp))
         }
         LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
