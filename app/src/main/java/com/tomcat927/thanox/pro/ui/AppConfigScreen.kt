@@ -193,7 +193,7 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
             inTaskClean = t.contains(pkg)
             Stats.log("详情 任务清理 ${pkg} -> $v"); status = "任务清理 -> $v"
         }
-        Item("隐匿", "对本应用隐藏（不出现在其他应用查询；Xposed）", inHide) { v ->
+        Item("隐匿", if (inHide) "已隐藏（对其他应用不可见；Xposed）" else "未设置", inHide) { v ->
             scope.launch {
                 withContext(Dispatchers.IO) {
                     if (v) Shell.runSu("mkdir -p /data/system/thanox; touch /data/system/thanox/hide_apps; grep -qxF '$pkg' /data/system/thanox/hide_apps || echo $pkg >> /data/system/thanox/hide_apps; chmod 644 /data/system/thanox/hide_apps")
