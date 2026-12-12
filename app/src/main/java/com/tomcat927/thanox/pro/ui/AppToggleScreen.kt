@@ -65,7 +65,7 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
     val featKey = when (mode) {
         "run" -> "后台运行"; "freeze" -> "智能冻结"; "clean" -> "任务清理"; "boot" -> "后台启动"
         "notifwake" -> "通知亮屏"; "hideapps" -> "隐匿"; "permnotify" -> "隐私提醒"
-        "applock" -> "应用锁"; "wakelock" -> "唤醒锁拦截"; "bgrestrict" -> "后台运行限制"
+        "applock" -> "应用锁"; "wakelock" -> "唤醒锁拦截"; "bgrestrict" -> "后台运行限制"; "protect" -> "后台保护"
         else -> title
     }
     var master by remember { mutableStateOf(Features.isEnabled(featKey)) }
@@ -85,6 +85,7 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
                 "clean" -> Prefs.taskClean()
                 "boot" -> Prefs.bootAllow()
                 "freeze" -> Prefs.freeze()
+                "protect" -> Prefs.protect()
                 "applock" -> Prefs.applockLocal()
                 "wakelock" -> Shell.runSu("cat /data/system/thanox/wakelock_block 2>/dev/null")
                     .lineSequence().map { it.trim() }.filter { it.isNotBlank() && !it.startsWith("(") }.toHashSet()
@@ -140,23 +141,26 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
             "hideapps" -> "隐匿：名单内应用对其他应用隐藏（不出现在应用列表/查询中）（Xposed）"
             "notifwake" -> "通知亮屏(按应用)：名单非空时，仅这些应用的通知会点亮屏幕（Xposed）"
             "freeze" -> "冻结：开启=冻结该应用(pm suspend)，关闭=解冻；此状态随系统持久化，卸载 Thanox 仍保留"
+            "protect" -> "后台保护：名单内应用在清理/锁屏时保留（不清理）"
             else -> ""
         }
         if (hint.isNotBlank()) Text(hint, fontSize = 12.sp, color = Color(0xFF9AA0B4),
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
 
-        // 总开关卡
-        Card(Modifier.fillMaxWidth().padding(16.dp), shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFE8EAF3))) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("使用“$title”", fontSize = 16.sp, modifier = Modifier.weight(1f), color = Color(0xFF3A3F66))
-                Text("ⓘ", fontSize = 16.sp, color = Color(0xFF9AA0B4), modifier = Modifier.clickable { showInfo = true })
-                Spacer(Modifier.width(12.dp))
-                Switch(checked = master, onCheckedChange = { v ->
-                    master = v
-                    Features.setEnabled(featKey, v)
-                    Stats.log("$title 总开关 -> $v")
-                })
+        // 总开关卡（官方「后台保护」页无此卡，隐藏）
+        if (mode != "protect") {
+            Card(Modifier.fillMaxWidth().padding(16.dp), shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFFE8EAF3))) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("使用“$title”", fontSize = 16.sp, modifier = Modifier.weight(1f), color = Color(0xFF3A3F66))
+                    Text("ⓘ", fontSize = 16.sp, color = Color(0xFF9AA0B4), modifier = Modifier.clickable { showInfo = true })
+                    Spacer(Modifier.width(12.dp))
+                    Switch(checked = master, onCheckedChange = { v ->
+                        master = v
+                        Features.setEnabled(featKey, v)
+                        Stats.log("$title 总开关 -> $v")
+                    })
+                }
             }
         }
 
@@ -255,6 +259,8 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
                                         append("chmod 644 /data/system/thanox/hide_apps")
                                     }
                                     Shell.runSu(cmd)
+                                } else if (mode == "protect") {
+                                    val s = Prefs.protect(); if (v) s.add(a.pkg) else s.remove(a.pkg); Prefs.setProtect(s)
                                 } else if (mode == "notifwake") {
                                     val finalOn = states.filter { it.value }.keys
                                     val cmd = buildString {

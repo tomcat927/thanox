@@ -26,6 +26,7 @@ object Rules {
      */
     fun cleanBackground(): Int {
         val allow = try { Prefs.allow() } catch (_: Throwable) { mutableSetOf<String>() }
+        val protect = try { Prefs.protect() } catch (_: Throwable) { mutableSetOf<String>() }
         val keepFg = Prefs.getBool(Prefs.KEY_RUN_KEEP_FG, true)
         val keepNotif = Prefs.getBool(Prefs.KEY_RUN_KEEP_NOTIF, false)
         val keepRecent = Prefs.getBool(Prefs.KEY_RUN_KEEP_RECENT, false)
@@ -56,7 +57,7 @@ object Rules {
         }
         var n = 0
         for (p in running.intersect(third)) {
-            if (p == "com.tomcat927.thanox.pro" || allow.contains(p)) continue
+            if (p == "com.tomcat927.thanox.pro" || allow.contains(p) || protect.contains(p)) continue
             if (keepFg && p == fg) continue
             if (keepNotif && p in notifSet) continue
             if (keepRecent && p in recentSet) continue

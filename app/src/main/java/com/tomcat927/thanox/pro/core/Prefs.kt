@@ -39,6 +39,7 @@ object Prefs {
     const val KEY_RUN_KEEP_RECENT = "run_keep_recent"  // 后台运行策略：不清理最近任务里的应用
     const val KEY_RUN_SHOW_NOTIF = "run_show_notif"    // 后台运行策略：清理时显示通知
     const val KEY_RUN_KEEP_AUDIO = "run_keep_audio"    // 后台运行策略：不清理正在播放音频的应用
+    const val KEY_PROTECT = "protect_pkgs"             // 后台保护名单（清理/锁屏时保留）
 
     fun init(ctx: Context) {
         if (!::sp.isInitialized) {
@@ -99,5 +100,13 @@ object Prefs {
 
     fun setFreeze(s: Set<String>) {
         sp.edit().putStringSet(KEY_FREEZE, s.toHashSet()).apply()
+    }
+
+    /** 后台保护名单（可变副本）：清理/锁屏时保留。 */
+    fun protect(): MutableSet<String> =
+        (sp.getStringSet(KEY_PROTECT, emptySet()) ?: emptySet()).toMutableSet()
+
+    fun setProtect(s: Set<String>) {
+        sp.edit().putStringSet(KEY_PROTECT, s.toHashSet()).apply()
     }
 }
