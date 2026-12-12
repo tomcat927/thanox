@@ -77,6 +77,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tomcat927.thanox.pro.core.Prefs
+import com.tomcat927.thanox.pro.core.Features
 import com.tomcat927.thanox.pro.core.AppOps
 import com.tomcat927.thanox.pro.core.Rules
 import com.tomcat927.thanox.pro.core.Shell
@@ -217,6 +218,10 @@ fun HomeScreen(onTab: (Int) -> Unit) {
                 Tile("查看全部应用", Icons.Filled.Apps, Color(0xFFF5F0C8), Color(0xFF9E8A00))
             )
             TileGrid(items) { label ->
+                if (!Features.isEnabled(label)) {
+                    android.widget.Toast.makeText(ctx, "「$label」已在功能开关关闭", android.widget.Toast.LENGTH_SHORT).show()
+                    return@TileGrid
+                }
                 when (label) {
                     "一键加速" -> {
                         scope.launch {
@@ -254,6 +259,10 @@ fun HomeScreen(onTab: (Int) -> Unit) {
                 Tile("关闭传感器", Icons.Filled.SensorsOff, Color(0xFFEDE3F7), Color(0xFF7A4FB0))
             )
             TileGrid(items) { label ->
+                if (!Features.isEnabled(label)) {
+                    android.widget.Toast.makeText(ctx, "「$label」已在功能开关关闭", android.widget.Toast.LENGTH_SHORT).show()
+                    return@TileGrid
+                }
                 when (label) {
                     "隐匿" -> sub = "hideapps"
                     "权限管理" -> sub = "perm"
@@ -277,6 +286,10 @@ fun HomeScreen(onTab: (Int) -> Unit) {
                 Tile("后台保护", Icons.Filled.VerifiedUser, Color(0xFFE1F2E3), Color(0xFF2E7D32))
             )
             TileGrid(items) { label ->
+                if (!Features.isEnabled(label)) {
+                    android.widget.Toast.makeText(ctx, "「$label」已在功能开关关闭", android.widget.Toast.LENGTH_SHORT).show()
+                    return@TileGrid
+                }
                 when (label) {
                     "情景模式" -> sub = "scenes"
                     "后台保护" -> sub = "protect"
@@ -298,6 +311,10 @@ fun HomeScreen(onTab: (Int) -> Unit) {
                 Tile("微信代收", Icons.Filled.Chat, Color(0xFFE1F2E3), Color(0xFF2E7D32))
             )
             TileGrid(items) { label ->
+                if (!Features.isEnabled(label)) {
+                    android.widget.Toast.makeText(ctx, "「$label」已在功能开关关闭", android.widget.Toast.LENGTH_SHORT).show()
+                    return@TileGrid
+                }
                 when (label) {
                     "通知亮屏" -> {
                         scope.launch {
