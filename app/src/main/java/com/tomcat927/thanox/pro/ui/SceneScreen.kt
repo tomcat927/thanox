@@ -88,7 +88,7 @@ fun SceneScreen(onBack: () -> Unit) {
             TextButton(onClick = onBack) { Text("←", fontSize = 22.sp) }
             Text("情景模式", fontSize = 20.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 6.dp))
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = { newName = "场景${scenes.size + 1}"; newTrigger = "screen_off"; newSet = ""; selActs = setOf("cleanall"); showAdd = true }) { Text("＋", fontSize = 22.sp) }
+            TextButton(onClick = { newName = "场景${scenes.size + 1}"; newTrigger = "screen_off"; newSet = ""; selActs = setOf("cleanall"); showAdd = true }) { Text("＋ 新建", fontSize = 16.sp) }
         }
 
         Card(Modifier.fillMaxWidth().padding(16.dp), shape = RoundedCornerShape(24.dp),
