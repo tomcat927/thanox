@@ -73,7 +73,7 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
     var showPin by remember { mutableStateOf(false) }
     var pinInput by remember { mutableStateOf("") }
     var searchMode by remember { mutableStateOf(false) }
-    var typeFilter by remember { mutableStateOf("三方") }
+    var typeFilter by remember { mutableStateOf(if (mode == "protect") "全部" else "三方") }
     var sortBy by remember { mutableStateOf("默认") }
 
     LaunchedEffect(Unit) {
