@@ -1,5 +1,7 @@
 package com.tomcat927.thanox.pro.core
 
+import android.media.AudioManager
+
 /** 规则应用（白名单模型）：清理时排除「白名单」；开机重放确保白名单 App 保持允许后台。 */
 object Rules {
 
@@ -27,6 +29,7 @@ object Rules {
         val keepFg = Prefs.getBool(Prefs.KEY_RUN_KEEP_FG, true)
         val keepNotif = Prefs.getBool(Prefs.KEY_RUN_KEEP_NOTIF, false)
         val keepRecent = Prefs.getBool(Prefs.KEY_RUN_KEEP_RECENT, false)
+        val keepAudio = Prefs.getBool(Prefs.KEY_RUN_KEEP_AUDIO, false)
         val running = try { Shell.exec("ps -A -o NAME") } catch (e: Throwable) { "" }
             .lineSequence().map { it.trim().substringBefore(":") }.filter { it.contains(".") }.toSet()
         val third = try { Shell.exec("pm list packages -3") } catch (e: Throwable) { "" }
@@ -41,12 +44,23 @@ object Rules {
             Regex("realActivity=\\{([A-Za-z0-9_.]+)/")
                 .findAll(try { Shell.exec("dumpsys activity recents") } catch (e: Throwable) { "" })
                 .map { it.groupValues[1] }.toSet()
+        // 不清理音频：仅当当前确有音乐播放(isMusicActive)时，保留 media_session 记录的在播应用
+        val audioSet: Set<String> = if (!keepAudio) emptySet() else {
+            val music = try {
+                Prefs.appCtx.getSystemService(AudioManager::class.java)?.isMusicActive == true
+            } catch (_: Throwable) { false }
+            if (!music) emptySet() else
+                Regex("packages=([A-Za-z0-9_.]+)")
+                    .findAll(try { Shell.exec("dumpsys media_session") } catch (e: Throwable) { "" })
+                    .map { it.groupValues[1] }.toSet()
+        }
         var n = 0
         for (p in running.intersect(third)) {
             if (p == "com.tomcat927.thanox.pro" || allow.contains(p)) continue
             if (keepFg && p == fg) continue
             if (keepNotif && p in notifSet) continue
             if (keepRecent && p in recentSet) continue
+            if (keepAudio && p in audioSet) continue
             Shell.exec("am force-stop $p")
             n++
         }

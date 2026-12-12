@@ -95,6 +95,7 @@ fun AutomationScreen() {
     var keepNotif by remember { mutableStateOf(Prefs.getBool(Prefs.KEY_RUN_KEEP_NOTIF, false)) }
     var keepRecent by remember { mutableStateOf(Prefs.getBool(Prefs.KEY_RUN_KEEP_RECENT, false)) }
     var showNotif by remember { mutableStateOf(Prefs.getBool(Prefs.KEY_RUN_SHOW_NOTIF, false)) }
+    var keepAudio by remember { mutableStateOf(Prefs.getBool(Prefs.KEY_RUN_KEEP_AUDIO, false)) }
     var profiles by remember { mutableStateOf(Profiles.load()) }
     var apps by remember { mutableStateOf<List<AppEntry>>(emptyList()) }
     var editorOpen by remember { mutableStateOf(false) }
@@ -155,6 +156,7 @@ fun AutomationScreen() {
                 SwitchRow("不清理前台应用", "正在前台使用的应用保留", keepFg) { v -> keepFg = v; Prefs.putBool(Prefs.KEY_RUN_KEEP_FG, v) }
                 SwitchRow("不清理有通知应用", "有未读通知的应用保留", keepNotif) { v -> keepNotif = v; Prefs.putBool(Prefs.KEY_RUN_KEEP_NOTIF, v) }
                 SwitchRow("不清理最近任务里的应用", "最近任务列表内的应用保留", keepRecent) { v -> keepRecent = v; Prefs.putBool(Prefs.KEY_RUN_KEEP_RECENT, v) }
+                SwitchRow("不清理音频", "正在播放音频的应用保留", keepAudio) { v -> keepAudio = v; Prefs.putBool(Prefs.KEY_RUN_KEEP_AUDIO, v) }
                 SwitchRow("显示通知", "清理掉应用后显示一个通知", showNotif) { v -> showNotif = v; Prefs.putBool(Prefs.KEY_RUN_SHOW_NOTIF, v) }
             }
         }
