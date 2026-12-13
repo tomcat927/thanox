@@ -18,11 +18,11 @@
 | 最近打开 | ✅ | 独立页面：`dumpsys activity recents` 顺序列包名+图标，可强停；标题+▽三方/≡默认 筛选+「共N个」 |
 | 查看全部应用 | ✅ | Thanox 式浏览列表：▽三方/≡默认 真下拉筛选 + 「共N个」计数 + 图标列表点进详情；右下「❄冻结」FAB → 智能冻结按应用列表，「应用集」FAB → 应用集页（对齐官方雪花冻结入口） |
 | 应用集 | ✅ | 新建分组/加减 app（▽三方/≡默认）；整组一键：允许后台(白名单)/任务清理/清理/冻结/删除 + **Xposed 名单：自启拦截/唤醒锁拦截/后台限制/隐藏**（写 /data/system/thanox 对应名单）；持久化 appsets_json |
-| 隐匿 | ❌/⬜ | 彩色磁贴（原版外观）+ 点击提示“需Xposed，本版不支持” |
+| 隐匿 | ✅ | Xposed hook PackageManager 过滤 hide_apps 名单（见 Xposed 节，真机验证：隐藏后 pm 查不到，清空恢复）；App 页「隐私→隐匿」开关页写该文件 |
 | 权限管理 | ✅ | 功能版记录/观察页：PermNotifyHook 把敏感权限使用写入 `/data/system/thanox/perm_log`；App 页含「记录权限使用」开关(perm_notify="*")+实时记录列表；真机验证 maps FINE_LOCATION / gms COARSE_LOCATION 记录并展示 |
-| 应用锁 | ❌/⬜ | 彩色磁贴 + 点击提示“需Xposed，本版不支持” |
+| 应用锁 | ✅ | LockActivity 锁屏+PIN+自动触发+独立解锁历史页(见 Xposed 节，已实现)；列表页无统计卡对齐官方 |
 | 卡片模糊 | ✅（无需复刻） | 用户确认**无需复刻开发、不在范围**；磁贴点击打开诚实说明页（本版不提供；官方依赖系统 Recents hook），不做假开关 |
-| 隐私提醒 / 关闭传感器 | ❌ | 彩色磁贴（原版外观）+ 点击提示“需Xposed，本版不支持” |
+| 隐私提醒 / 关闭传感器 | ✅/❌ | 隐私提醒✅：PermNotifyHook 记录敏感权限(perm_notify)；关闭传感器需 Xposed 不做（磁贴提示不支持） |
 | 移花接木 / 乖巧模式 | ✅（降级） | 彩色磁贴点击打开**诚实说明页**“本版不支持（需 Xposed/专有实现）”，不做假开关 |
 | 经典双开 | ✅（降级） | 说明页 + 「打开系统应用双开设置」按钮（尝试 MIUI 双开组件，失败回退系统设置）；补官方「实验性功能」警告文案(数据备份/输入法/重启)；官方原为系统级 InfiniteZ 分身(未启用开关+添加)，需专有系统服务，本版不自建克隆 |
 | 打开其他应用 | ✅ | 应用选择器，点选即拉起该应用（getLaunchIntent 失败时 monkey 兜底）；页内 搜索 + 筛选 chips 三方/所有(对齐官方 AioAppList 筛选样式)。注：官方该入口真实语义为跨应用启动控制(每行「询问/允许」，需 Xposed)，本版为启动器降级；页内已明示该说明(README口径显式裁定，控件树验证)；逐行对照：官方行=名称+状态(询问/允许)。**已升级**：本版行内可切换 `允许/询问`(点按状态，双写 `Prefs.openapp_ask` 与 `/data/system/thanox/openapp_ask`，已验证/已还原)；新增 system_server `OpenAppAskHook` 对 ask 名单跨应用 Activity 启动拦截并记录(默认空=no-op)；无浮窗询问UI，**询问=直接阻止(降级)**；hook 需 LSPosed 重载 system_server 生效 |
