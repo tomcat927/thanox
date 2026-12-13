@@ -124,7 +124,7 @@ fun SceneScreen(onBack: () -> Unit) {
                             Text(p.name, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                             Switch(checked = p.enabled, onCheckedChange = { v -> Profiles.update(p.copy(enabled = v)); reload() })
                         }
-                        Text("👤 Thanox", fontSize = 11.sp, color = Color(0xFF9AA0B4))
+                        Text("Thanox", fontSize = 11.sp, color = Color(0xFF9AA0B4))
                         Text("v1", fontSize = 11.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(top = 2.dp))
                         val actText = (if (p.actions.isNotEmpty()) p.actions else listOf(p.action)).joinToString(" + ") { actLabel(it) }
                         Text(triggerLabel(p.trigger, p.foregroundPkg) + " → " + actText + (if (p.pkgs.isNotEmpty()) " · ${p.pkgs.size} 个应用" else ""),
