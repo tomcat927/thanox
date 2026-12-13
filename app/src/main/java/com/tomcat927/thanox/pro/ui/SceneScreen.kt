@@ -57,6 +57,10 @@ private fun triggerLabel(t: String, fg: String): String = when (t) {
     else -> t
 }
 
+private fun condLabel(c: String): String = when (c) {
+    "charging" -> "充电中"; "!charging" -> "未充电"; "screenOn" -> "亮屏"; "!screenOn" -> "灭屏"; else -> ""
+}
+
 private fun actLabel(a: String): String = when (a) {
     "cleanall" -> "清理后台"
     "allow_bg" -> "允许后台"
@@ -86,6 +90,7 @@ fun SceneScreen(onBack: () -> Unit) {
     var newSet by remember { mutableStateOf("") }
     var newFg by remember { mutableStateOf("") }
     var selActs by remember { mutableStateOf(setOf("cleanall")) }
+    var newCond by remember { mutableStateOf("") }
 
     fun reload() { scenes = Profiles.load() }
     androidx.compose.runtime.LaunchedEffect(Unit) { reload() }
@@ -95,7 +100,7 @@ fun SceneScreen(onBack: () -> Unit) {
             TextButton(onClick = onBack) { Text("←", fontSize = 22.sp) }
             Text("情景模式", fontSize = 20.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 6.dp))
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = { newName = "场景${scenes.size + 1}"; newTrigger = "screen_off"; newSet = ""; newFg = ""; selActs = setOf("cleanall"); showAdd = true }) { Text("＋ 新建", fontSize = 16.sp) }
+            TextButton(onClick = { newName = "场景${scenes.size + 1}"; newTrigger = "screen_off"; newSet = ""; newFg = ""; selActs = setOf("cleanall"); newCond = ""; showAdd = true }) { Text("＋ 新建", fontSize = 16.sp) }
             Box {
                 TextButton(onClick = { menuOpen = true }) { Text("⋮", fontSize = 22.sp) }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
@@ -132,7 +137,7 @@ fun SceneScreen(onBack: () -> Unit) {
                         Text("Thanox", fontSize = 11.sp, color = Color(0xFF9AA0B4))
                         Text("v1", fontSize = 11.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(top = 2.dp))
                         val actText = (if (p.actions.isNotEmpty()) p.actions else listOf(p.action)).joinToString(" + ") { actLabel(it) }
-                        Text(triggerLabel(p.trigger, p.foregroundPkg) + " → " + actText + (if (p.pkgs.isNotEmpty()) " · ${p.pkgs.size} 个应用" else ""),
+                        Text(triggerLabel(p.trigger, p.foregroundPkg) + " → " + actText + (if (p.pkgs.isNotEmpty()) " · ${p.pkgs.size} 个应用" else "") + (if (p.condition.isNotBlank()) " · 条件:${condLabel(p.condition)}" else ""),
                             fontSize = 13.sp, color = Color(0xFF444A66), modifier = Modifier.padding(top = 8.dp))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                             TextButton(onClick = { Profiles.remove(p.id); reload() }) { Text("移除", fontSize = 13.sp) }
@@ -179,6 +184,17 @@ fun SceneScreen(onBack: () -> Unit) {
                             modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
                     }
                     Spacer(Modifier.size(8.dp))
+                    Text("附加条件（可选，满足才执行）", fontSize = 12.sp, color = Color(0xFF9AA0B4))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+                        TriggerChip("无", newCond == "") { newCond = "" }
+                        TriggerChip("充电中", newCond == "charging") { newCond = "charging" }
+                        TriggerChip("未充电", newCond == "!charging") { newCond = "!charging" }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+                        TriggerChip("亮屏", newCond == "screenOn") { newCond = "screenOn" }
+                        TriggerChip("灭屏", newCond == "!screenOn") { newCond = "!screenOn" }
+                    }
+                    Spacer(Modifier.size(8.dp))
                     Text("目标应用集（可空：仅清理后台）", fontSize = 12.sp, color = Color(0xFF9AA0B4))
                     val sets = remember(showAdd) { AppSets.load() }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
@@ -207,7 +223,7 @@ fun SceneScreen(onBack: () -> Unit) {
                     Profiles.add(Profile(
                         id = "scene_" + System.currentTimeMillis(),
                         name = name, trigger = newTrigger, foregroundPkg = if (newTrigger == "foreground") newFg.trim() else "",
-                        action = acts.first(), pkgs = pkgs, actions = acts, enabled = true
+                        action = acts.first(), pkgs = pkgs, actions = acts, condition = newCond, enabled = true
                     ))
                     Stats.log("情景模式 新建 $name ($newTrigger) 动作=$acts 目标=${pkgs.size}")
                     showAdd = false; reload()

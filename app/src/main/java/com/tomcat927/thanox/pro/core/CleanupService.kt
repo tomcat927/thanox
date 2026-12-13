@@ -256,16 +256,27 @@ class CleanupService : Service() {
     }
 
     // ---- 场景 ----
+    /** 情景条件求值（最小）：充/未充电、亮/灭屏；空=无条件。 */
+    private fun conditionMet(c: String): Boolean = try {
+        when (c) {
+            "charging" -> getSystemService(android.os.BatteryManager::class.java)?.isCharging == true
+            "!charging" -> getSystemService(android.os.BatteryManager::class.java)?.isCharging != true
+            "screenOn" -> getSystemService(android.os.PowerManager::class.java)?.isInteractive == true
+            "!screenOn" -> getSystemService(android.os.PowerManager::class.java)?.isInteractive == false
+            else -> true
+        }
+    } catch (_: Throwable) { true }
+
     private fun runProfiles(trigger: String) {
         if (!Prefs.getBool(Prefs.KEY_SCENES_MASTER, true)) return
-        val list = Profiles.load().filter { it.trigger == trigger && it.enabled }
+        val list = Profiles.load().filter { it.trigger == trigger && it.enabled && conditionMet(it.condition) }
         if (list.isEmpty()) return
         scope?.launch { for (p in list) execProfile(p) }
     }
 
     private fun runProfilesForeground(fg: String) {
         if (!Prefs.getBool(Prefs.KEY_SCENES_MASTER, true)) return
-        val list = Profiles.load().filter { it.trigger == "foreground" && it.foregroundPkg == fg && it.enabled }
+        val list = Profiles.load().filter { it.trigger == "foreground" && it.foregroundPkg == fg && it.enabled && conditionMet(it.condition) }
         if (list.isEmpty()) return
         scope?.launch { for (p in list) execProfile(p) }
     }

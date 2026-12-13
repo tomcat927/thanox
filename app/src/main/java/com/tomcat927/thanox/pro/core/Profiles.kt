@@ -16,6 +16,7 @@ data class Profile(
     val action: String,
     val pkgs: List<String>,
     val actions: List<String> = emptyList(),
+    val condition: String = "",   // 附加条件：""|charging|!charging|screenOn|!screenOn
     val enabled: Boolean = true
 )
 
@@ -46,6 +47,7 @@ object Profiles {
                         if (aa != null) for (i2 in 0 until aa.length()) l.add(aa.optString(i2))
                         l
                     },
+                    condition = o.optString("condition", ""),
                     enabled = o.optBoolean("enabled", true)
                 )
             )
@@ -64,6 +66,7 @@ object Profiles {
             o.put("action", p.action)
             o.put("pkgs", JSONArray(p.pkgs))
             o.put("actions", JSONArray(p.actions))
+            o.put("condition", p.condition)
             o.put("enabled", p.enabled)
             arr.put(o)
         }
