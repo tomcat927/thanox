@@ -129,14 +129,14 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
     Column(Modifier.fillMaxSize()) {
         // 顶栏（搜索态：搜索框直接在顶栏内，对齐官方 AioAppList）
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("←", fontSize = 22.sp) }
+            TextButton(onClick = { if (searchMode) { searchMode = false; query = "" } else onBack() }) { Text("←", fontSize = 22.sp) }
             if (searchMode) {
                 OutlinedTextField(
                     value = query, onValueChange = { query = it },
                     placeholder = { Text("搜索应用") }, singleLine = true,
                     modifier = Modifier.weight(1f).padding(horizontal = 6.dp).focusRequester(focusRequester)
                 )
-                TextButton(onClick = { searchMode = false; query = "" }) { Text("取消", fontSize = 14.sp) }
+                TextButton(onClick = { query = "" }) { Text("✕", fontSize = 18.sp) }
             } else {
                 Spacer(Modifier.weight(1f))
                 if (mode == "run" && onOpenSettings != null) {

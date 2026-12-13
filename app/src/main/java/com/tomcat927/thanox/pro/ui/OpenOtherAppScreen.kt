@@ -78,14 +78,14 @@ fun OpenOtherAppScreen(onBack: () -> Unit) {
 
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("←", fontSize = 22.sp) }
+            TextButton(onClick = { if (showSearch) { showSearch = false; query = "" } else onBack() }) { Text("←", fontSize = 22.sp) }
             if (showSearch) {
                 OutlinedTextField(
                     value = query, onValueChange = { query = it }, singleLine = true,
                     placeholder = { Text("搜索应用") },
                     modifier = Modifier.weight(1f).padding(horizontal = 6.dp).focusRequester(focusRequester)
                 )
-                TextButton(onClick = { showSearch = false; query = "" }) { Text("取消", fontSize = 14.sp) }
+                TextButton(onClick = { query = "" }) { Text("✕", fontSize = 18.sp) }
             } else {
                 Text("打开其他应用", fontSize = 20.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 6.dp))
                 Spacer(Modifier.weight(1f))

@@ -105,14 +105,14 @@ fun AppsScreen(onBack: () -> Unit = {}) {
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
             Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onBack) { Text("←", fontSize = 22.sp) }
+                TextButton(onClick = { if (searchMode) { searchMode = false; query = "" } else onBack() }) { Text("←", fontSize = 22.sp) }
                 if (searchMode) {
                     OutlinedTextField(
                         value = query, onValueChange = { query = it },
                         placeholder = { Text("搜索应用") }, singleLine = true,
                         modifier = Modifier.weight(1f).padding(horizontal = 6.dp).focusRequester(focusRequester)
                     )
-                    TextButton(onClick = { searchMode = false; query = "" }) { Text("取消", fontSize = 14.sp) }
+                    TextButton(onClick = { query = "" }) { Text("✕", fontSize = 18.sp) }
                 } else {
                     Spacer(Modifier.weight(1f))
                     TextButton(onClick = { searchMode = true }) { Text("🔍", fontSize = 18.sp) }
