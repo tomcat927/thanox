@@ -130,7 +130,7 @@ fun SceneScreen(onBack: () -> Unit) {
                         Text(triggerLabel(p.trigger, p.foregroundPkg) + " → " + actText + (if (p.pkgs.isNotEmpty()) " · ${p.pkgs.size} 个应用" else ""),
                             fontSize = 13.sp, color = Color(0xFF444A66), modifier = Modifier.padding(top = 8.dp))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                            TextButton(onClick = { Profiles.remove(p.id); reload() }) { Text("🗑 移除", fontSize = 13.sp) }
+                            TextButton(onClick = { Profiles.remove(p.id); reload() }) { Text("移除", fontSize = 13.sp) }
                         }
                     }
                 }
