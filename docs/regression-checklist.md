@@ -54,7 +54,7 @@
 ## 六、其它页面
 | 页面 | 期望 | 结果 |
 |---|---|---|
-| 自动化 | 后台守护服务/锁屏延时清理(白名单文案)/划卡即停(范围:仅任务清理名单/全部应用,白名单豁免)/立即清理后台 | ✅（2026-12-13：划卡即停加「范围」选择=仅任务清理名单(默认)/全部应用(后台运行白名单+后台保护豁免)，全局模式连续 2 轮缺席才强停防误杀；2026-12-12：新增「后台运行策略」卡——不清理前台/有通知/最近任务，开关持久化且真实作用于 `Rules.cleanBackground`；「显示通知」已实现=清理 N>0 时发系统通知，`dumpsys notification` 验证 id=9901「已清理 5 个后台应用」；「不清理音频」已实现=isMusicActive + `dumpsys media_session` packages 取在播应用并保留，开关持久化验证） |
+| 自动化 | 后台守护服务/锁屏延时清理(白名单文案)/划卡即停(范围:仅任务清理名单/全部应用,白名单豁免)/立即清理后台 | ✅（2026-12-13：划卡即停加「范围」选择=仅任务清理名单(默认)/全部应用(后台运行白名单+后台保护豁免)，全局模式连续 2 轮缺席才强停防误杀；**真机回归 2026-12-13（Redmi Note 12 Turbo/23049RAD8C/`bd6e7d6b`/Android13）通过**：全局划掉 `com.imgink.uploader`→日志「划卡清理(全局)：com.imgink.uploader」、白名单 `com.tomcat927.lightcopy` 划掉→无日志(豁免)、名单模式划掉 `com.mfcloudcalculate.networkdisk`→「划卡清理：com.mfcloudcalculate.networkdisk」，测后已复原；2026-12-12：新增「后台运行策略」卡——不清理前台/有通知/最近任务，开关持久化且真实作用于 `Rules.cleanBackground`；「显示通知」已实现=清理 N>0 时发系统通知，`dumpsys notification` 验证 id=9901「已清理 5 个后台应用」；「不清理音频」已实现=isMusicActive + `dumpsys media_session` packages 取在播应用并保留，开关持久化验证） |
 | 运行记录 | 标题 + `刷新`/`清空` + 日志条目 | ✅（2026-12-12：顶栏加「导出」→SAF 系统文件选择器写运行日志，对齐官方「开发者→导出日志」；控件树验证打开 documentsui PickActivity） |
 | 情景模式 | 总开关卡 + 场景卡(名称/👤Thanox/#v1/描述/开关/移除) + ＋新建；新建后入 profiles_json | ✅（建「场景1」灭屏→清理后台，已核持久化；2026-12-12 顶栏新建改为官方样式「＋ 新建」，控件树+截图验证；另加「更多 ⋮」菜单=全部启用/全部停用，控件树验证；新建支持「前台App」触发(前台包名输入框+写入 foregroundPkg，已验证：profiles_json trigger=foreground,foregroundPkg=com.tencent.mm，测试场景已删)；卡片版本号显示 `v1`(对齐官方，控件树验证)） |
 

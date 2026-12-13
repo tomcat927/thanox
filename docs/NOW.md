@@ -46,7 +46,7 @@ v0.12「白名单模型」+ 设置页「忠实结构」重构 — **真机回归
 - [x] 后台运行页加官方样式「⚙ 设置」入口→打开自动化(清理策略:锁屏延时/划卡即停/立即清理)，对齐官方 BgRestrictSettings 齿轮（2026-12-12）：控件树验证进入自动化页
 - [x] 后台运行策略开关（2026-12-12，`Prefs.KEY_RUN_KEEP_{FG,NOTIF,RECENT}`+`Rules.cleanBackground`）：不清理前台/有通知/最近任务真实生效；自动化页「后台运行策略」卡；真机验证开关持久化（run_keep_recent off→true→false）；不清理音频已实现(isMusicActive+media_session packages，run_keep_audio 持久化验证)
 - [x] 后台运行策略「显示通知」（2026-12-12，`Notify.kt`+`Rules.cleanBackground`）：清理 N>0 发系统通知（通道 thanox_cleanup_notice）；`dumpsys notification` 验证 id=9901「已清理 5 个后台应用」
-- [x] 划卡即停全局化（2026-12-13，`Prefs.KEY_SWIPE_SCOPE`+`CleanupService` 轮询重写+`AutomationScreen` 范围选择）：范围可选「仅任务清理名单」(默认，行为不变) / 「全部应用（后台运行白名单+后台保护豁免）」，全局模式仅第三方 App 且连续 2 轮缺席才强停（防 dumpsys 抖动误杀）；`Recents.packages` 差值检测视为「从最近任务划掉」的近似；按触发源精确区分仍需 recents hook（Xposed），parity 仍标 🟡；CI build run `49091186554` **全绿**（debug/release APK 均产出）；**真机验证待做**（装 debug APK→自动化页开划卡→选「全部应用」→划掉某第三方 App 观察强停+日志「划卡清理(全局)」，并验白名单豁免）
+- [x] 划卡即停全局化（2026-12-13，`Prefs.KEY_SWIPE_SCOPE`+`CleanupService` 轮询重写+`AutomationScreen` 范围选择）：范围可选「仅任务清理名单」(默认，行为不变) / 「全部应用（后台运行白名单+后台保护豁免）」，全局模式仅第三方 App 且连续 2 轮缺席才强停（防 dumpsys 抖动误杀）；`Recents.packages` 差值检测视为「从最近任务划掉」的近似；按触发源精确区分仍需 recents hook（Xposed），parity 仍标 🟡；CI build run `49091186554` **全绿**（debug/release APK 均产出）；**真机回归通过**（2026-12-13，Redmi Note 12 Turbo／型号 23049RAD8C／序列号 `bd6e7d6b`／Android 13）：①全局模式划掉非白名单 `com.imgink.uploader`→运行记录出现「划卡清理(全局)：com.imgink.uploader」；②白名单内 `com.tomcat927.lightcopy` 划掉→无清理日志（豁免生效）；③名单模式划掉 taskClean 内 `com.mfcloudcalculate.networkdisk`→「划卡清理：com.mfcloudcalculate.networkdisk」。测试后已复原设备（划卡开关 off、lightcopy 移出白名单、scope 回 watch）
 
 ## 进行中 / 阻塞
 - 无功能性阻塞；工作区干净（原 README 保留行已随 `e396ec8` 提交）
