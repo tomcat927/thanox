@@ -195,6 +195,10 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
     var showLicenses by remember { mutableStateOf(false) }
     var devShowActivity by remember { mutableStateOf(false) }
     var devActivity by remember { mutableStateOf("") }
+    var autoConfig by remember { mutableStateOf(Prefs.getBool(Prefs.KEY_AUTO_CONFIG, false)) }
+    var tplNotify by remember { mutableStateOf(Prefs.getBool(Prefs.KEY_TEMPLATE_NOTIFY, true)) }
+    var tplFlags by remember { mutableStateOf(Prefs.templateFlags()) }
+    var showTpl by remember { mutableStateOf(false) }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
         if (uri != null) {
             try {
@@ -281,13 +285,68 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
 
         // ===== 策略 =====
         SectionHeader("策略")
+        val tplName = when {
+            tplFlags.isEmpty() -> "无限制"
+            tplFlags == setOf("allow_bg") -> "后台白名单"
+            tplFlags == setOf("bgrestrict") -> "后台限制"
+            tplFlags == setOf("task_clean", "bgrestrict") -> "强力限制"
+            tplFlags == setOf("freeze") -> "冻结"
+            else -> tplFlags.joinToString("+")
+        }
         Card {
             Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)) {
-                SettingSwitch(Icons.Filled.Handyman, "启用自动配置", "为新安装的 App 自动应用模板配置（需模板系统，本版不支持）", false, enabled = false) {}
-                SettingSwitch(Icons.Filled.Notifications, "显示通知", "当自动应用模板后显示通知（需模板系统，本版不支持）", false, enabled = false) {}
-                DisabledRow(Icons.Filled.Tune, "模板设置", "基础功能（本版不支持）")
-                DisabledRow(Icons.Filled.FormatListBulleted, "配置模板", "本版不支持")
+                SettingSwitch(Icons.Filled.Handyman, "启用自动配置", "为新安装的 App 自动套用所选模板配置", autoConfig) { v ->
+                    autoConfig = v; Prefs.putBool(Prefs.KEY_AUTO_CONFIG, v); Stats.log("启用自动配置 -> $v")
+                }
+                SettingSwitch(Icons.Filled.Notifications, "显示通知", "自动套用模板后显示一条通知", tplNotify) { v ->
+                    tplNotify = v; Prefs.putBool(Prefs.KEY_TEMPLATE_NOTIFY, v)
+                }
+                Row(Modifier.fillMaxWidth().clickable { showTpl = true }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconBadge(Icons.Filled.Tune)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("模板设置", fontSize = 16.sp)
+                        Text("当前模板：$tplName", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Text("›", fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Row(Modifier.fillMaxWidth().clickable { showTpl = true }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconBadge(Icons.Filled.FormatListBulleted)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("配置模板", fontSize = 16.sp)
+                        Text("查看/切换模板（$tplName）", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Text("›", fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
+        }
+        if (showTpl) {
+            val presets = listOf(
+                "无限制" to emptySet<String>(),
+                "后台白名单" to setOf("allow_bg"),
+                "后台限制" to setOf("bgrestrict"),
+                "强力限制" to setOf("task_clean", "bgrestrict"),
+                "冻结" to setOf("freeze")
+            )
+            AlertDialog(
+                onDismissRequest = { showTpl = false },
+                title = { Text("模板设置") },
+                text = {
+                    Column {
+                        Text("选择新装 App 自动套用的模板：", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        presets.forEach { (nm, fl) ->
+                            Row(Modifier.fillMaxWidth().clickable {
+                                tplFlags = fl; Prefs.setTemplateFlags(fl); Stats.log("模板设置 -> $nm"); showTpl = false
+                            }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(nm, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                                Text(if (tplFlags == fl) "✓" else "", fontSize = 16.sp, color = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showTpl = false }) { Text("关闭") } }
+            )
         }
 
         // ===== 本版扩展（非 Thanox 原版）=====

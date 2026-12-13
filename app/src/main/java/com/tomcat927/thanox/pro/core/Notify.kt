@@ -28,4 +28,23 @@ object Notify {
         } catch (_: Throwable) {
         }
     }
+
+    /** 自动配置模板后显示通知。 */
+    fun postTemplate(pkg: String, summary: String) {
+        try {
+            val ctx: Context = Prefs.appCtx
+            val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
+            nm.createNotificationChannel(
+                NotificationChannel(CHANNEL, "Thanox 清理提醒", NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) }
+            )
+            val ntf = Notification.Builder(ctx, CHANNEL)
+                .setContentTitle("Thanox 已套用模板")
+                .setContentText("$pkg：$summary")
+                .setSmallIcon(android.R.drawable.ic_menu_manage)
+                .setAutoCancel(true)
+                .build()
+            nm.notify(9902, ntf)
+        } catch (_: Throwable) {
+        }
+    }
 }

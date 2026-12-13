@@ -32,6 +32,34 @@ object Rules {
         Shell.runSu(cmd)
     }
 
+    /**
+     * 策略模板：把模板策略套用到指定应用（用于「启用自动配置」对新装 App 生效）。
+     * flags ∈ {allow_bg, task_clean, freeze, bgrestrict}；返回中文动作摘要。
+     */
+    fun applyTemplate(pkg: String, flags: Set<String>): String {
+        val done = ArrayList<String>()
+        if ("allow_bg" in flags) {
+            Shell.exec("cmd appops set $pkg RUN_IN_BACKGROUND allow")
+            Shell.exec("cmd appops set $pkg RUN_ANY_IN_BACKGROUND allow")
+            Shell.exec("cmd appops set $pkg WAKE_LOCK allow")
+            Shell.exec("am set-standby-bucket $pkg active")
+            val s = Prefs.allow(); s.add(pkg); Prefs.setAllow(s)
+            done.add("允许后台")
+        }
+        if ("task_clean" in flags) {
+            val t = Prefs.taskClean(); t.add(pkg); Prefs.setTaskClean(t); done.add("任务清理")
+        }
+        if ("freeze" in flags) {
+            AppOps.suspendApp(pkg)
+            val f = Prefs.freeze(); f.add(pkg); Prefs.setFreeze(f); done.add("冻结")
+        }
+        if ("bgrestrict" in flags) {
+            Shell.runSu("mkdir -p /data/system/thanox; grep -qxF '$pkg' /data/system/thanox/bg_restrict 2>/dev/null || echo $pkg >> /data/system/thanox/bg_restrict; chmod 644 /data/system/thanox/bg_restrict")
+            done.add("后台限制")
+        }
+        return done.joinToString("+").ifBlank { "无动作" }
+    }
+
     /** 清理全部后台第三方应用（排除前台/自身/白名单）。 */
     fun killAll(): Int = cleanBackground()
 

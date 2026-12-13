@@ -42,6 +42,9 @@ object Prefs {
     const val KEY_RUN_KEEP_AUDIO = "run_keep_audio"    // 后台运行策略：不清理正在播放音频的应用
     const val KEY_PROTECT = "protect_pkgs"             // 后台保护名单（清理/锁屏时保留）
     const val KEY_OPENAPP_ASK = "openapp_ask"          // 打开其他应用：询问名单（跨应用启动控制，默认允许）
+    const val KEY_AUTO_CONFIG = "auto_config_enabled"        // 策略：启用自动配置（新装 App 套用模板）
+    const val KEY_TEMPLATE_NOTIFY = "template_notify_enabled" // 策略：自动配置模板后显示通知
+    const val KEY_TEMPLATE = "template_policy"                // 策略：模板策略(逗号分隔 allow_bg/task_clean/freeze/bgrestrict)
 
     fun init(ctx: Context) {
         if (!::sp.isInitialized) {
@@ -79,6 +82,12 @@ object Prefs {
     fun setTaskClean(s: Set<String>) {
         sp.edit().putStringSet(KEY_TASK_CLEAN, s.toHashSet()).apply()
     }
+
+    /** 策略模板策略集合（allow_bg/task_clean/freeze/bgrestrict）。 */
+    fun templateFlags(): Set<String> =
+        getStr(KEY_TEMPLATE, "").split(",").map { it.trim() }.filter { it.isNotBlank() }.toSet()
+
+    fun setTemplateFlags(s: Set<String>) { putStr(KEY_TEMPLATE, s.joinToString(",")) }
 
     /** 后台启动允许名单（可变副本）：仅记录，设备未暴露自启 op。 */
     fun bootAllow(): MutableSet<String> =
