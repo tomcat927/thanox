@@ -59,6 +59,8 @@ fun OpenOtherAppScreen(onBack: () -> Unit) {
             TextButton(onClick = onBack) { Text("←", fontSize = 22.sp) }
             Text("打开其他应用", fontSize = 20.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 6.dp))
         }
+        Text("官方能力为跨应用启动控制（每行「询问/允许」，需 Xposed）；本版为启动器降级，仅提供打开应用入口。",
+            fontSize = 12.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
         OutlinedTextField(value = query, onValueChange = { query = it }, label = { Text("搜索") }, singleLine = true,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp))
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
