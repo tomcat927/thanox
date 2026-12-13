@@ -16,7 +16,7 @@
 | 任务清理 | ✅ | 任务清理名单：名单内 App 从最近任务划掉即强停（CleanupService 轮询）；页内 使用卡 Info(ⓘ) 可点弹功能说明(对齐官方)、主开关接 Features 真启停；顶栏无假 ⚙(官方任务清理页仅返回+搜索)；行内仅应用名(去包名副标题，对齐官方 AioAppList 行) |
 | 智能冻结 | ✅ | 点磁贴→**「智能冻结」应用列表页**(按应用 pm suspend/解冻，Prefs 回显)，**不再一键冻结全部**；首次进入弹一次警告(确定/取消)后持久记忆、之后直接进列表（去除了非官方的强制 10s；官方 smart-freeze 文档为 + 加入列表即冻结，无入口倒计时） |
 | 最近打开 | ✅ | 独立页面：`dumpsys activity recents` 顺序列包名+图标，可强停；标题+▽三方/≡默认 筛选+「共N个」 |
-| 查看全部应用 | ✅ | Thanox 式浏览列表：▽三方/≡默认 真下拉筛选 + 「共N个」计数 + 图标列表点进详情；右下「❄冻结」FAB → 智能冻结按应用列表，「应用集」FAB → 应用集页（对齐官方雪花冻结入口） |
+| 查看全部应用 | ✅ | 逐屏对照官方(AioAppListActivity)：标题+▽三方/≡默认 真下拉+图标列表点进详情+右下**单个「应用集」FAB**；已移除非官方的「共N个」计数与「❄冻结」FAB（官方无），2026-12-13 真机核对 official 仅 1 个「应用集」FAB |
 | 应用集 | ✅ | 新建分组/加减 app（▽三方/≡默认）；整组一键：允许后台(白名单)/任务清理/清理/冻结/删除 + **Xposed 名单：自启拦截/唤醒锁拦截/后台限制/隐藏**（写 /data/system/thanox 对应名单）；持久化 appsets_json |
 | 隐匿 | ✅ | Xposed hook PackageManager 过滤 hide_apps 名单（见 Xposed 节，真机验证：隐藏后 pm 查不到，清空恢复）；App 页「隐私→隐匿」开关页写该文件 |
 | 权限管理 | ✅ | 功能版记录/观察页：PermNotifyHook 把敏感权限使用写入 `/data/system/thanox/perm_log`；App 页含「记录权限使用」开关(perm_notify="*")+实时记录列表；真机验证 maps FINE_LOCATION / gms COARSE_LOCATION 记录并展示 |

@@ -127,8 +127,6 @@ fun AppsScreen(onBack: () -> Unit = {}) {
                 horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 DropChip("▽", typeFilter, listOf("三方", "系统", "全部")) { typeFilter = it }
                 DropChip("≡", sortBy, listOf("默认", "名称", "包名")) { sortBy = it }
-                Spacer(Modifier.weight(1f))
-                Text("共 ${shown.size} 个", fontSize = 12.sp, color = Color(0xFF9AA0B4))
             }
 
             LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
@@ -154,17 +152,12 @@ fun AppsScreen(onBack: () -> Unit = {}) {
             }
         }
 
-        // 右下 FAB 列：冻结（对齐官方雪花冻结入口）+ 应用集
+        // 右下 FAB：仅「应用集」(对齐官方 查看全部应用 单 FAB；官方无冻结 FAB)
         Column(
             Modifier.align(Alignment.BottomEnd).padding(20.dp),
             horizontalAlignment = Alignment.End,
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Box(
-                Modifier.clip(RoundedCornerShape(16.dp)).background(Color(0xFFDCE6F8))
-                    .clickable { showFreeze = true }
-                    .padding(horizontal = 20.dp, vertical = 14.dp)
-            ) { Text("❄ 冻结", fontSize = 14.sp, color = Color(0xFF2F5FA8)) }
             Box(
                 Modifier.clip(RoundedCornerShape(16.dp)).background(Color(0xFFDDE3F5))
                     .clickable { showSets = true }
