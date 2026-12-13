@@ -107,7 +107,7 @@
 | AioAppList·打开其他应用 | OpenOtherAppScreen | 降级 | 启动器+三方/所有 chips（询问/允许控制需 Xposed） |
 | RecoveryUtilsActivity（恢复工具） | RecoveryScreen | ✅ | 恢复应用组件设置(已恢复2项) |
 | 设置·通用(功能开关/尽力省电/应用稳定性维护/全局白名单/恢复工具/反馈) | SettingsScreen | ✅/禁用 | 全局白名单真开关；应用稳定性维护禁用+官方措辞 |
-| 设置·策略(启用自动配置/显示通知/模板设置/配置模板) | SettingsScreen | 禁用 | 需模板系统/本版不支持，禁用标注 |
+| 设置·策略(启用自动配置/显示通知/模板设置/配置模板) | SettingsScreen | ✅(最小可用) | 启用自动配置=真开关(KEY_AUTO_CONFIG)；显示通知=真开关；模板设置/配置模板=选择 5 预设(无限制/后台白名单/后台限制/强力限制/冻结)；新装 App 经 CleanupService 运行时收 PACKAGE_ADDED→`Rules.applyTemplate` 套白名单/任务清理/冻结/后台限制+可选通知；真机验证：policy=allow_bg 时装 dev.izumi.appopsnext→allow_pkgs 含该包+RUN_IN_BACKGROUND=allow+日志「自动配置模板」(2026-12-13)；官方为完整模板规则编辑器，本版为预设策略最小可用 |
 | 设置·开发者(显示当前活动/流量详情/新版权限管理/TestNewHome/导出日志) | SettingsScreen | ✅/禁用 | 活动弹窗/跳系统/SAF 导出；两项禁用 |
 | 设置·关于(应用信息/群组/开放源代码许可) | SettingsScreen | ✅ | 应用信息+许可弹窗+GitHub |
 | 权限管理(PermNotify) | PermissionScreen | ✅ | 记录开关+日志 |
