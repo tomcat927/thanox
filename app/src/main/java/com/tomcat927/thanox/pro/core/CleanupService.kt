@@ -63,9 +63,15 @@ class CleanupService : Service() {
     private val sysReceiver = object : BroadcastReceiver() {
         override fun onReceive(ctx: Context, intent: Intent) {
             when (intent.action) {
-                Intent.ACTION_SCREEN_OFF -> onScreenOff()
-                Intent.ACTION_SCREEN_ON -> onScreenOn()
+                Intent.ACTION_SCREEN_OFF -> onScreenOff()   // onScreenOff 内部已 runProfiles("screen_off")
+                Intent.ACTION_SCREEN_ON -> { onScreenOn(); runProfiles("screen_on") }
                 Intent.ACTION_POWER_CONNECTED -> runProfiles("charging")
+                Intent.ACTION_POWER_DISCONNECTED -> runProfiles("power_disconnected")
+                Intent.ACTION_USER_PRESENT -> runProfiles("unlock")
+                Intent.ACTION_HEADSET_PLUG -> {
+                    val st = intent.getIntExtra("state", -1)
+                    if (st == 1) runProfiles("headset_plug") else if (st == 0) runProfiles("headset_unplug")
+                }
                 android.bluetooth.BluetoothDevice.ACTION_ACL_CONNECTED -> runProfiles("bluetooth_connected")
                 android.bluetooth.BluetoothDevice.ACTION_ACL_DISCONNECTED -> runProfiles("bluetooth_disconnected")
             }
@@ -81,6 +87,9 @@ class CleanupService : Service() {
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_POWER_CONNECTED)
+            addAction(Intent.ACTION_POWER_DISCONNECTED)
+            addAction(Intent.ACTION_USER_PRESENT)
+            addAction(Intent.ACTION_HEADSET_PLUG)
             addAction(android.bluetooth.BluetoothDevice.ACTION_ACL_CONNECTED)
             addAction(android.bluetooth.BluetoothDevice.ACTION_ACL_DISCONNECTED)
         }

@@ -51,7 +51,14 @@ import kotlinx.coroutines.withContext
 
 private fun triggerLabel(t: String) = when (t) {
     "screen_off" -> "灭屏"
+    "screen_on" -> "亮屏"
     "charging" -> "充电"
+    "power_disconnected" -> "断电"
+    "headset_plug" -> "耳机插入"
+    "headset_unplug" -> "耳机拔出"
+    "unlock" -> "解锁"
+    "bluetooth_connected" -> "蓝牙连接"
+    "bluetooth_disconnected" -> "蓝牙断开"
     "foreground" -> "前台App"
     else -> t
 }

@@ -45,7 +45,12 @@ import com.tomcat927.thanox.pro.core.Stats
 
 private fun triggerLabel(t: String, fg: String): String = when (t) {
     "screen_off" -> "灭屏"
+    "screen_on" -> "亮屏"
     "charging" -> "充电"
+    "power_disconnected" -> "断电"
+    "headset_plug" -> "耳机插入"
+    "headset_unplug" -> "耳机拔出"
+    "unlock" -> "解锁"
     "bluetooth_connected" -> "蓝牙连接"
     "bluetooth_disconnected" -> "蓝牙断开"
     "foreground" -> "前台${if (fg.isBlank()) "" else "：$fg"}"
@@ -150,11 +155,20 @@ fun SceneScreen(onBack: () -> Unit) {
                     Text("触发条件", fontSize = 12.sp, color = Color(0xFF9AA0B4))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
                         TriggerChip("灭屏", newTrigger == "screen_off") { newTrigger = "screen_off" }
+                        TriggerChip("亮屏", newTrigger == "screen_on") { newTrigger = "screen_on" }
+                        TriggerChip("解锁", newTrigger == "unlock") { newTrigger = "unlock" }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
                         TriggerChip("充电", newTrigger == "charging") { newTrigger = "charging" }
+                        TriggerChip("断电", newTrigger == "power_disconnected") { newTrigger = "power_disconnected" }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+                        TriggerChip("耳机插入", newTrigger == "headset_plug") { newTrigger = "headset_plug" }
+                        TriggerChip("耳机拔出", newTrigger == "headset_unplug") { newTrigger = "headset_unplug" }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
                         TriggerChip("蓝牙连接", newTrigger == "bluetooth_connected") { newTrigger = "bluetooth_connected" }
-                        TriggerChip("蓝牙断开", newTrigger == "bluetooth_disconnected") { newTrigger = "bluetooth_disconnected" }
+                        TriggerChip("蓝牙断开", newTrigger = "bluetooth_disconnected") { newTrigger = "bluetooth_disconnected" }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
                         TriggerChip("前台App", newTrigger == "foreground") { newTrigger = "foreground" }
