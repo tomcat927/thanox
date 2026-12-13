@@ -9,6 +9,7 @@
 - **微信代收、卡片模糊：无需复刻开发，不在范围**（用户决定）。现有 NotificationListener 降级实现/磁贴仅作参考，**不计入对齐目标**；真实 `com.tencent.mm` 来源捕获与系统 Recents 模糊也不再作为完成条件。
 - **达成度（“排除微信代收”口径）**：主页面视觉 ≈90%；真实功能（Shizuku/root + system_server Xposed hook）≈85%；若把微信代收等专有/Xposed 依赖项也计入，则总体 <90%。
 - **能力边界**：可实现的用 Shizuku/root 命令 + Xposed(system_server) hook 做成真功能；依赖专有接口/更深 hook 的（如 移花接木、乖巧模式）在 UI 明确标注「需 Xposed/不支持」，**不做假开关**。
+- **明确按「不做等价/降级」处理、不计入完成度分母的项**：①`打开其他应用`跨应用启动控制——system_server hook 只能同步拦截，无系统级悬浮「询问」窗，本版为「询问=阻止」降级；②`经典双开`——官方为 InfiniteZ 专有系统分身，本版为跳系统双开设置降级入口；③`情景模式`——官方为 JSON + `condition` DSL 脚本（需内嵌 JS 引擎与全套 fact/API），本版为固定事件枚举降级；④`微信代收`、`卡片模糊`——用户确认无需复刻。
 - **模型**：自 v0.12 起采用 **白名单(allow) 模型** —— 后台运行=加入白名单免清理；一键加速/锁屏清理=清理全部后台第三方、白名单豁免；任务清理=独立“任务清理名单”；后台启动=禁止自启黑名单（`autostart_block`，Xposed 真拦截，默认允许/关闭即禁止）。
 - 逐项对齐清单与证据见 [`docs/thanox-feature-parity.md`](docs/thanox-feature-parity.md) 与 [`docs/xposed-module.md`](docs/xposed-module.md)。
 
