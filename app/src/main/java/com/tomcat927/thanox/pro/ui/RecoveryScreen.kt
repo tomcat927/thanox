@@ -48,7 +48,7 @@ fun RecoveryScreen(onBack: () -> Unit) {
         ) {
             Column(Modifier.weight(1f)) {
                 Text("恢复应用组件设置", fontSize = 16.sp)
-                Text("恢复所有通过本应用设置的应用的组件/后台规则（解除冻结、还原后台 AppOps、清空拦截名单）",
+                Text("恢复所有通过本应用设置的应用的组件设置（活动、服务、广播、内容提供者），并解除冻结、还原后台 AppOps、清空拦截名单",
                     fontSize = 11.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(top = 2.dp))
             }
             Text("›", fontSize = 18.sp, color = Color(0xFF9AA0B4))
