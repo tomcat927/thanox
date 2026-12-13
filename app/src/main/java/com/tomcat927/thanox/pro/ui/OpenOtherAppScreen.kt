@@ -36,6 +36,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tomcat927.thanox.pro.core.AppEntry
 import com.tomcat927.thanox.pro.core.AppOps
+import com.tomcat927.thanox.pro.core.Prefs
+import com.tomcat927.thanox.pro.core.Shell
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -46,7 +48,18 @@ fun OpenOtherAppScreen(onBack: () -> Unit) {
     var apps by remember { mutableStateOf<List<AppEntry>>(emptyList()) }
     var query by remember { mutableStateOf("") }
     var typeFilter by remember { mutableStateOf("三方") }
-    LaunchedEffect(Unit) { apps = withContext(Dispatchers.IO) { AppOps.listLaunchable(ctx) } }
+    var ask by remember { mutableStateOf<Set<String>>(emptySet()) }
+    LaunchedEffect(Unit) {
+        apps = withContext(Dispatchers.IO) { AppOps.listLaunchable(ctx) }
+        ask = Prefs.ask().toSet()
+    }
+    fun syncAsk(s: Set<String>) {
+        Prefs.setAsk(s)
+        var cmd = "mkdir -p /data/system/thanox; : > /data/system/thanox/openapp_ask; "
+        for (p in s) cmd += "echo $p >> /data/system/thanox/openapp_ask; "
+        cmd += "chmod 644 /data/system/thanox/openapp_ask"
+        Shell.runSu(cmd)
+    }
     val shown = remember(apps, query, typeFilter) {
         apps.filter { a ->
             (query.isBlank() || a.label.contains(query, true) || a.pkg.contains(query, true)) &&
@@ -59,7 +72,7 @@ fun OpenOtherAppScreen(onBack: () -> Unit) {
             TextButton(onClick = onBack) { Text("←", fontSize = 22.sp) }
             Text("打开其他应用", fontSize = 20.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 6.dp))
         }
-        Text("官方能力为跨应用启动控制（每行「询问/允许」，需 Xposed）；本版为启动器降级，仅提供打开应用入口。",
+        Text("跨应用启动控制：每行「允许/询问」。询问=该应用打开其他应用时被阻止并记录（无浮窗，需 Xposed 模块生效）。",
             fontSize = 12.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
         OutlinedTextField(value = query, onValueChange = { query = it }, label = { Text("搜索") }, singleLine = true,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp))
@@ -90,6 +103,17 @@ fun OpenOtherAppScreen(onBack: () -> Unit) {
                     }
                     Spacer(Modifier.width(16.dp))
                     Text(a.label, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Text(
+                        if (a.pkg in ask) "询问" else "允许",
+                        fontSize = 13.sp,
+                        color = if (a.pkg in ask) Color(0xFFB26A00) else Color(0xFF2E7D32),
+                        modifier = Modifier.clickable {
+                            val s = Prefs.ask()
+                            if (a.pkg in s) s.remove(a.pkg) else s.add(a.pkg)
+                            syncAsk(s)
+                            ask = s.toSet()
+                        }.padding(8.dp)
+                    )
                 }
             }
         }

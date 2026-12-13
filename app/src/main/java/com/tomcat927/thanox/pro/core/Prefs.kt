@@ -40,6 +40,7 @@ object Prefs {
     const val KEY_RUN_SHOW_NOTIF = "run_show_notif"    // 后台运行策略：清理时显示通知
     const val KEY_RUN_KEEP_AUDIO = "run_keep_audio"    // 后台运行策略：不清理正在播放音频的应用
     const val KEY_PROTECT = "protect_pkgs"             // 后台保护名单（清理/锁屏时保留）
+    const val KEY_OPENAPP_ASK = "openapp_ask"          // 打开其他应用：询问名单（跨应用启动控制，默认允许）
 
     fun init(ctx: Context) {
         if (!::sp.isInitialized) {
@@ -108,5 +109,13 @@ object Prefs {
 
     fun setProtect(s: Set<String>) {
         sp.edit().putStringSet(KEY_PROTECT, s.toHashSet()).apply()
+    }
+
+    /** 打开其他应用「询问」名单（可变副本）；其余默认允许。 */
+    fun ask(): MutableSet<String> =
+        (sp.getStringSet(KEY_OPENAPP_ASK, emptySet()) ?: emptySet()).toMutableSet()
+
+    fun setAsk(s: Set<String>) {
+        sp.edit().putStringSet(KEY_OPENAPP_ASK, s.toHashSet()).apply()
     }
 }

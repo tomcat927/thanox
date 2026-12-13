@@ -26,7 +26,60 @@ class HookEntry : IXposedHookLoadPackage {
                 WakelockBlockHook.install(lpparam.classLoader)
                 PermNotifyHook.install(lpparam.classLoader)
                 HideAppsHook.install(lpparam.classLoader)
+                OpenAppAskHook.install(lpparam.classLoader)
             }
+        } catch (t: Throwable) {
+            XposedBridge.log(t)
+        }
+    }
+}
+
+/**
+ * 打开其他应用「询问/允许」：名单(/data/system/thanox/openapp_ask)内的应用发起跨应用 Activity 启动时拦截并记录。
+ * 名单为空 = no-op（默认，避免误拦/开机风险）。说明：本版无浮窗“询问”UI，询问=直接阻止并记录（降级）。
+ */
+object OpenAppAskHook {
+    @Volatile private var lastRead = 0L
+    @Volatile private var askSet: Set<String> = emptySet()
+    private val pkgRe = Regex("^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z0-9_]+)+$")
+
+    private fun refresh() {
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastRead > 3000) {
+            lastRead = now
+            askSet = try {
+                val f = java.io.File("/data/system/thanox/openapp_ask")
+                if (f.exists() && f.canRead()) f.readLines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.toSet() else emptySet()
+            } catch (_: Throwable) { emptySet() }
+        }
+    }
+
+    private fun targetOf(intent: android.content.Intent): String? = try {
+        intent.component?.packageName ?: intent.`package`
+    } catch (_: Throwable) { null }
+
+    fun install(cl: ClassLoader) {
+        val cb = object : XC_MethodHook() {
+            override fun beforeHookedMethod(param: MethodHookParam) {
+                try {
+                    refresh()
+                    if (askSet.isEmpty()) return
+                    val intent = param.args.filterIsInstance<android.content.Intent>().firstOrNull() ?: return
+                    val target = targetOf(intent) ?: return
+                    val caller = param.args.filterIsInstance<String>()
+                        .firstOrNull { pkgRe.matches(it) && it != target && it != "android" } ?: return
+                    if (askSet.contains(caller) && target != caller) {
+                        param.setResult(null)
+                        XposedBridge.log("[Thanox] blocked openapp-ask: $caller -> $target")
+                    }
+                } catch (_: Throwable) {
+                }
+            }
+        }
+        try {
+            val atms = XposedHelpers.findClass("com.android.server.wm.ActivityTaskManagerService", cl)
+            XposedBridge.hookAllMethods(atms, "startActivity", cb)
+            XposedBridge.log("[Thanox] OpenAppAskHook installed")
         } catch (t: Throwable) {
             XposedBridge.log(t)
         }
