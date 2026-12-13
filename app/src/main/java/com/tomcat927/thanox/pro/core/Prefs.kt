@@ -21,6 +21,7 @@ object Prefs {
     const val KEY_LOCK_ENABLED = "lockscreen_cleanup_enabled"
     const val KEY_LOCK_DELAY = "lockscreen_delay_min"
     const val KEY_SWIPE_ENABLED = "swipe_kill_enabled"
+    const val KEY_SWIPE_SCOPE = "swipe_kill_scope"     // 划卡即停范围："watch"=仅任务清理名单(默认) / "global"=全部应用(白名单豁免)
     const val KEY_BOOT_REPLAY = "boot_replay_enabled"
     const val KEY_PROFILES = "profiles_json"
     const val KEY_STATS = "stats_json"

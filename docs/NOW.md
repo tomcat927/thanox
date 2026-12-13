@@ -6,7 +6,7 @@
 
 # NOW — Thanox 当前任务状态（会话先读这个，结束前更新它）
 
-Last updated: 2026-12-12
+Last updated: 2026-12-13
 
 ## 目标与状态
 v0.12「白名单模型」+ 设置页「忠实结构」重构 — **真机回归验收通过（2026-12-12，bd6e7d6b）**。
@@ -46,13 +46,14 @@ v0.12「白名单模型」+ 设置页「忠实结构」重构 — **真机回归
 - [x] 后台运行页加官方样式「⚙ 设置」入口→打开自动化(清理策略:锁屏延时/划卡即停/立即清理)，对齐官方 BgRestrictSettings 齿轮（2026-12-12）：控件树验证进入自动化页
 - [x] 后台运行策略开关（2026-12-12，`Prefs.KEY_RUN_KEEP_{FG,NOTIF,RECENT}`+`Rules.cleanBackground`）：不清理前台/有通知/最近任务真实生效；自动化页「后台运行策略」卡；真机验证开关持久化（run_keep_recent off→true→false）；不清理音频已实现(isMusicActive+media_session packages，run_keep_audio 持久化验证)
 - [x] 后台运行策略「显示通知」（2026-12-12，`Notify.kt`+`Rules.cleanBackground`）：清理 N>0 发系统通知（通道 thanox_cleanup_notice）；`dumpsys notification` 验证 id=9901「已清理 5 个后台应用」
+- [x] 划卡即停全局化（2026-12-13，`Prefs.KEY_SWIPE_SCOPE`+`CleanupService` 轮询重写+`AutomationScreen` 范围选择）：范围可选「仅任务清理名单」(默认，行为不变) / 「全部应用（后台运行白名单+后台保护豁免）」，全局模式仅第三方 App 且连续 2 轮缺席才强停（防 dumpsys 抖动误杀）；`Recents.packages` 差值检测视为「从最近任务划掉」的近似；按触发源精确区分仍需 recents hook（Xposed），parity 仍标 🟡；**待 push 后 CI 构建+真机验证**
 
 ## 进行中 / 阻塞
 - 无功能性阻塞；工作区干净（原 README 保留行已随 `e396ec8` 提交）
 
 ## 下一步（按顺序）
 1. v0.12 真机回归已完成（2026-12-12，bd6e7d6b）→ 视为 v0.12 验收完成。
-2. 从 parity 剩余 🟡 项里挑下一个对齐目标（候选：划卡即停全局化、情景模式触发丰富化、设置页剩余行），由用户定优先级。
+2. 划卡即停全局化已实现（2026-12-13，待 CI+真机验证）；下一个 🟡 目标：情景模式触发丰富化 / 设置页剩余行，由用户定优先级。
 3. ❌ 项（依赖深度 hook 的能力）已按设计标注“需 Xposed/不支持”，不再追求。
 
 ## 关键决策 / 约定

@@ -90,6 +90,7 @@ fun AutomationScreen() {
     var lockOn by remember { mutableStateOf(Prefs.getBool(Prefs.KEY_LOCK_ENABLED, false)) }
     var delay by remember { mutableStateOf(Prefs.getInt(Prefs.KEY_LOCK_DELAY, 5)) }
     var swipeOn by remember { mutableStateOf(Prefs.getBool(Prefs.KEY_SWIPE_ENABLED, false)) }
+    var swipeScope by remember { mutableStateOf(Prefs.getStr(Prefs.KEY_SWIPE_SCOPE, "watch")) }
     var bootOn by remember { mutableStateOf(Prefs.getBool(Prefs.KEY_BOOT_REPLAY, true)) }
     var keepFg by remember { mutableStateOf(Prefs.getBool(Prefs.KEY_RUN_KEEP_FG, true)) }
     var keepNotif by remember { mutableStateOf(Prefs.getBool(Prefs.KEY_RUN_KEEP_NOTIF, false)) }
@@ -138,10 +139,29 @@ fun AutomationScreen() {
                     },
                     valueRange = 1f..60f
                 )
-                SwitchRow("划卡即停（任务清理名单）", "名单中的 App 从最近任务划掉即强停", swipeOn) { v ->
+                SwitchRow("划卡即停", "从最近任务划掉即强停（可限名单或全局）", swipeOn) { v ->
                     swipeOn = v
                     Prefs.putBool(Prefs.KEY_SWIPE_ENABLED, v)
                     if (v) ensureService()
+                }
+                if (swipeOn) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        ChipBtn("仅任务清理名单", swipeScope == "watch") {
+                            swipeScope = "watch"
+                            Prefs.putStr(Prefs.KEY_SWIPE_SCOPE, "watch")
+                        }
+                        ChipBtn("全部应用（白名单豁免）", swipeScope == "global") {
+                            swipeScope = "global"
+                            Prefs.putStr(Prefs.KEY_SWIPE_SCOPE, "global")
+                        }
+                    }
+                    Text(
+                        if (swipeScope == "global")
+                            "全局：任何第三方 App 从最近任务划掉即强停；后台运行白名单 / 后台保护名单中的 App 保留。"
+                        else "仅「任务清理」名单中的 App 从最近任务划掉即强停。",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
                 SwitchRow("开机自动重放", "开机后恢复白名单（允许后台）规则", bootOn) { v ->
                     bootOn = v

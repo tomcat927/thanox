@@ -28,7 +28,8 @@ import kotlinx.coroutines.launch
 /**
  * 后台守护服务（v0.3+）：
  *  - 锁屏延时清理：息屏后延迟 N 分钟清理后台第三方应用（白名单豁免），亮屏则取消
- *  - 划卡即停：轮询最近任务，「任务清理名单」里的 App 从最近列表消失即强停
+ *  - 划卡即停：轮询最近任务，检测「从最近任务划掉」的 App 即强停；
+ *    范围可选「仅任务清理名单」或「全部应用（后台运行白名单/后台保护豁免）」
  *  - 场景触发：灭屏 / 充电 / 指定前台 App 时执行 Profile
  */
 class CleanupService : Service() {
@@ -42,6 +43,22 @@ class CleanupService : Service() {
     private val main = Handler(Looper.getMainLooper())
     private var pending: Runnable? = null
     private var scope: CoroutineScope? = null
+
+    // 第三方应用集合缓存（全局划卡即停用，60s 刷新一次）
+    private var thirdAt = 0L
+    private var thirdCache: Set<String> = emptySet()
+    private fun thirdPartyCached(): Set<String> {
+        val now = System.currentTimeMillis()
+        if (now - thirdAt > 60_000L) {
+            thirdCache = try {
+                Shell.exec("pm list packages -3")
+                    .lineSequence().map { it.removePrefix("package:").trim() }
+                    .filter { it.isNotBlank() }.toSet()
+            } catch (_: Throwable) { thirdCache }
+            thirdAt = now
+        }
+        return thirdCache
+    }
 
     private val sysReceiver = object : BroadcastReceiver() {
         override fun onReceive(ctx: Context, intent: Intent) {
@@ -118,23 +135,44 @@ class CleanupService : Service() {
     // ---- 划卡即停 / 前台场景轮询 ----
     private fun startPolling() {
         scope?.launch {
-            var lastRecents = emptySet<String>()
+            // 划卡即停检测：knownRecents=上一轮已知在最近任务的包；missing=连续缺席计数（防误杀）
+            var knownRecents = emptySet<String>()
+            val missing = HashMap<String, Int>()
             var lastFg = ""
             while (isActive) {
                 try {
                     if (Prefs.getBool(Prefs.KEY_SWIPE_ENABLED, false)) {
-                        val watch = Prefs.taskClean()
-                        val recents = Recents.packages()
-                        for (gone in lastRecents - recents) {
-                            if (gone == packageName) continue
-                            if (watch.contains(gone)) {
-                                Shell.exec("am force-stop $gone")
-                                Stats.log("划卡清理：$gone")
-                            }
+                        val global = Prefs.getStr(Prefs.KEY_SWIPE_SCOPE, "watch") == "global"
+                        // 全局模式连续缺席 2 轮才动手（dumpsys 偶发抖动不致误杀）；名单模式沿用立即生效
+                        val threshold = if (global) 2 else 1
+                        val watch = if (global) emptySet() else Prefs.taskClean()
+                        val allow = if (global) Prefs.allow() else emptySet()
+                        val protect = if (global) Prefs.protect() else emptySet()
+                        val third = if (global) thirdPartyCached() else emptySet()
+                        val cur = Recents.packages()
+
+                        // 更新连续缺席计数：仍在的保留计数，重新出现的清零
+                        missing.keys.retainAll(knownRecents - cur)
+                        for (p in knownRecents - cur) missing[p] = (missing[p] ?: 0) + 1
+
+                        // 达到阈值即视为「从最近任务划掉」，按范围规则强停
+                        val victims = ArrayList<String>()
+                        for ((p, cnt) in missing) {
+                            if (cnt < threshold || p == packageName) continue
+                            val eligible = if (global) {
+                                third.contains(p) && !allow.contains(p) && !protect.contains(p)
+                            } else watch.contains(p)
+                            if (eligible) victims.add(p)
                         }
-                        lastRecents = recents
+                        for (p in victims) {
+                            Shell.exec("am force-stop $p")
+                            Stats.log(if (global) "划卡清理(全局)：$p" else "划卡清理：$p")
+                            missing.remove(p)
+                        }
+                        knownRecents = cur + missing.keys
                     } else {
-                        lastRecents = emptySet()
+                        knownRecents = emptySet()
+                        missing.clear()
                     }
 
                     val fg = Recents.foregroundPkg()
