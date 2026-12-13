@@ -251,7 +251,7 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
                 status = "待机桶 -> ${if (v) "restricted" else "active"}"; refresh()
             }
         }
-        Item("冻结", "暂停应用（pm suspend）", suspended) { v ->
+        Item("冻结", if (suspended) "已冻结（pm suspend）" else "应用已启用", suspended) { v ->
             scope.launch {
                 withContext(Dispatchers.IO) { if (v) AppOps.suspendApp(pkg) else AppOps.unsuspendApp(pkg) }
                 Stats.log("详情 冻结 ${pkg} -> $v"); status = "冻结 -> $v"; refresh()
