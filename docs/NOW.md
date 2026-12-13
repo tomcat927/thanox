@@ -62,6 +62,7 @@ v0.12「白名单模型」+ 设置页「忠实结构」重构 — **真机回归
 - [x] 应用锁「验证方式=跟随系统」真实现（2026-12-13，`c242eba`）：`Prefs.KEY_APPLOCK_VERIFY_MODE`(pin/system)；设置弹窗「验证方式：图案(PIN) / 跟随系统」选择器；`LockActivity` 用 `KeyguardManager.createConfirmDeviceCredentialIntent` 走系统锁屏验证，无系统锁屏则自动 PIN 兜底。CI run `49107101083` 全绿；真机验证：选跟随系统→`verify_mode=system` 持久化、LockActivity 显示「使用系统锁屏验证」+「或输入 PIN 兜底」(本机无系统锁屏→PIN 兜底)，已复原 verify_mode=pin。**诚实：本机无系统锁屏凭据，系统验证成功路径未能真机验证，仅验证了按钮存在+兜底**
 - [x] 情景最小条件求值器（2026-12-13，`5592d71`）：`Profile.condition`(充电中/未充电/亮屏/灭屏) + 序列化；新建弹窗加「附加条件」chips；`CleanupService.conditionMet` 用 BatteryManager.isCharging / PowerManager.isInteractive 判定，`runProfiles(Foreground)` 满足才执行。CI run `49108483086` 全绿；真机验证(设备充电中)：灭屏时「条件=充电中」场景执行(日志「场景[场景1] 清理后台 7 个」)、「条件=未充电」场景跳过(无日志)，测试场景已删 profiles_json=[]。场景仍记 🟡(官方 JSON condition DSL 完整引擎未做)
 - [x] 记录器对齐官方（2026-12-13，`33e08b2`）：官方「记录器」=使用卡+搜索+应用列表(按应用记录)；本版原磁贴跳「运行记录」语义不符→改为 `AppToggleScreen(logger)` 按应用列表(主开关+`logger_pkgs`)，`CleanupService` 前台切换到名单应用时写运行记录「记录器：pkg 前台」；运行记录(LogsScreen)保留于功能入口/导出。CI run `49109737704` 全绿；真机验证：磁贴→列表页(使用卡+chips)、开启 ImgInk→logger_pkgs 含该包、启动 ImgInk→日志「记录器：com.imgink.uploader 前台」，已复原 logger 空。注：`/data/system/thanox` 为 root:root 0755，system_server 无法写入，故基于该目录的 recents 观测 hook 暂不可行(需改目录权限,未做)
+- [x] 功能开关逐屏对齐官方（2026-12-13，`37614be`）：官方「功能开关」含「克隆双开」项(我们缺)→补首页拓展格「克隆双开」降级诚实说明页(需专有系统分身)+纳入功能开关(24 项)；官方「功能开关」自指项按不做假开关省略。CI run `49110826578` 全绿；真机验证：拓展格「克隆双开」磁贴→说明页「克隆双开（本版不支持）」；功能开关列表出现「经典双开 | 克隆双开 | 打开其他应用」与官方顺序一致
 
 ## 进行中 / 阻塞
 - 无功能性阻塞；工作区干净（原 README 保留行已随 `e396ec8` 提交）
