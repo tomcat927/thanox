@@ -27,25 +27,27 @@ class BootReceiver : BroadcastReceiver() {
                 }
             }
             Intent.ACTION_PACKAGE_ADDED -> {
-                // 策略「启用自动配置」：对新安装的三方 App 套用模板
-                val pkg = intent.data?.schemeSpecificPart
-                if (!pkg.isNullOrBlank() && pkg != ctx.packageName && !pkg.contains(":")) {
-                    if (Prefs.getBool(Prefs.KEY_AUTO_CONFIG, false)) {
-                        val flags = Prefs.templateFlags()
-                        if (flags.isNotEmpty()) Thread {
-                            val isSys = try {
-                                val ai = ctx.packageManager.getApplicationInfo(pkg, 0)
-                                (ai.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0
-                            } catch (_: Throwable) { false }
-                            if (!isSys) {
-                                val sum = Rules.applyTemplate(pkg, flags)
-                                Stats.log("自动配置模板：$pkg ← $sum")
-                                if (Prefs.getBool(Prefs.KEY_TEMPLATE_NOTIFY, true)) Notify.postTemplate(pkg, sum)
-                            }
-                        }.start()
-                    }
-                }
+                intent.data?.schemeSpecificPart?.let { applyAutoConfig(ctx, it) }
             }
         }
     }
+}
+
+/** 策略「启用自动配置」：对新安装的三方 App 套用所选模板。供 BootReceiver 与 CleanupService(运行时接收) 共用。 */
+internal fun applyAutoConfig(ctx: Context, pkg: String) {
+    if (pkg.isBlank() || pkg == ctx.packageName || pkg.contains(":")) return
+    if (!Prefs.getBool(Prefs.KEY_AUTO_CONFIG, false)) return
+    val flags = Prefs.templateFlags()
+    if (flags.isEmpty()) return
+    Thread {
+        val isSys = try {
+            val ai = ctx.packageManager.getApplicationInfo(pkg, 0)
+            (ai.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0
+        } catch (_: Throwable) { false }
+        if (!isSys) {
+            val sum = Rules.applyTemplate(pkg, flags)
+            Stats.log("自动配置模板：$pkg ← $sum")
+            if (Prefs.getBool(Prefs.KEY_TEMPLATE_NOTIFY, true)) Notify.postTemplate(pkg, sum)
+        }
+    }.start()
 }

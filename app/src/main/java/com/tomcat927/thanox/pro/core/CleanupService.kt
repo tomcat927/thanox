@@ -78,6 +78,15 @@ class CleanupService : Service() {
         }
     }
 
+    // 运行时接收 PACKAGE_ADDED（manifest 接收器在 O+ 收不到该隐式广播）：新装 App 自动套模板
+    private val pkgAddedReceiver = object : BroadcastReceiver() {
+        override fun onReceive(ctx: Context, intent: Intent) {
+            if (intent.action == Intent.ACTION_PACKAGE_ADDED) {
+                intent.data?.schemeSpecificPart?.let { applyAutoConfig(ctx, it) }
+            }
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         Prefs.init(this)
@@ -94,6 +103,8 @@ class CleanupService : Service() {
             addAction(android.bluetooth.BluetoothDevice.ACTION_ACL_DISCONNECTED)
         }
         ContextCompat.registerReceiver(this, sysReceiver, f, ContextCompat.RECEIVER_NOT_EXPORTED)
+        val pf = IntentFilter(Intent.ACTION_PACKAGE_ADDED).apply { addDataScheme("package") }
+        ContextCompat.registerReceiver(this, pkgAddedReceiver, pf, ContextCompat.RECEIVER_NOT_EXPORTED)
         scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
         startPolling()
         Stats.log("守护服务已启动")
@@ -110,6 +121,7 @@ class CleanupService : Service() {
 
     override fun onDestroy() {
         try { unregisterReceiver(sysReceiver) } catch (_: Throwable) {}
+        try { unregisterReceiver(pkgAddedReceiver) } catch (_: Throwable) {}
         cancelPending()
         scope?.cancel()
         scope = null
