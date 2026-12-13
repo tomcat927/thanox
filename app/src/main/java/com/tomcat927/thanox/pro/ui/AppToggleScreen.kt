@@ -81,6 +81,7 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
     var relockScreen by remember { mutableStateOf(Prefs.getBool(Prefs.KEY_APPLOCK_RELOCK_SCREEN, true)) }
     var relockTask by remember { mutableStateOf(Prefs.getBool(Prefs.KEY_APPLOCK_RELOCK_TASK, true)) }
     var relockSwitch by remember { mutableStateOf(Prefs.getBool(Prefs.KEY_APPLOCK_RELOCK_SWITCH, true)) }
+    var verifyMode by remember { mutableStateOf(Prefs.getStr(Prefs.KEY_APPLOCK_VERIFY_MODE, "pin")) }
     var searchMode by remember { mutableStateOf(false) }
     var typeFilter by remember { mutableStateOf(if (mode == "protect") "全部" else "三方") }
     var sortBy by remember { mutableStateOf("默认") }
@@ -324,7 +325,15 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
                 title = { Text("应用锁设置") },
                 text = {
                     Column(Modifier.verticalScroll(rememberScrollState())) {
-                        Text("验证方式：图案（PIN）", fontSize = 13.sp)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("验证方式：", fontSize = 13.sp)
+                            TextButton(onClick = { verifyMode = "pin"; Prefs.putStr(Prefs.KEY_APPLOCK_VERIFY_MODE, "pin") }) {
+                                Text("图案(PIN)", fontSize = 13.sp, color = if (verifyMode == "pin") Color(0xFF6B5B95) else Color(0xFF9AA0B4))
+                            }
+                            TextButton(onClick = { verifyMode = "system"; Prefs.putStr(Prefs.KEY_APPLOCK_VERIFY_MODE, "system") }) {
+                                Text("跟随系统", fontSize = 13.sp, color = if (verifyMode == "system") Color(0xFF6B5B95) else Color(0xFF9AA0B4))
+                            }
+                        }
                         Spacer(Modifier.size(8.dp))
                         Text("设置图案（解锁密码，默认 1234）", fontSize = 12.sp, color = Color(0xFF9AA0B4))
                         OutlinedTextField(

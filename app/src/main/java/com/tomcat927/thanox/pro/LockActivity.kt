@@ -1,9 +1,12 @@
 package com.tomcat927.thanox.pro
 
+import android.app.Activity
+import android.app.KeyguardManager
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -38,20 +41,39 @@ import com.tomcat927.thanox.pro.core.Stats
 
 /** 应用锁：被锁应用打开时展示的密码解锁页。 */
 class LockActivity : ComponentActivity() {
+    private val credLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        if (res.resultCode == Activity.RESULT_OK) unlockAndFinish("系统")
+    }
+
+    private fun unlockAndFinish(via: String) {
+        val pkg = intent.getStringExtra("pkg") ?: ""
+        if (pkg.isNotBlank()) Prefs.putStr("applock_unlock_" + pkg, (System.currentTimeMillis() + 60_000).toString())
+        Stats.log("应用锁 解锁成功($via)")
+        finish()
+    }
+
+    private fun launchSystemVerify() {
+        val km = getSystemService(KeyguardManager::class.java)
+        val i = try { km?.createConfirmDeviceCredentialIntent("应用锁", "验证以解锁") } catch (_: Throwable) { null }
+        if (i != null) credLauncher.launch(i)
+        else Toast.makeText(this, "未设置系统锁屏，请用 PIN", Toast.LENGTH_SHORT).show()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Prefs.init(this)
         val label = intent.getStringExtra("label") ?: ""
+        val mode = Prefs.getStr(Prefs.KEY_APPLOCK_VERIFY_MODE, "pin")
         setContent {
             MaterialTheme {
                 BackHandler { } // 阻止返回绕过锁屏
-                Surface(Modifier.fillMaxSize()) { LockScreen(label) { finish() } }
+                Surface(Modifier.fillMaxSize()) { LockScreen(label, mode, { launchSystemVerify() }) { finish() } }
             }
         }
     }
 
     @Composable
-    private fun LockScreen(appLabel: String, onUnlocked: () -> Unit) {
+    private fun LockScreen(appLabel: String, mode: String, onSystemVerify: () -> Unit, onUnlocked: () -> Unit) {
         val ctx = LocalContext.current
         val pkg = intent.getStringExtra("pkg") ?: ""
         var pin by remember { mutableStateOf("") }
@@ -69,6 +91,12 @@ class LockActivity : ComponentActivity() {
             Text("应用已锁定", fontSize = 22.sp)
             if (appLabel.isNotBlank()) Text(appLabel, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(20.dp))
+            if (mode == "system") {
+                Button(onClick = { onSystemVerify() }, modifier = Modifier.fillMaxWidth()) { Text("使用系统锁屏验证") }
+                Spacer(Modifier.height(8.dp))
+                Text("或输入 PIN 兜底", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(8.dp))
+            }
             OutlinedTextField(
                 value = pin,
                 onValueChange = { pin = it.filter { c -> c.isDigit() }.take(8) },

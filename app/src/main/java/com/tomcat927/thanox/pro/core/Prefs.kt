@@ -32,6 +32,7 @@ object Prefs {
     const val KEY_APPLOCK_RELOCK_SCREEN = "applock_relock_screen"   // 锁屏后重新验证（默认开）
     const val KEY_APPLOCK_RELOCK_TASK = "applock_relock_task"       // 任务移除重新验证（默认开）
     const val KEY_APPLOCK_RELOCK_SWITCH = "applock_relock_switch"   // 应用切换重新验证（默认开）
+    const val KEY_APPLOCK_VERIFY_MODE = "applock_verify_mode"       // 验证方式："pin"(默认) / "system"(跟随系统锁屏)
     const val KEY_WECHAT_LOG = "wechat_notif_log"    // 微信代收：监听到的通知记录
     const val KEY_FREEZE = "freeze_pkgs"             // 冻结名单（智能冻结列表回显）
     const val KEY_FREEZE_WARN_ACK = "freeze_warn_ack"  // 智能冻结：持久化警告是否已确认（首次进入提示一次）
