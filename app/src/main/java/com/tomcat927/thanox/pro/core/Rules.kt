@@ -17,6 +17,21 @@ object Rules {
         return pkgs.size
     }
 
+    /** 后台启动黑名单（/data/system/thanox/autostart_block，Xposed hook 读取）：名单内应用被禁止后台自启。 */
+    fun bootBlocked(): MutableSet<String> =
+        Shell.runSu("cat /data/system/thanox/autostart_block 2>/dev/null")
+            .lineSequence().map { it.trim() }
+            .filter { it.isNotBlank() && !it.startsWith("(") }.toMutableSet()
+
+    fun setBootBlocked(pkgs: Set<String>) {
+        val cmd = buildString {
+            append("mkdir -p /data/system/thanox; : > /data/system/thanox/autostart_block; ")
+            for (p in pkgs) append("echo ").append(p).append(" >> /data/system/thanox/autostart_block; ")
+            append("chmod 644 /data/system/thanox/autostart_block")
+        }
+        Shell.runSu(cmd)
+    }
+
     /** 清理全部后台第三方应用（排除前台/自身/白名单）。 */
     fun killAll(): Int = cleanBackground()
 

@@ -13,6 +13,7 @@ object Backup {
         o.put("allow", JSONArray(Prefs.allow().toList()))
         o.put("taskClean", JSONArray(Prefs.taskClean().toList()))
         o.put("bootAllow", JSONArray(Prefs.bootAllow().toList()))
+        o.put("bootBlock", JSONArray(Rules.bootBlocked().toList()))
 
         val s = JSONObject()
         s.put(Prefs.KEY_LOCK_ENABLED, Prefs.getBool(Prefs.KEY_LOCK_ENABLED, false))
@@ -52,6 +53,11 @@ object Backup {
                 val set = HashSet<String>()
                 for (i in 0 until arr.length()) set.add(arr.optString(i))
                 Prefs.setBootAllow(set)
+            }
+            o.optJSONArray("bootBlock")?.let { arr ->
+                val set = HashSet<String>()
+                for (i in 0 until arr.length()) set.add(arr.optString(i))
+                Rules.setBootBlocked(set)
             }
             // 兼容旧格式：旧「restricted」→ 任务清理名单
             if (!o.has("taskClean")) o.optJSONArray("restricted")?.let { arr ->

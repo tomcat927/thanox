@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tomcat927.thanox.pro.core.AppOps
 import com.tomcat927.thanox.pro.core.Prefs
+import com.tomcat927.thanox.pro.core.Rules
 import com.tomcat927.thanox.pro.core.Shell
 import com.tomcat927.thanox.pro.core.Stats
 import kotlinx.coroutines.Dispatchers
@@ -107,7 +108,7 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
             disabled = AppOps.isDisabled(pkg)
             inAllow = Prefs.allow().contains(pkg)
             inTaskClean = Prefs.taskClean().contains(pkg)
-            inBootAllow = Prefs.bootAllow().contains(pkg)
+            inBootAllow = !Rules.bootBlocked().contains(pkg)
             inFreeze = Prefs.freeze().contains(pkg)
             inWatch = try { Shell.runSu("grep -qxF '$pkg' /data/system/thanox/watch_apps 2>/dev/null && echo 1 || echo 0").contains("1") } catch (_: Throwable) { false }
             inHide = try { Shell.runSu("grep -qxF '$pkg' /data/system/thanox/hide_apps 2>/dev/null && echo 1 || echo 0").contains("1") } catch (_: Throwable) { false }
@@ -164,12 +165,17 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
 
         // Thanox 顺序：后台启动 → 后台运行 → 任务清理 → 隐匿 → 受监视的应用 → 通知亮屏
         Section("配置项")
-        Item("后台启动", "允许选中的应用自启动、关联启动（设备未暴露自启 op，此处仅记录为「自启允许」）", inBootAllow) { v ->
-            val b = Prefs.bootAllow()
-            if (v) b.add(pkg) else b.remove(pkg)
-            Prefs.setBootAllow(b)
-            inBootAllow = b.contains(pkg)
-            Stats.log("详情 后台启动(记录) ${pkg} -> $v"); status = "后台启动(记录) -> $v"
+        Item("后台启动", "关闭后禁止该应用后台自启（广播/服务/Provider，需 Xposed 模块生效）；默认允许", inBootAllow) { v ->
+            scope.launch {
+                withContext(Dispatchers.IO) {
+                    val b = Rules.bootBlocked()
+                    if (v) b.remove(pkg) else b.add(pkg)
+                    Rules.setBootBlocked(b)
+                }
+                inBootAllow = v
+                Stats.log("详情 后台启动 ${pkg} -> ${if (v) "允许" else "禁止"}")
+                status = "后台启动 -> ${if (v) "允许" else "禁止"}"
+            }
         }
         Item("后台运行", "「后台运行」开关打开后，屏幕熄灭后会进行一次进程清理；勾选的应用锁屏后可以继续运行，也就是说锁屏清理时不清理这些应用，另外在执行一键加速（清理下面没勾选的应用的后台）时也保留这些应用", inAllow) { v ->
             scope.launch {

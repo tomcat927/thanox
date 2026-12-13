@@ -48,6 +48,7 @@ import com.tomcat927.thanox.pro.core.AppEntry
 import com.tomcat927.thanox.pro.core.AppOps
 import com.tomcat927.thanox.pro.core.Features
 import com.tomcat927.thanox.pro.core.Prefs
+import com.tomcat927.thanox.pro.core.Rules
 import com.tomcat927.thanox.pro.core.Shell
 import com.tomcat927.thanox.pro.core.Stats
 import kotlinx.coroutines.Dispatchers
@@ -95,7 +96,7 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
             when (mode) {
                 "run" -> Prefs.allow()
                 "clean" -> Prefs.taskClean()
-                "boot" -> Prefs.bootAllow()
+                "boot" -> Rules.bootBlocked()
                 "freeze" -> Prefs.freeze()
                 "protect" -> Prefs.protect()
                 "applock" -> Prefs.applockLocal()
@@ -112,7 +113,8 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
                 else -> mutableSetOf<String>()
             }
         }
-        states = set.associateWith { true }
+        // boot：set=黑名单(禁止自启)→ false；其余模式：set=启用名单 → true
+        states = if (mode == "boot") set.associateWith { false } else set.associateWith { true }
     }
 
     val shown = remember(apps, query, typeFilter, sortBy) {
@@ -156,7 +158,7 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
         val hint = when (mode) {
             "run" -> "白名单：开启=允许该应用在后台运行并免清理（一键加速/锁屏清理时保留）"
             "clean" -> "任务清理名单：这些 App 从最近任务划掉后会被强停"
-            "boot" -> "自启允许记录：设备未暴露自启 op，本页仅记录，不实际拦截"
+            "boot" -> "后台启动：关闭某应用 = 禁止其后台自启（广播/服务/Provider，需 Xposed 模块生效）；默认允许，可随时开启"
             "applock" -> "应用锁：名单内应用禁止打开（Xposed 冷启动拦截，需本模块生效）"
             "wakelock" -> "唤醒锁拦截：名单内应用申请 WakeLock 将被拦截（Xposed，需本模块生效）"
             "permnotify" -> "隐私提醒：名单内应用使用敏感权限(相机/录音/定位/通讯录等)时记录提醒（Xposed）"
@@ -195,7 +197,8 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
 
         LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
             items(shown, key = { it.pkg }) { a ->
-                val on = states[a.pkg] == true
+                // boot 默认允许(未显式禁止即 true)；其余模式默认禁止(仅在启用名单即 true)
+                val on = if (mode == "boot") (states[a.pkg] ?: true) else (states[a.pkg] == true)
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -231,7 +234,9 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
                                 } else if (mode == "clean") {
                                     val t = Prefs.taskClean(); if (v) t.add(a.pkg) else t.remove(a.pkg); Prefs.setTaskClean(t)
                                 } else if (mode == "boot") {
-                                    val b = Prefs.bootAllow(); if (v) b.add(a.pkg) else b.remove(a.pkg); Prefs.setBootAllow(b)
+                                    // 黑名单模型：关闭(v=false)=禁止自启→加入 autostart_block；开启(v=true)=移除；默认允许
+                                    val blocked = states.filter { !it.value }.keys
+                                    Rules.setBootBlocked(blocked)
                                 } else if (mode == "applock") {
                                     // 本地名单（供前台服务判断）+ /data/system 名单（供 Xposed 冷启动拦截）
                                     val local = Prefs.applockLocal(); if (v) local.add(a.pkg) else local.remove(a.pkg); Prefs.setApplockLocal(local)
