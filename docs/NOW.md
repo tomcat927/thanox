@@ -50,6 +50,7 @@ v0.12「白名单模型」+ 设置页「忠实结构」重构 — **真机回归
 - [x] AppToggle 搜索交互对齐官方（2026-12-13，`AppToggleScreen`）：搜索框从「标题下方单独一行」移到**顶栏内**（← + 搜索框 + 取消），点 🔍 进入即自动聚焦+弹键盘、搜索时隐藏大标题/hint；全部开关列表页（后台启动/后台运行/任务清理等）共用此交互。CI build run `49093562628` 全绿；真机 Redmi Note 12 Turbo/23049RAD8C/`bd6e7d6b`/Android13 验证：点🔍→顶栏「搜索应用」聚焦弹键盘、输入「微信」仅剩微信
 - [x] 其余页面搜索统一为顶栏式（2026-12-13）：`AppsScreen`(查看全部应用)、`RunningAppsScreen`(进程管理)、`OpenOtherAppScreen`(打开其他应用) 由「标题下单独一行/常驻框」改为**点图标→顶栏内搜索框(自动聚焦+弹键盘)**，搜索时隐藏标题/hint。CI build run `49094699571` 全绿；真机 Redmi Note 12 Turbo/23049RAD8C/`bd6e7d6b`/Android13 逐页验证三页均：顶栏聚焦弹键盘→输入「微信」过滤
 - [x] 搜索交互按官方参照 App **逐屏对照**修正（2026-12-13，`b46fe1f`）：参照包是 `github.tornaco.android.thanos.pro`(版本 8.4-row，入口 `now.fortuitous.thanos.main.NavActivity`，列表页 `AioAppListActivity`)——**此前误判“官方主程序未安装”，实为 .pro 包即官方 UI 参照**。对照官方 AioAppList 实为：顶栏=Back+输入框+**✕「Clear keywords」**(仅清空关键词、仍在搜索态)、**Back 退搜索(不直接退页)**、标题隐藏、使用卡与 chips 保留、自动聚焦。已把 4 个搜索页（AppToggle 系列/查看全部应用/进程管理/打开其他应用）的右侧「取消」改成 **✕ 仅清空**、Back 改为**搜索态先退搜索**；CI run `49095834615` 全绿；真机验证后台启动：输入「微信」过滤→✕清空仍在搜索→Back 退回页面
+- [x] 后台启动从「仅记录」升级为**真实拦截**（2026-12-13，`a90fb64`）：新增 `Rules.bootBlocked()/setBootBlocked()` 读写 `/data/system/thanox/autostart_block`；`AppToggleScreen(boot)` 改黑名单模型(默认允许、关闭=禁自启)，`AppConfigScreen` 详情页同步；`Backup` 导入导出含 `bootBlock`。接已存在的 Xposed `ProcessList.startProcessLocked` 自启拦截 hook(2026-12-11 已验证)。CI run `49097013863` 全绿；真机(23049RAD8C/bd6e7d6b/Android13)验证：默认全开→关闭 ImgInk→文件含 `com.imgink.uploader`→退出重进回显关闭→开启→文件清空(已复原)。parity 该项 ⚠️→✅
 
 ## 进行中 / 阻塞
 - 无功能性阻塞；工作区干净（原 README 保留行已随 `e396ec8` 提交）

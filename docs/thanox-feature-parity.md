@@ -11,7 +11,7 @@
 | CPU / Mem 环 | ✅ | Mem 走 `ActivityManager`，CPU 读 `/proc/stat`；Mem/Swap 图例均显示百分比+可用(GB)（对齐 Thanox） |
 | 进程管理（点状态卡/正在运行卡进入） | ✅ | 复刻官方 ProcessManage：运行中/缓存中/未在运行分段+计数；每应用「N个进程和M个服务」/已运行/内存/CPU（服务数按 dumpsys activity services 统计）；全部·三方筛选；右下 Boost(一键清理)；行点击→应用运行状态详情页(对齐官方 RunningAppStateDetailsActivity：进程 -N 每进程 id/内存/运行中 + 服务 -M 服务名列表 + 停止确认)；顶部放大镜搜索。数据源 `ps`(RSS/ELAPSED)+`top`(CPU%)+`oom_score_adj`(分运行/缓存)+`pm`(uid/包) |
 | 一键加速 | ✅ | 清理全部后台第三方（排除前台/自身/白名单），白名单模型 |
-| 后台启动 | ⚠️ | 设备未暴露自启 op，开关仅记录（后台启动允许名单，仅存储不拦截） |
+| 后台启动 | ✅ | **真实拦截**：页面开关默认允许，关闭某应用→写入 `/data/system/thanox/autostart_block`，由 Xposed `ProcessList.startProcessLocked` 拦截 broadcast/service/provider 自启（hook 2026-12-11 已验证 `blocked autostart…setResult=true`）；列表页(AppToggle boot)+应用详情页统一写该黑名单，`Rules.bootBlocked/setBootBlocked`，导入导出含 `bootBlock`；真机验证（2026-12-13 bd6e7d6b）：默认全开、关闭 ImgInk→文件含 `com.imgink.uploader`、退出重进回显关闭、开启→文件清空 |
 | 后台运行 | ✅ | 白名单：开启=允许后台+免清理（RUN/WAKE allow + 待机 active）；清理/冻结时白名单豁免；页内「使用"后台运行"」卡主开关=真开关(接 Features 持久化，关闭→首页入口闸停)，对齐官方主开关；顶栏「⚙ 设置」→自动化(清理策略:锁屏延时清理/划卡即停/立即清理，对齐官方 BgRestrictSettings 齿轮入口)；自动化页「后台运行策略」=不清理前台/有通知/最近任务 + 显示通知(清理N>0发系统通知，dumpsys 验证)、不清理音频(isMusicActive+media_session packages)，真实作用于 cleanBackground |
 | 任务清理 | ✅ | 任务清理名单：名单内 App 从最近任务划掉即强停（CleanupService 轮询）；页内 使用卡 Info(ⓘ) 可点弹功能说明(对齐官方)、主开关接 Features 真启停；顶栏无假 ⚙(官方任务清理页仅返回+搜索)；行内仅应用名(去包名副标题，对齐官方 AioAppList 行) |
 | 智能冻结 | ✅ | 点磁贴→**「智能冻结」应用列表页**(按应用 pm suspend/解冻，Prefs 回显)，**不再一键冻结全部**；首次进入弹一次警告(确定/取消)后持久记忆、之后直接进列表（去除了非官方的强制 10s；官方 smart-freeze 文档为 + 加入列表即冻结，无入口倒计时） |
@@ -73,7 +73,7 @@
 - **范围说明（用户确认）**：`微信代收` **无需复刻开发**，不计入对齐目标；现有 NotificationListener 降级实现仅作参考。
 - **在「排除微信代收」口径下**：主页面视觉相似 ≈90%，真实功能(Shizuku/root + system_server hook) ≈85%；Xposed 已落 7 个 system_server hook（通知亮屏/自启拦截/应用锁/唤醒锁/权限提醒/后台限制/隐匿）+ 应用集联动 + 应用锁全链 + 情景模式多动作 + 权限管理/受监视 + 打开其他应用 + 经典双开降级。
 - 若把微信代收等专有/Xposed 项也计入，则总体仍 <90%。
-- 自 v0.12 起采用 **Thanox 白名单(allow) 模型**：`后台运行`=加入白名单（允许后台/免清理）；一键加速/锁屏清理=清理全部后台第三方、白名单豁免；`任务清理`=独立“任务清理名单”（划卡强停）；`后台启动`=仅记录。
+- 自 v0.12 起采用 **Thanox 白名单(allow) 模型**：`后台运行`=加入白名单（允许后台/免清理）；一键加速/锁屏清理=清理全部后台第三方、白名单豁免；`任务清理`=独立“任务清理名单”（划卡强停）；`后台启动`=禁止自启黑名单（`autostart_block`，Xposed 真拦截）。
 - 原则：只把“可实现”的做成真功能；做不到的在 UI 明确标注“需 Xposed/不支持并禁用”，不再用空开关冒充。
 
 ## 复刻范围对齐清单（可验证口径，2026-12-12）
