@@ -29,7 +29,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -47,8 +50,14 @@ fun OpenOtherAppScreen(onBack: () -> Unit) {
     val ctx = LocalContext.current
     var apps by remember { mutableStateOf<List<AppEntry>>(emptyList()) }
     var query by remember { mutableStateOf("") }
+    var showSearch by remember { mutableStateOf(false) }
     var typeFilter by remember { mutableStateOf("三方") }
     var ask by remember { mutableStateOf<Set<String>>(emptySet()) }
+    val focusRequester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(showSearch) {
+        if (showSearch) { focusRequester.requestFocus(); keyboard?.show() }
+    }
     LaunchedEffect(Unit) {
         apps = withContext(Dispatchers.IO) { AppOps.listLaunchable(ctx) }
         ask = Prefs.ask().toSet()
@@ -70,12 +79,23 @@ fun OpenOtherAppScreen(onBack: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text("←", fontSize = 22.sp) }
-            Text("打开其他应用", fontSize = 20.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 6.dp))
+            if (showSearch) {
+                OutlinedTextField(
+                    value = query, onValueChange = { query = it }, singleLine = true,
+                    placeholder = { Text("搜索应用") },
+                    modifier = Modifier.weight(1f).padding(horizontal = 6.dp).focusRequester(focusRequester)
+                )
+                TextButton(onClick = { showSearch = false; query = "" }) { Text("取消", fontSize = 14.sp) }
+            } else {
+                Text("打开其他应用", fontSize = 20.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 6.dp))
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = { showSearch = true }) { Text("🔍", fontSize = 18.sp) }
+            }
         }
-        Text("跨应用启动控制：每行「允许/询问」。询问=该应用打开其他应用时被阻止并记录（无浮窗，需 Xposed 模块生效）。",
-            fontSize = 12.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
-        OutlinedTextField(value = query, onValueChange = { query = it }, label = { Text("搜索") }, singleLine = true,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp))
+        if (!showSearch) {
+            Text("跨应用启动控制：每行「允许/询问」。询问=该应用打开其他应用时被阻止并记录（无浮窗，需 Xposed 模块生效）。",
+                fontSize = 12.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
+        }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(onClick = { typeFilter = "三方" }) {
                 Text("三方", fontSize = 14.sp, color = if (typeFilter == "三方") Color(0xFF6B5B95) else Color(0xFF9AA0B4))

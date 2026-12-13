@@ -31,7 +31,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -57,6 +60,11 @@ fun AppsScreen(onBack: () -> Unit = {}) {
     var detailLabel by remember { mutableStateOf("") }
     var showSets by remember { mutableStateOf(false) }
     var showFreeze by remember { mutableStateOf(false) }
+    val focusRequester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(searchMode) {
+        if (searchMode) { focusRequester.requestFocus(); keyboard?.show() }
+    }
 
     LaunchedEffect(Unit) {
         apps = withContext(Dispatchers.IO) { AppOps.listLaunchable(ctx) }
@@ -98,11 +106,22 @@ fun AppsScreen(onBack: () -> Unit = {}) {
         Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
             Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onBack) { Text("←", fontSize = 22.sp) }
-                Spacer(Modifier.weight(1f))
-                TextButton(onClick = { searchMode = !searchMode }) { Text("🔍", fontSize = 18.sp) }
+                if (searchMode) {
+                    OutlinedTextField(
+                        value = query, onValueChange = { query = it },
+                        placeholder = { Text("搜索应用") }, singleLine = true,
+                        modifier = Modifier.weight(1f).padding(horizontal = 6.dp).focusRequester(focusRequester)
+                    )
+                    TextButton(onClick = { searchMode = false; query = "" }) { Text("取消", fontSize = 14.sp) }
+                } else {
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick = { searchMode = true }) { Text("🔍", fontSize = 18.sp) }
+                }
             }
-            Text("查看全部应用", fontSize = 30.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp))
+            if (!searchMode) {
+                Text("查看全部应用", fontSize = 30.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp))
+            }
 
             Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -110,14 +129,6 @@ fun AppsScreen(onBack: () -> Unit = {}) {
                 DropChip("≡", sortBy, listOf("默认", "名称", "包名")) { sortBy = it }
                 Spacer(Modifier.weight(1f))
                 Text("共 ${shown.size} 个", fontSize = 12.sp, color = Color(0xFF9AA0B4))
-            }
-
-            if (searchMode) {
-                OutlinedTextField(
-                    value = query, onValueChange = { query = it },
-                    label = { Text("搜索") }, singleLine = true,
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
-                )
             }
 
             LazyColumn(Modifier.fillMaxWidth().weight(1f)) {

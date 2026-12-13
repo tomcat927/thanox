@@ -42,7 +42,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -70,6 +73,11 @@ fun RunningAppsScreen(onBack: () -> Unit) {
     var query by remember { mutableStateOf("") }
     var showSearch by remember { mutableStateOf(false) }
     var detail by remember { mutableStateOf<ProcApp?>(null) }
+    val focusRequester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(showSearch) {
+        if (showSearch) { focusRequester.requestFocus(); keyboard?.show() }
+    }
 
     suspend fun refresh() {
         loading = true
@@ -94,20 +102,24 @@ fun RunningAppsScreen(onBack: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text("←", fontSize = 22.sp) }
-            Spacer(Modifier.weight(1f))
-            IconButton(onClick = { showSearch = !showSearch; if (!showSearch) query = "" }) {
-                Icon(Icons.Filled.Search, contentDescription = "搜索", tint = Color(0xFF6B5B95))
+            if (showSearch) {
+                OutlinedTextField(
+                    value = query, onValueChange = { query = it }, singleLine = true,
+                    placeholder = { Text("搜索应用") },
+                    modifier = Modifier.weight(1f).padding(horizontal = 6.dp).focusRequester(focusRequester)
+                )
+                TextButton(onClick = { showSearch = false; query = "" }) { Text("取消", fontSize = 14.sp) }
+            } else {
+                Spacer(Modifier.weight(1f))
+                IconButton(onClick = { showSearch = true }) {
+                    Icon(Icons.Filled.Search, contentDescription = "搜索", tint = Color(0xFF6B5B95))
+                }
+                TextButton(onClick = { scope.launch { refresh() } }) { Text("刷新") }
             }
-            TextButton(onClick = { scope.launch { refresh() } }) { Text("刷新") }
         }
-        Text("进程管理", fontSize = 30.sp, fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
-        if (showSearch) {
-            OutlinedTextField(
-                value = query, onValueChange = { query = it }, singleLine = true,
-                placeholder = { Text("搜索应用") },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
-            )
+        if (!showSearch) {
+            Text("进程管理", fontSize = 30.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
         }
         Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             FilterChip(selected = !thirdOnly, onClick = { thirdOnly = false }, label = { Text("全部") })
