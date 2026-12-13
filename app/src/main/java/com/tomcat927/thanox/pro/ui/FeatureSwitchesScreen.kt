@@ -31,7 +31,7 @@ fun FeatureSwitchesScreen(onBack: () -> Unit) {
     val features = listOf(
         "一键加速", "后台启动", "后台运行", "任务清理", "智能冻结", "最近打开", "查看全部应用",
         "隐匿", "权限管理", "应用锁", "卡片模糊", "隐私提醒", "关闭传感器",
-        "移花接木", "情景模式", "乖巧模式", "唤醒锁拦截", "经典双开", "打开其他应用", "后台保护",
+        "移花接木", "情景模式", "乖巧模式", "唤醒锁拦截", "经典双开", "克隆双开", "打开其他应用", "后台保护",
         "通知亮屏", "记录器", "微信代收"
     )
     var enabledMap by remember { mutableStateOf(features.associateWith { Features.isEnabled(it) }) }

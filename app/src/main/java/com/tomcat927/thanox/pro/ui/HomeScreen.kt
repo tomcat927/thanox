@@ -129,6 +129,7 @@ fun HomeScreen(onTab: (Int) -> Unit) {
             "wechat" -> WeChatCollectScreen(onBack = { sub = null })
             "openapp" -> OpenOtherAppScreen(onBack = { sub = null })
             "dualapp" -> DualAppScreen(onBack = { sub = null })
+            "clonedual" -> FeatureUnsupportedScreen("克隆双开", "官方为应用克隆/分身（需专有系统分身服务）。本版不提供等价实现，不做假开关。", onBack = { sub = null })
             "yihua" -> FeatureUnsupportedScreen("移花接木", "官方用于拦截/替换应用行为或数据（需 Xposed hook），本版无法等价实现。", onBack = { sub = null })
             "guaiguai" -> FeatureUnsupportedScreen("乖巧模式", "官方用于对待应用行为进行约束/引导（需 Xposed hook），本版无法等价实现。", onBack = { sub = null })
             "blurcard" -> FeatureUnsupportedScreen("卡片模糊", "用户确认无需复刻（不在范围）。官方依赖系统最近任务(Recents) hook 对任务卡片施加模糊，本版不提供。", onBack = { sub = null })
@@ -284,6 +285,7 @@ fun HomeScreen(onTab: (Int) -> Unit) {
                 Tile("乖巧模式", Icons.Filled.Pets, Color(0xFFE7EBEF), Color(0xFF5F6B75)),
                 Tile("唤醒锁拦截", Icons.Filled.ContentCut, Color(0xFFFBE0EA), Color(0xFFC2185B)),
                 Tile("经典双开", Icons.Filled.ContentCopy, Color(0xFFE1F2E3), Color(0xFF2E7D32)),
+                Tile("克隆双开", Icons.Filled.ContentCopy, Color(0xFFE1F2E3), Color(0xFF2E7D32)),
                 Tile("打开其他应用", Icons.Filled.OpenInNew, Color(0xFFF3ECDD), Color(0xFF9A7B3F)),
                 Tile("后台保护", Icons.Filled.VerifiedUser, Color(0xFFE1F2E3), Color(0xFF2E7D32))
             )
@@ -298,6 +300,7 @@ fun HomeScreen(onTab: (Int) -> Unit) {
                     "唤醒锁拦截" -> sub = "wakelock"
                     "打开其他应用" -> sub = "openapp"
                     "经典双开" -> sub = "dualapp"
+                    "克隆双开" -> sub = "clonedual"
                     "移花接木" -> sub = "yihua"
                     "乖巧模式" -> sub = "guaiguai"
                     else -> unsupported(label)
