@@ -36,7 +36,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -75,6 +78,15 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
     var searchMode by remember { mutableStateOf(false) }
     var typeFilter by remember { mutableStateOf(if (mode == "protect") "全部" else "三方") }
     var sortBy by remember { mutableStateOf("默认") }
+    val focusRequester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(searchMode) {
+        // 进入搜索：搜索框在顶栏内，自动聚焦并弹出键盘
+        if (searchMode) {
+            focusRequester.requestFocus()
+            keyboard?.show()
+        }
+    }
 
     LaunchedEffect(Unit) {
         val list = withContext(Dispatchers.IO) { AppOps.listLaunchable(ctx) }
@@ -115,20 +127,31 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
     }
 
     Column(Modifier.fillMaxSize()) {
-        // 顶栏
+        // 顶栏（搜索态：搜索框直接在顶栏内，对齐官方 AioAppList）
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text("←", fontSize = 22.sp) }
-            Spacer(Modifier.weight(1f))
-            if (mode == "run" && onOpenSettings != null) {
-                TextButton(onClick = { onOpenSettings() }) { Text("⚙ 设置", fontSize = 14.sp) }
+            if (searchMode) {
+                OutlinedTextField(
+                    value = query, onValueChange = { query = it },
+                    placeholder = { Text("搜索应用") }, singleLine = true,
+                    modifier = Modifier.weight(1f).padding(horizontal = 6.dp).focusRequester(focusRequester)
+                )
+                TextButton(onClick = { searchMode = false; query = "" }) { Text("取消", fontSize = 14.sp) }
+            } else {
+                Spacer(Modifier.weight(1f))
+                if (mode == "run" && onOpenSettings != null) {
+                    TextButton(onClick = { onOpenSettings() }) { Text("⚙ 设置", fontSize = 14.sp) }
+                }
+                if (mode == "applock") {
+                    TextButton(onClick = { pinInput = ""; showPin = true }) { Text("⚙ 设置", fontSize = 14.sp) }
+                }
+                TextButton(onClick = { searchMode = true }) { Text("🔍", fontSize = 18.sp) }
             }
-            if (mode == "applock") {
-                TextButton(onClick = { pinInput = ""; showPin = true }) { Text("⚙ 设置", fontSize = 14.sp) }
-            }
-            TextButton(onClick = { searchMode = !searchMode }) { Text("🔍", fontSize = 18.sp) }
         }
-        Text(title, fontSize = 30.sp, fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+        if (!searchMode) {
+            Text(title, fontSize = 30.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+        }
 
         val hint = when (mode) {
             "run" -> "白名单：开启=允许该应用在后台运行并免清理（一键加速/锁屏清理时保留）"
@@ -144,7 +167,7 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
             "protect" -> "后台保护：名单内应用在清理/锁屏时保留（不清理）"
             else -> ""
         }
-        if (hint.isNotBlank()) Text(hint, fontSize = 12.sp, color = Color(0xFF9AA0B4),
+        if (!searchMode && hint.isNotBlank()) Text(hint, fontSize = 12.sp, color = Color(0xFF9AA0B4),
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
 
         // 总开关卡（官方「后台保护」页无此卡，隐藏）
@@ -168,14 +191,6 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             DropChip("▽", typeFilter, listOf("三方", "系统", "全部")) { typeFilter = it }
             DropChip("≡", sortBy, listOf("默认", "名称", "包名")) { sortBy = it }
-        }
-
-        if (searchMode) {
-            OutlinedTextField(
-                value = query, onValueChange = { query = it },
-                label = { Text("搜索") }, singleLine = true,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
-            )
         }
 
         LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
