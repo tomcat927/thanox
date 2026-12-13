@@ -88,3 +88,31 @@
 | 应用稳定性维护 | Xposed | 禁用+标注 | 官方措辞说明，不做假开关 |
 | 开发者·新版权限管理 / Test New home screen | 官方开发者项 | 禁用+标注 | 本版不提供 |
 | 自动化 / 运行记录 / 后台运行限制 | 官方无同名页（拆在 后台运行/任务清理/Profile；日志=导出） | 本版扩展 | 自动化(后台运行策略)/运行记录(查看+导出)/后台运行限制(bg_restrict) |
+
+## 覆盖证明（官方屏幕/Activity → 本版，逐项真机取证，2026-12-13）
+| 官方界面(Activity) | 本版对应 | 状态 | 取证 |
+|---|---|---|---|
+| 首页 NavActivity（☰设置/电源重启/状态卡/正在运行/加速7/隐私/拓展/通知中心） | HomeScreen | ✅ | 控件树；电源重启弹窗、状态卡点开进程页 |
+| ProcessManageActivityV2（进程管理） | RunningAppsScreen | ✅ | 运行中/缓存/未运行分段、N进程M服务、Boost |
+| RunningAppStateDetailsActivity（运行状态详情） | ProcDetailScreen | ✅ | 进程 id/内存+服务列表+停止确认 |
+| AioAppListActivity·查看全部应用 | AppsScreen | ✅ | 三方/默认真下拉、共N个、应用集FAB、❄冻结FAB |
+| AppDetailsActivity（应用详情） | AppConfigScreen | ✅ | 应用信息/配置项/冻结段(DOL·乖巧需Xposed禁用)/高级AppOps(冻结状态文案)/操作；⋮ overflow；隐匿未设置；受监视/后台运行/通知亮屏文案对齐 |
+| AppLockListActivity（应用锁） | AppToggleScreen(applock) | ✅ | 无统计卡、⚙设置改PIN |
+| AioAppList·后台运行 + BgRestrictSettingsActivity | AppToggleScreen(run)+自动化 | ✅ | 主开关真启停；策略五项(前后台/通知/最近任务/音频/显示通知)真生效 |
+| AioAppList·任务清理 | AppToggleScreen(clean) | ✅ | 标题/hint/使用卡/筛选/列表、ⓘ弹说明 |
+| FeatureToggleActivity（功能开关） | FeatureSwitchesScreen | ✅ | 23 项+首页闸门 |
+| RuleListActivity（情景模式/Profile） | SceneScreen | ✅ | ＋新建/⋮(全部启停)/前台App触发/卡片 v1 |
+| AioAppList·后台保护 | AppToggleScreen(protect) | ✅ | 独立 protect_pkgs、无使用卡、默认全部、清理跳过 |
+| InverseZActivity（经典双开） | DualAppScreen | 降级 | 跳系统双开+官方实验性警告（InfiniteZ 需专有） |
+| AioAppList·打开其他应用 | OpenOtherAppScreen | 降级 | 启动器+三方/所有 chips（询问/允许控制需 Xposed） |
+| RecoveryUtilsActivity（恢复工具） | RecoveryScreen | ✅ | 恢复应用组件设置(已恢复2项) |
+| 设置·通用(功能开关/尽力省电/应用稳定性维护/全局白名单/恢复工具/反馈) | SettingsScreen | ✅/禁用 | 全局白名单真开关；应用稳定性维护禁用+官方措辞 |
+| 设置·策略(启用自动配置/显示通知/模板设置/配置模板) | SettingsScreen | 禁用 | 需模板系统/本版不支持，禁用标注 |
+| 设置·开发者(显示当前活动/流量详情/新版权限管理/TestNewHome/导出日志) | SettingsScreen | ✅/禁用 | 活动弹窗/跳系统/SAF 导出；两项禁用 |
+| 设置·关于(应用信息/群组/开放源代码许可) | SettingsScreen | ✅ | 应用信息+许可弹窗+GitHub |
+| 权限管理(PermNotify) | PermissionScreen | ✅ | 记录开关+日志 |
+| 通知亮屏(按应用)/记录器 | AppToggleScreen(notifwake)/LogsScreen | ✅ | 名单写文件；运行记录+导出 |
+| 微信代收/卡片模糊 | 说明页/降级监听 | 排除 | README 排除（用户确认） |
+| 移花接木/乖巧模式/应用稳定性维护/DOL | 说明页/禁用行 | 不做等价 | 需 Xposed hook，禁用+标注，不做假开关 |
+
+收口结论：可等价实现的官方页/行均已按上表落地并真机取证；"不做等价"项均为需 Xposed/专有能力的（微信代收·卡片模糊属 README 排除；其余按“禁用/降级 + 明示需 Xposed”呈现）。此为可核验的覆盖边界。
