@@ -215,6 +215,7 @@ class CleanupService : Service() {
                             Prefs.clearApplockUnlock(lastFg)
                         }
                         lastFg = fg
+                        if (Prefs.logger().contains(fg)) Stats.log("记录器：$fg 前台")
                         runProfilesForeground(fg)
                         maybeLock(fg)
                     }

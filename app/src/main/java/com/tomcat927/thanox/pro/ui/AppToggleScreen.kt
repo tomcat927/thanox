@@ -71,7 +71,7 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
     val featKey = when (mode) {
         "run" -> "后台运行"; "freeze" -> "智能冻结"; "clean" -> "任务清理"; "boot" -> "后台启动"
         "notifwake" -> "通知亮屏"; "hideapps" -> "隐匿"; "permnotify" -> "隐私提醒"
-        "applock" -> "应用锁"; "wakelock" -> "唤醒锁拦截"; "bgrestrict" -> "后台运行限制"; "protect" -> "后台保护"
+        "applock" -> "应用锁"; "wakelock" -> "唤醒锁拦截"; "bgrestrict" -> "后台运行限制"; "protect" -> "后台保护"; "logger" -> "记录器"
         else -> title
     }
     var master by remember { mutableStateOf(Features.isEnabled(featKey)) }
@@ -105,6 +105,7 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
                 "boot" -> Rules.bootBlocked()
                 "freeze" -> Prefs.freeze()
                 "protect" -> Prefs.protect()
+                "logger" -> Prefs.logger()
                 "applock" -> Prefs.applockLocal()
                 "wakelock" -> Shell.runSu("cat /data/system/thanox/wakelock_block 2>/dev/null")
                     .lineSequence().map { it.trim() }.filter { it.isNotBlank() && !it.startsWith("(") }.toHashSet()
@@ -173,6 +174,7 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
             "notifwake" -> ""   // 官方「通知亮屏」页无 hint（仅使用卡+筛选+列表）
             "freeze" -> "冻结：开启=冻结该应用(pm suspend)，关闭=解冻；此状态随系统持久化，卸载 Thanox 仍保留"
             "protect" -> "后台保护：名单内应用在清理/锁屏时保留（不清理）"
+            "logger" -> ""
             else -> ""
         }
         if (!searchMode && hint.isNotBlank()) Text(hint, fontSize = 12.sp, color = Color(0xFF9AA0B4),
@@ -293,6 +295,8 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
                                     Shell.runSu(cmd)
                                 } else if (mode == "protect") {
                                     val s = Prefs.protect(); if (v) s.add(a.pkg) else s.remove(a.pkg); Prefs.setProtect(s)
+                                } else if (mode == "logger") {
+                                    val l = Prefs.logger(); if (v) l.add(a.pkg) else l.remove(a.pkg); Prefs.setLogger(l)
                                 } else if (mode == "notifwake") {
                                     val finalOn = states.filter { it.value }.keys
                                     val cmd = buildString {
