@@ -33,7 +33,7 @@ v0.12「白名单模型」+ 设置页「忠实结构」重构 — **真机回归
 - [x] 设置「应用稳定性维护」说明对齐官方措辞（仍禁用并标注需 Xposed，符合不做假开关）：控件树验证
 - [x] 设置「开发者」分节复刻官方（2026-12-12，`SettingsScreen`）：导出日志(SAF)/显示当前活动(dumpsys 弹窗实取 MainActivity)/流量详情(跳系统)/新版权限管理·Test New home screen(禁用)；控件树验证
 - [x] 后台运行限制(bgrestrict)页验证（2026-12-13）：控件树确认 标题/hint/使用卡/筛选/列表；勾选 123云盘 写入 `/data/system/thanox/bg_restrict`，取消后清空(0字节)
-- [x] 情景模式新建支持「前台App」触发（2026-12-12，`SceneScreen`：前台包名输入→写入 foregroundPkg）：真机验证 profiles_json trigger=foreground,foregroundPkg=com.tencent.mm，测试场景已删；卡片版本号 v1、作者行 Thanox(均对齐官方，控件树验证)
+- [x] 情景模式新建支持「前台App」触发（2026-12-12，`SceneScreen`：前台包名输入→写入 foregroundPkg）：真机验证 profiles_json trigger=foreground,foregroundPkg=com.tencent.mm，测试场景已删；卡片版本号 v1、作者行 Thanox、移除按钮文案「移除」(均对齐官方，控件树验证)
 - [x] 应用列表补「❄冻结」FAB（2026-12-12，`AppsScreen`）：右下双 FAB=冻结(进智能冻结列表)/应用集，对齐官方雪花冻结入口；真机验证
 - [x] AppToggle 各功能页「使用"<功能>"」卡主开关改为真开关（2026-12-12，`AppToggleScreen` 接 `Features`，按 mode 映射功能名）：持久化 + 关闭后首页入口闸停；真机验证 后台运行 开关 off→disabled_features=后台运行、首页入口被挡、经功能开关开回
 - [x] AppToggle 各功能页 Info(ⓘ) 可点弹功能说明（2026-12-12，对齐官方 Info）：真机验证 任务清理页 ⓘ→弹「任务清理名单…」说明+知道了
