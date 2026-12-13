@@ -47,7 +47,7 @@
 | 锁屏延时清理 | ✅ | 息屏延时强停压名单 |
 | 划卡即停 | 🟡 | 已支持范围选择：仅「任务清理名单」或**全部应用（后台运行白名单/后台保护豁免）**；全局模式连续 2 轮缺席才强停防误杀；仍是轮询「离开最近任务」近似，**按触发源精确区分仍需 recents hook（Xposed）** |
 | 开机自动重放 | ✅ | BOOT/MY_PACKAGE_REPLACED 恢复规则 |
-| 场景（灭屏/亮屏/充电/断电/耳机/蓝牙/解锁/前台App） | 🟡 | 已扩充固定事件触发：灭屏/亮屏/充电/断电/耳机插入·拔出/解锁/蓝牙连接·断开/前台App（接 SCREEN_ON/POWER_DISCONNECTED/HEADSET_PLUG/USER_PRESENT/BT 广播→`CleanupService.runProfiles`）；**官方情景为脚本化规则(JSON+condition DSL，fact 如 btConnectionStateChanged/powerConnected/screenOn)**，完整脚本引擎未做，本版为固定事件枚举；真机验证：新建「亮屏→清理后台」场景，灭屏再亮屏→日志「场景[场景1] 清理后台 8 个」生效（2026-12-13 bd6e7d6b） |
+| 场景（灭屏/亮屏/充电/断电/耳机/蓝牙/解锁/前台App） | 🟡 | 已扩充固定事件触发：灭屏/亮屏/充电/断电/耳机插入·拔出/解锁/蓝牙连接·断开/前台App（接 SCREEN_ON/POWER_DISCONNECTED/HEADSET_PLUG/USER_PRESENT/BT 广播→`CleanupService.runProfiles`）；**官方情景为脚本化规则(JSON+condition DSL，fact 如 btConnectionStateChanged/powerConnected/screenOn)**，完整脚本引擎未做，本版为固定事件枚举；真机验证：新建「亮屏→清理后台」场景，灭屏再亮屏→日志「场景[场景1] 清理后台 8 个」生效（2026-12-13 bd6e7d6b）；**新增最小条件求值**：场景可加附加条件(充电中/未充电/亮屏/灭屏，`Profile.condition` + `CleanupService.conditionMet` 用 BatteryManager/PowerManager 判定)，满足才执行；真机验证：灭屏时「条件=充电中」场景执行(日志「场景[场景1] 清理后台 7 个」)、「条件=未充电」场景跳过(设备充电中，无日志)，测试场景已删 profiles_json=[] |
 | 导入 / 导出 | ✅ | 压名单+设置+场景 JSON |
 | 运行日志 | ✅ | 环形缓冲 |
 
