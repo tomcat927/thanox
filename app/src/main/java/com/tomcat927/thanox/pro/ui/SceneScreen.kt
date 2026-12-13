@@ -168,7 +168,7 @@ fun SceneScreen(onBack: () -> Unit) {
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
                         TriggerChip("蓝牙连接", newTrigger == "bluetooth_connected") { newTrigger = "bluetooth_connected" }
-                        TriggerChip("蓝牙断开", newTrigger = "bluetooth_disconnected") { newTrigger = "bluetooth_disconnected" }
+                        TriggerChip("蓝牙断开", newTrigger == "bluetooth_disconnected") { newTrigger = "bluetooth_disconnected" }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
                         TriggerChip("前台App", newTrigger == "foreground") { newTrigger = "foreground" }
