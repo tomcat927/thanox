@@ -164,7 +164,7 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
             "permnotify" -> "隐私提醒：名单内应用使用敏感权限(相机/录音/定位/通讯录等)时记录提醒（Xposed）"
             "bgrestrict" -> "后台运行限制：名单内应用禁止后台组件(服务/广播/Provider)启动，等效无法后台运行（Xposed）"
             "hideapps" -> "隐匿：名单内应用对其他应用隐藏（不出现在应用列表/查询中）（Xposed）"
-            "notifwake" -> "通知亮屏(按应用)：名单非空时，仅这些应用的通知会点亮屏幕（Xposed）"
+            "notifwake" -> ""   // 官方「通知亮屏」页无 hint（仅使用卡+筛选+列表）
             "freeze" -> "冻结：开启=冻结该应用(pm suspend)，关闭=解冻；此状态随系统持久化，卸载 Thanox 仍保留"
             "protect" -> "后台保护：名单内应用在清理/锁屏时保留（不清理）"
             else -> ""
