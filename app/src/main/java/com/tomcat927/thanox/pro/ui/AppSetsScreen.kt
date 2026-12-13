@@ -52,11 +52,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** 应用集内置预设（只读，展示成员与计数）。 */
+private data class PresetSet(val name: String, val pkgs: Set<String>, val desc: String = "")
+
 @Composable
 fun AppSetsScreen(onBack: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var groups by remember { mutableStateOf<List<AppSet>>(emptyList()) }
+    var allApps by remember { mutableStateOf<List<AppEntry>>(emptyList()) }
     var expanded by remember { mutableStateOf<String?>(null) }
     var pickingFor by remember { mutableStateOf<String?>(null) }
     var showCreate by remember { mutableStateOf(false) }
@@ -64,7 +68,10 @@ fun AppSetsScreen(onBack: () -> Unit) {
     var status by remember { mutableStateOf("") }
 
     fun reload() { groups = AppSets.load() }
-    LaunchedEffect(Unit) { reload() }
+    LaunchedEffect(Unit) {
+        reload()
+        allApps = withContext(Dispatchers.IO) { AppOps.listLaunchable(ctx) }
+    }
 
     if (pickingFor != null) {
         AppPicker(group = pickingFor!!, onBack = { pickingFor = null; reload() })
@@ -84,6 +91,43 @@ fun AppSetsScreen(onBack: () -> Unit) {
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
         if (status.isNotBlank()) Text(status, fontSize = 12.sp, color = Color(0xFF6B5B95),
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
+
+        // 官方「应用集」内置预设集（全部/三方/系统/白名单/已冻结）：带「包含N个应用」+「预设」标签，可展开
+        val allowSet = Prefs.allow().toSet()
+        val freezeSet = Prefs.freeze().toSet()
+        val presets = listOf(
+            PresetSet("全部", allApps.map { it.pkg }.toSet(), "全部可启动应用"),
+            PresetSet("三方", allApps.filter { !it.system }.map { it.pkg }.toSet(), "第三方应用"),
+            PresetSet("系统", allApps.filter { it.system }.map { it.pkg }.toSet(), "系统应用"),
+            PresetSet("白名单", allowSet, "后台运行白名单（免清理）"),
+            PresetSet("已冻结", freezeSet, "智能冻结成员")
+        )
+        presets.forEach { p ->
+            val open = expanded == "preset:${p.name}"
+            Card(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), shape = RoundedCornerShape(18.dp)) {
+                Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                    Row(Modifier.fillMaxWidth().clickable { expanded = if (open) null else "preset:${p.name}" }, verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(p.name, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                                Spacer(Modifier.width(8.dp))
+                                Box(Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xFFE3E6F2)).padding(horizontal = 8.dp, vertical = 2.dp)) {
+                                    Text("预设", fontSize = 11.sp, color = Color(0xFF6B5B95))
+                                }
+                            }
+                            Text("包含${p.pkgs.size}个应用" + if (p.desc.isNotBlank()) " · ${p.desc}" else "", fontSize = 11.sp, color = Color(0xFF9AA0B4))
+                        }
+                        Text(if (open) "▾" else "▸", fontSize = 16.sp, color = Color(0xFF9AA0B4))
+                    }
+                    if (open) {
+                        Spacer(Modifier.size(6.dp))
+                        p.pkgs.take(50).forEach { pkg ->
+                            Text(appLabel(ctx, pkg), fontSize = 13.sp, color = Color(0xFF444A66), modifier = Modifier.padding(vertical = 2.dp))
+                        }
+                    }
+                }
+            }
+        }
 
         if (groups.isEmpty()) {
             Card(Modifier.fillMaxWidth().padding(16.dp), shape = RoundedCornerShape(20.dp)) {
