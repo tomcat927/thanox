@@ -183,6 +183,12 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
                     Switch(checked = master, onCheckedChange = { v ->
                         master = v
                         Features.setEnabled(featKey, v)
+                        // 通知亮屏：主开关需同时写全局 notif_wake(NotifWakeHook.enabled 读取)，否则总开关不生效
+                        if (mode == "notifwake") {
+                            Thread {
+                                Shell.runSu("mkdir -p /data/system/thanox; echo ${if (v) "1" else "0"} > /data/system/thanox/notif_wake; chmod 644 /data/system/thanox/notif_wake")
+                            }.start()
+                        }
                         Stats.log("$title 总开关 -> $v")
                     })
                 }

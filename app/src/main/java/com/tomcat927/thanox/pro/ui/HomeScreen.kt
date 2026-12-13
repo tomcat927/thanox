@@ -118,6 +118,7 @@ fun HomeScreen(onTab: (Int) -> Unit) {
             "boot" -> AppToggleScreen("后台启动", "boot", onBack = { sub = null })
             "clean" -> AppToggleScreen("任务清理", "clean", onBack = { sub = null })
             "recent" -> RecentAppsScreen(onBack = { sub = null }, onViewAll = { sub = null; onTab(1) })
+            "notifwake" -> AppToggleScreen("通知亮屏", "notifwake", onBack = { sub = null })
             "scenes" -> SceneScreen(onBack = { sub = null })
             "protect" -> AppToggleScreen("后台保护", "protect", onBack = { sub = null })
             "applock" -> AppToggleScreen("应用锁", "applock", onBack = { sub = null })
@@ -316,13 +317,7 @@ fun HomeScreen(onTab: (Int) -> Unit) {
                     return@TileGrid
                 }
                 when (label) {
-                    "通知亮屏" -> {
-                        scope.launch {
-                            val v = withContext(Dispatchers.IO) { Shell.runSu("cat /data/system/thanox/notif_wake 2>/dev/null") }
-                            notifW = !(v.trim() == "0")
-                            showNotifW = true
-                        }
-                    }
+                    "通知亮屏" -> sub = "notifwake"
                     "记录器" -> onTab(3)
                     "微信代收" -> sub = "wechat"
                     else -> unsupported(label)
