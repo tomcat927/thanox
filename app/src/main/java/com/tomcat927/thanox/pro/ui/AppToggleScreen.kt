@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -76,6 +78,9 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
     var showInfo by remember { mutableStateOf(false) }
     var showPin by remember { mutableStateOf(false) }
     var pinInput by remember { mutableStateOf("") }
+    var relockScreen by remember { mutableStateOf(Prefs.getBool(Prefs.KEY_APPLOCK_RELOCK_SCREEN, true)) }
+    var relockTask by remember { mutableStateOf(Prefs.getBool(Prefs.KEY_APPLOCK_RELOCK_TASK, true)) }
+    var relockSwitch by remember { mutableStateOf(Prefs.getBool(Prefs.KEY_APPLOCK_RELOCK_SWITCH, true)) }
     var searchMode by remember { mutableStateOf(false) }
     var typeFilter by remember { mutableStateOf(if (mode == "protect") "全部" else "三方") }
     var sortBy by remember { mutableStateOf("默认") }
@@ -318,13 +323,27 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
                 onDismissRequest = { showPin = false },
                 title = { Text("应用锁设置") },
                 text = {
-                    Column {
-                        Text("修改解锁密码（默认 1234）", fontSize = 12.sp, color = Color(0xFF9AA0B4))
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        Text("验证方式：图案（PIN）", fontSize = 13.sp)
+                        Spacer(Modifier.size(8.dp))
+                        Text("设置图案（解锁密码，默认 1234）", fontSize = 12.sp, color = Color(0xFF9AA0B4))
                         OutlinedTextField(
                             value = pinInput, onValueChange = { pinInput = it },
                             label = { Text("新密码") }, singleLine = true,
-                            modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
+                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
                         )
+                        Spacer(Modifier.size(12.dp))
+                        SettingToggle("锁屏后重新验证", "屏幕锁定后，已解锁的应用将被重新加锁", relockScreen) {
+                            relockScreen = it; Prefs.putBool(Prefs.KEY_APPLOCK_RELOCK_SCREEN, it)
+                        }
+                        SettingToggle("任务移除重新验证", "应用任务从最近任务被清理后重新加锁", relockTask) {
+                            relockTask = it; Prefs.putBool(Prefs.KEY_APPLOCK_RELOCK_TASK, it)
+                        }
+                        SettingToggle("应用切换重新验证", "已解锁的应用回到后台后重新加锁", relockSwitch) {
+                            relockSwitch = it; Prefs.putBool(Prefs.KEY_APPLOCK_RELOCK_SWITCH, it)
+                        }
+                        Text("隐藏图案轨迹：本版为 PIN，输入始终隐藏", fontSize = 11.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(top = 8.dp))
+                        Text("组件白名单：组件级白名单本版暂不支持（禁用）", fontSize = 11.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(top = 2.dp))
                     }
                 },
                 confirmButton = {
@@ -340,6 +359,17 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
                 dismissButton = { TextButton(onClick = { showPin = false }) { Text("取消") } }
             )
         }
+    }
+}
+
+@Composable
+private fun SettingToggle(title: String, desc: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(end = 8.dp)) {
+            Text(title, fontSize = 14.sp)
+            Text(desc, fontSize = 11.sp, color = Color(0xFF9AA0B4))
+        }
+        Switch(checked = checked, onCheckedChange = onChange)
     }
 }
 

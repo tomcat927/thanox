@@ -132,6 +132,8 @@ class CleanupService : Service() {
     // ---- 锁屏延时清理 ----
     private fun onScreenOff() {
         runProfiles("screen_off")
+        // 应用锁·锁屏后重新验证：清除所有免锁宽限时间戳
+        if (Prefs.getBool(Prefs.KEY_APPLOCK_RELOCK_SCREEN, true)) Prefs.clearApplockUnlocks()
         if (!Prefs.getBool(Prefs.KEY_LOCK_ENABLED, false)) return
         val minutes = Prefs.getInt(Prefs.KEY_LOCK_DELAY, 5).coerceIn(1, 120)
         cancelPending()
@@ -159,6 +161,7 @@ class CleanupService : Service() {
             // 划卡即停检测：knownRecents=上一轮已知在最近任务的包；missing=连续缺席计数（防误杀）
             var knownRecents = emptySet<String>()
             val missing = HashMap<String, Int>()
+            var prevRecentsLock = emptySet<String>()
             var lastFg = ""
             while (isActive) {
                 try {
@@ -196,8 +199,21 @@ class CleanupService : Service() {
                         missing.clear()
                     }
 
+                    // 应用锁·任务移除重新验证：被锁应用从最近任务消失 → 清除其免锁宽限
+                    if (Prefs.getBool(Prefs.KEY_APPLOCK_RELOCK_TASK, true)) {
+                        val rec = Recents.packages()
+                        for (gone in prevRecentsLock - rec) if (Prefs.applockLocal().contains(gone)) Prefs.clearApplockUnlock(gone)
+                        prevRecentsLock = rec
+                    } else {
+                        prevRecentsLock = emptySet()
+                    }
+
                     val fg = Recents.foregroundPkg()
                     if (fg.isNotBlank() && fg != lastFg) {
+                        // 应用锁·应用切换重新验证：已解锁应用回到后台 → 清除其免锁宽限
+                        if (Prefs.getBool(Prefs.KEY_APPLOCK_RELOCK_SWITCH, true) && lastFg.isNotBlank() && Prefs.applockLocal().contains(lastFg)) {
+                            Prefs.clearApplockUnlock(lastFg)
+                        }
                         lastFg = fg
                         runProfilesForeground(fg)
                         maybeLock(fg)

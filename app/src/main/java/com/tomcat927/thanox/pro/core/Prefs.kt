@@ -29,6 +29,9 @@ object Prefs {
     const val KEY_APPSETS = "appsets_json"           // 应用集（分组）
     const val KEY_APPLOCK_PIN = "applock_pin"        // 应用锁 PIN（默认 1234）
     const val KEY_APPLOCK_LOCAL = "applock_local"    // 应用锁本地名单（供前台服务判断）
+    const val KEY_APPLOCK_RELOCK_SCREEN = "applock_relock_screen"   // 锁屏后重新验证（默认开）
+    const val KEY_APPLOCK_RELOCK_TASK = "applock_relock_task"       // 任务移除重新验证（默认开）
+    const val KEY_APPLOCK_RELOCK_SWITCH = "applock_relock_switch"   // 应用切换重新验证（默认开）
     const val KEY_WECHAT_LOG = "wechat_notif_log"    // 微信代收：监听到的通知记录
     const val KEY_FREEZE = "freeze_pkgs"             // 冻结名单（智能冻结列表回显）
     const val KEY_FREEZE_WARN_ACK = "freeze_warn_ack"  // 智能冻结：持久化警告是否已确认（首次进入提示一次）
@@ -82,6 +85,16 @@ object Prefs {
     fun setTaskClean(s: Set<String>) {
         sp.edit().putStringSet(KEY_TASK_CLEAN, s.toHashSet()).apply()
     }
+
+    /** 清除所有应用锁的"免锁宽限"时间戳（锁屏后重新验证）。 */
+    fun clearApplockUnlocks() {
+        val e = sp.edit()
+        for (k in sp.all.keys) if (k.startsWith("applock_unlock_")) e.remove(k)
+        e.apply()
+    }
+
+    /** 清除某应用的免锁宽限时间戳（任务移除/应用切换重新验证）。 */
+    fun clearApplockUnlock(pkg: String) { sp.edit().remove("applock_unlock_$pkg").apply() }
 
     /** 策略模板策略集合（allow_bg/task_clean/freeze/bgrestrict）。 */
     fun templateFlags(): Set<String> =
