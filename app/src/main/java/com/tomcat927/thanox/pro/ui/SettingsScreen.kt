@@ -502,6 +502,16 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                     Text("纯 GitHub Actions 构建 · 无本地 Android 环境", fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                NavItem(Icons.Filled.Flag, "群组", "加入交流群（GitHub Discussions）") {
+                    try {
+                        ctx.startActivity(
+                            Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/tomcat927/thanox/discussions"))
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    } catch (_: Throwable) {
+                        copyToClipboard(ctx, "https://github.com/tomcat927/thanox/discussions"); toast = "已复制群组地址"
+                    }
+                }
                 NavItem(Icons.Filled.Info, "开放源代码许可", "第三方开源组件许可（Apache-2.0 等）") { showLicenses = true }
                 NavItem(Icons.Filled.Flag, "GitHub 仓库", "github.com/tomcat927/thanox") {
                     copyToClipboard(ctx, "https://github.com/tomcat927/thanox"); toast = "已复制仓库地址"
@@ -544,7 +554,7 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                         "2. 首页「一键加速」清理后台第三方进程。\n" +
                         "3. 「后台运行」开关=加入白名单（允许后台/免清理）；「任务清理」=划卡后清其后台。\n" +
                         "4. 应用详情可对单个应用设后台/冻结/停用。\n" +
-                        "5. 隐匿/应用稳定性维护/模板等需 Xposed 的能力本版不支持。"
+                        "5. 隐匿/应用稳定性维护等需 Xposed 的能力本版不支持；策略模板（启用自动配置）已支持最小可用。"
                 )
             },
             confirmButton = { TextButton(onClick = { showGuide = false }) { Text("知道了") } }
