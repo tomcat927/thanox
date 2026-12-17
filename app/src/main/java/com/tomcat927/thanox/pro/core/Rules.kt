@@ -60,6 +60,14 @@ object Rules {
         return done.joinToString("+").ifBlank { "无动作" }
     }
 
+    /** 写入 /data/system/thanox 下的名单文件（每行一个条目）。 */
+    fun setFileList(path: String, pkgs: Collection<String>) {
+        val sb = StringBuilder("mkdir -p /data/system/thanox; : > ").append(path).append("; ")
+        for (p in pkgs) sb.append("echo ").append(p).append(" >> ").append(path).append("; ")
+        sb.append("chmod 644 ").append(path)
+        Shell.runSu(sb.toString())
+    }
+
     /** 清理全部后台第三方应用（排除前台/自身/白名单）。 */
     fun killAll(): Int = cleanBackground()
 

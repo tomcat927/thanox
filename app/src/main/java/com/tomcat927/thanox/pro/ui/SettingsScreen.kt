@@ -64,6 +64,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tomcat927.thanox.pro.core.Backup
+import com.tomcat927.thanox.pro.core.OfficialImport
 import com.tomcat927.thanox.pro.core.Prefs
 import com.tomcat927.thanox.pro.core.Rules
 import com.tomcat927.thanox.pro.core.Shell
@@ -190,6 +191,7 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
     var gw by remember { mutableStateOf(Prefs.getBool(Prefs.KEY_GLOBAL_WHITELIST, true)) }
     var showGuide by remember { mutableStateOf(false) }
     var toast by remember { mutableStateOf("") }
+    var importMsg by remember { mutableStateOf("") }
     var hookCounts by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
     var settingsSub by remember { mutableStateOf<String?>(null) }
     var showLicenses by remember { mutableStateOf(false) }
@@ -206,6 +208,14 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                 val text = Stats.recent().joinToString("\n") { fmt.format(Date(it.first)) + "  " + it.second }
                 ctx.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) }
             } catch (_: Throwable) {}
+        }
+    }
+
+    val officialImportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            updateScope.launch {
+                importMsg = withContext(Dispatchers.IO) { OfficialImport.import(ctx, uri) }
+            }
         }
     }
 
@@ -516,6 +526,11 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                 NavItem(Icons.Filled.Flag, "GitHub 仓库", "github.com/tomcat927/thanox") {
                     copyToClipboard(ctx, "https://github.com/tomcat927/thanox"); toast = "已复制仓库地址"
                 }
+                NavItem(Icons.Filled.SettingsBackupRestore, "从官方备份导入(ZIP)", "选择官方 Thanox 备份包，解析并导入各功能名单") {
+                    officialImportLauncher.launch(arrayOf("*/*"))
+                }
+                if (importMsg.isNotBlank()) Text("导入结果：$importMsg", fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(vertical = 6.dp))
                 if (toast.isNotBlank()) Text(toast, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(bottom = 6.dp))
             }
