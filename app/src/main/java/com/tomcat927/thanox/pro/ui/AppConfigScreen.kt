@@ -110,9 +110,9 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
             inTaskClean = Prefs.taskClean().contains(pkg)
             inBootAllow = !Rules.bootBlocked().contains(pkg)
             inFreeze = Prefs.freeze().contains(pkg)
-            inWatch = try { Shell.runSu("grep -qxF '$pkg' /data/system/thanox/watch_apps 2>/dev/null && echo 1 || echo 0").contains("1") } catch (_: Throwable) { false }
-            inHide = try { Shell.runSu("grep -qxF '$pkg' /data/system/thanox/hide_apps 2>/dev/null && echo 1 || echo 0").contains("1") } catch (_: Throwable) { false }
-            inNotifWake = try { Shell.runSu("grep -qxF '$pkg' /data/system/thanox/notif_wake_apps 2>/dev/null && echo 1 || echo 0").contains("1") } catch (_: Throwable) { false }
+            inWatch = try { Shell.exec("grep -qxF '$pkg' /data/system/thanox/watch_apps 2>/dev/null && echo 1 || echo 0").contains("1") } catch (_: Throwable) { false }
+            inHide = try { Shell.exec("grep -qxF '$pkg' /data/system/thanox/hide_apps 2>/dev/null && echo 1 || echo 0").contains("1") } catch (_: Throwable) { false }
+            inNotifWake = try { Shell.exec("grep -qxF '$pkg' /data/system/thanox/notif_wake_apps 2>/dev/null && echo 1 || echo 0").contains("1") } catch (_: Throwable) { false }
         }
     }
     LaunchedEffect(pkg) { refresh() }
@@ -204,8 +204,8 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
         Item("隐匿", if (inHide) "已隐藏（对其他应用不可见；Xposed）" else "未设置", inHide) { v ->
             scope.launch {
                 withContext(Dispatchers.IO) {
-                    if (v) Shell.runSu("mkdir -p /data/system/thanox; touch /data/system/thanox/hide_apps; grep -qxF '$pkg' /data/system/thanox/hide_apps || echo $pkg >> /data/system/thanox/hide_apps; chmod 644 /data/system/thanox/hide_apps")
-                    else Shell.runSu("touch /data/system/thanox/hide_apps; grep -vxF '$pkg' /data/system/thanox/hide_apps > /data/system/thanox/hide_apps.tmp 2>/dev/null; mv /data/system/thanox/hide_apps.tmp /data/system/thanox/hide_apps; chmod 644 /data/system/thanox/hide_apps")
+                    if (v) Shell.exec("mkdir -p /data/system/thanox; touch /data/system/thanox/hide_apps; grep -qxF '$pkg' /data/system/thanox/hide_apps || echo $pkg >> /data/system/thanox/hide_apps; chmod 644 /data/system/thanox/hide_apps")
+                    else Shell.exec("touch /data/system/thanox/hide_apps; grep -vxF '$pkg' /data/system/thanox/hide_apps > /data/system/thanox/hide_apps.tmp 2>/dev/null; mv /data/system/thanox/hide_apps.tmp /data/system/thanox/hide_apps; chmod 644 /data/system/thanox/hide_apps")
                 }
                 inHide = v; Stats.log("详情 隐匿 ${pkg} -> $v"); status = "隐匿 -> $v"
             }
@@ -213,8 +213,8 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
         Item("受监视的应用", "应用使用某些权限(相机/定位/通讯录等)时发出提醒（Xposed）", inWatch) { v ->
             scope.launch {
                 withContext(Dispatchers.IO) {
-                    if (v) Shell.runSu("mkdir -p /data/system/thanox; touch /data/system/thanox/watch_apps; grep -qxF '$pkg' /data/system/thanox/watch_apps || echo $pkg >> /data/system/thanox/watch_apps; chmod 644 /data/system/thanox/watch_apps")
-                    else Shell.runSu("touch /data/system/thanox/watch_apps; grep -vxF '$pkg' /data/system/thanox/watch_apps > /data/system/thanox/watch_apps.tmp 2>/dev/null; mv /data/system/thanox/watch_apps.tmp /data/system/thanox/watch_apps; chmod 644 /data/system/thanox/watch_apps")
+                    if (v) Shell.exec("mkdir -p /data/system/thanox; touch /data/system/thanox/watch_apps; grep -qxF '$pkg' /data/system/thanox/watch_apps || echo $pkg >> /data/system/thanox/watch_apps; chmod 644 /data/system/thanox/watch_apps")
+                    else Shell.exec("touch /data/system/thanox/watch_apps; grep -vxF '$pkg' /data/system/thanox/watch_apps > /data/system/thanox/watch_apps.tmp 2>/dev/null; mv /data/system/thanox/watch_apps.tmp /data/system/thanox/watch_apps; chmod 644 /data/system/thanox/watch_apps")
                 }
                 inWatch = v
                 Stats.log("详情 受监视 ${pkg} -> $v"); status = "受监视 -> $v"
@@ -223,8 +223,8 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
         Item("通知亮屏", "", inNotifWake) { v ->
             scope.launch {
                 withContext(Dispatchers.IO) {
-                    if (v) Shell.runSu("mkdir -p /data/system/thanox; touch /data/system/thanox/notif_wake_apps; grep -qxF '$pkg' /data/system/thanox/notif_wake_apps || echo $pkg >> /data/system/thanox/notif_wake_apps; chmod 644 /data/system/thanox/notif_wake_apps")
-                    else Shell.runSu("touch /data/system/thanox/notif_wake_apps; grep -vxF '$pkg' /data/system/thanox/notif_wake_apps > /data/system/thanox/notif_wake_apps.tmp 2>/dev/null; mv /data/system/thanox/notif_wake_apps.tmp /data/system/thanox/notif_wake_apps; chmod 644 /data/system/thanox/notif_wake_apps")
+                    if (v) Shell.exec("mkdir -p /data/system/thanox; touch /data/system/thanox/notif_wake_apps; grep -qxF '$pkg' /data/system/thanox/notif_wake_apps || echo $pkg >> /data/system/thanox/notif_wake_apps; chmod 644 /data/system/thanox/notif_wake_apps")
+                    else Shell.exec("touch /data/system/thanox/notif_wake_apps; grep -vxF '$pkg' /data/system/thanox/notif_wake_apps > /data/system/thanox/notif_wake_apps.tmp 2>/dev/null; mv /data/system/thanox/notif_wake_apps.tmp /data/system/thanox/notif_wake_apps; chmod 644 /data/system/thanox/notif_wake_apps")
                 }
                 inNotifWake = v; Stats.log("详情 通知亮屏 ${pkg} -> $v"); status = "通知亮屏 -> $v"
             }

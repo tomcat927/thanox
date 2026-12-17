@@ -107,15 +107,15 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
                 "protect" -> Prefs.protect()
                 "logger" -> Prefs.logger()
                 "applock" -> Prefs.applockLocal()
-                "wakelock" -> Shell.runSu("cat /data/system/thanox/wakelock_block 2>/dev/null")
+                "wakelock" -> Shell.exec("cat /data/system/thanox/wakelock_block 2>/dev/null")
                     .lineSequence().map { it.trim() }.filter { it.isNotBlank() && !it.startsWith("(") }.toHashSet()
-                "permnotify" -> Shell.runSu("cat /data/system/thanox/perm_notify 2>/dev/null")
+                "permnotify" -> Shell.exec("cat /data/system/thanox/perm_notify 2>/dev/null")
                     .lineSequence().map { it.trim() }.filter { it.isNotBlank() && !it.startsWith("(") }.toHashSet()
-                "bgrestrict" -> Shell.runSu("cat /data/system/thanox/bg_restrict 2>/dev/null")
+                "bgrestrict" -> Shell.exec("cat /data/system/thanox/bg_restrict 2>/dev/null")
                     .lineSequence().map { it.trim() }.filter { it.isNotBlank() && !it.startsWith("(") }.toHashSet()
-                "hideapps" -> Shell.runSu("cat /data/system/thanox/hide_apps 2>/dev/null")
+                "hideapps" -> Shell.exec("cat /data/system/thanox/hide_apps 2>/dev/null")
                     .lineSequence().map { it.trim() }.filter { it.isNotBlank() && !it.startsWith("(") }.toHashSet()
-                "notifwake" -> Shell.runSu("cat /data/system/thanox/notif_wake_apps 2>/dev/null")
+                "notifwake" -> Shell.exec("cat /data/system/thanox/notif_wake_apps 2>/dev/null")
                     .lineSequence().map { it.trim() }.filter { it.isNotBlank() && !it.startsWith("(") }.toHashSet()
                 else -> mutableSetOf<String>()
             }
@@ -194,7 +194,7 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
                         // 通知亮屏：主开关需同时写全局 notif_wake(NotifWakeHook.enabled 读取)，否则总开关不生效
                         if (mode == "notifwake") {
                             Thread {
-                                Shell.runSu("mkdir -p /data/system/thanox; echo ${if (v) "1" else "0"} > /data/system/thanox/notif_wake; chmod 644 /data/system/thanox/notif_wake")
+                                Shell.exec("mkdir -p /data/system/thanox; echo ${if (v) "1" else "0"} > /data/system/thanox/notif_wake; chmod 644 /data/system/thanox/notif_wake")
                             }.start()
                         }
                         Stats.log("$title 总开关 -> $v")
@@ -260,7 +260,7 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
                                         for (p in finalOn) append("echo ").append(p).append(" >> /data/system/thanox/applock_block; ")
                                         append("chmod 644 /data/system/thanox/applock_block")
                                     }
-                                    Shell.runSu(cmd)
+                                    Shell.exec(cmd)
                                 } else if (mode == "wakelock") {
                                     val finalOn = states.filter { it.value }.keys
                                     val cmd = buildString {
@@ -268,7 +268,7 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
                                         for (p in finalOn) append("echo ").append(p).append(" >> /data/system/thanox/wakelock_block; ")
                                         append("chmod 644 /data/system/thanox/wakelock_block")
                                     }
-                                    Shell.runSu(cmd)
+                                    Shell.exec(cmd)
                                 } else if (mode == "permnotify") {
                                     val finalOn = states.filter { it.value }.keys
                                     val cmd = buildString {
@@ -276,7 +276,7 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
                                         for (p in finalOn) append("echo ").append(p).append(" >> /data/system/thanox/perm_notify; ")
                                         append("chmod 644 /data/system/thanox/perm_notify")
                                     }
-                                    Shell.runSu(cmd)
+                                    Shell.exec(cmd)
                                 } else if (mode == "bgrestrict") {
                                     val finalOn = states.filter { it.value }.keys
                                     val cmd = buildString {
@@ -284,7 +284,7 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
                                         for (p in finalOn) append("echo ").append(p).append(" >> /data/system/thanox/bg_restrict; ")
                                         append("chmod 644 /data/system/thanox/bg_restrict")
                                     }
-                                    Shell.runSu(cmd)
+                                    Shell.exec(cmd)
                                 } else if (mode == "hideapps") {
                                     val finalOn = states.filter { it.value }.keys
                                     val cmd = buildString {
@@ -292,7 +292,7 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
                                         for (p in finalOn) append("echo ").append(p).append(" >> /data/system/thanox/hide_apps; ")
                                         append("chmod 644 /data/system/thanox/hide_apps")
                                     }
-                                    Shell.runSu(cmd)
+                                    Shell.exec(cmd)
                                 } else if (mode == "protect") {
                                     val s = Prefs.protect(); if (v) s.add(a.pkg) else s.remove(a.pkg); Prefs.setProtect(s)
                                 } else if (mode == "logger") {
@@ -304,7 +304,7 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
                                         for (p in finalOn) append("echo ").append(p).append(" >> /data/system/thanox/notif_wake_apps; ")
                                         append("chmod 644 /data/system/thanox/notif_wake_apps")
                                     }
-                                    Shell.runSu(cmd)
+                                    Shell.exec(cmd)
                                 }
                             }
                             Stats.log("$title ${a.pkg} -> ${if (v) "开" else "关"}")

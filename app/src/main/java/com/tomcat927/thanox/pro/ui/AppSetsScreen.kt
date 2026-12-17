@@ -338,7 +338,7 @@ private fun applyXposedList(file: String, pkgs: Collection<String>) {
         sb.append("grep -qxF '").append(p).append("' ").append(file).append(" || echo ").append(p).append(" >> ").append(file).append("; ")
     }
     sb.append("chmod 644 ").append(file)
-    Shell.runSu(sb.toString())
+    Shell.exec(sb.toString())
 }
 
 @Composable
