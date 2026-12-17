@@ -106,6 +106,10 @@ fun AutomationScreen() {
     var keepAudio by remember { mutableStateOf(Prefs.getBool(Prefs.KEY_RUN_KEEP_AUDIO, false)) }
     var profiles by remember { mutableStateOf(Profiles.load()) }
     var apps by remember { mutableStateOf<List<AppEntry>>(emptyList()) }
+    var lockKillOn by remember { mutableStateOf(Prefs.getBool(Prefs.KEY_LOCK_KILL_ENABLED, false)) }
+    var lockKillSec by remember { mutableStateOf(Prefs.getInt(Prefs.KEY_LOCK_KILL_DELAY_SEC, 4)) }
+    var lockKillSet by remember { mutableStateOf(Prefs.lockKill().toSet()) }
+    var lockKillPick by remember { mutableStateOf(false) }
     var editorOpen by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Profile?>(null) }
 
@@ -188,6 +192,28 @@ fun AutomationScreen() {
             }
         }
 
+        Card {
+            Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                SwitchRow("锁屏后停止指定名单", "息屏 N 秒后停止(force-stop)名单内应用；再打开会正常重启；白名单/后台保护豁免", lockKillOn) { v ->
+                    lockKillOn = v
+                    Prefs.putBool(Prefs.KEY_LOCK_KILL_ENABLED, v)
+                    if (v) ensureService()
+                }
+                if (lockKillOn) {
+                    Text("锁屏后延时：$lockKillSec 秒", fontSize = 14.sp)
+                    Slider(
+                        value = lockKillSec.toFloat(),
+                        onValueChange = { lockKillSec = it.toInt().coerceIn(1, 60); Prefs.putInt(Prefs.KEY_LOCK_KILL_DELAY_SEC, lockKillSec) },
+                        valueRange = 1f..60f
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("名单：${lockKillSet.size} 个应用", fontSize = 14.sp, modifier = Modifier.weight(1f))
+                        Button(onClick = { lockKillPick = true }) { Text("选择应用") }
+                    }
+                }
+            }
+        }
+
         Button(
             onClick = {
                 scope.launch {
@@ -229,6 +255,15 @@ fun AutomationScreen() {
         }
         Button(onClick = { editing = null; editorOpen = true }, modifier = Modifier.fillMaxWidth()) { Text("添加场景") }
         Spacer(Modifier.height(4.dp))
+    }
+
+    if (lockKillPick) {
+        AppPicker(
+            apps = apps,
+            initial = lockKillSet,
+            onDismiss = { lockKillPick = false },
+            onConfirm = { sel -> lockKillSet = sel; Prefs.setLockKill(sel); lockKillPick = false }
+        )
     }
 
     if (editorOpen) {

@@ -42,6 +42,7 @@ class CleanupService : Service() {
 
     private val main = Handler(Looper.getMainLooper())
     private var pending: Runnable? = null
+    private var pendingKill: Runnable? = null
     private var scope: CoroutineScope? = null
 
     // 第三方应用集合缓存（全局划卡即停用，60s 刷新一次）
@@ -123,6 +124,7 @@ class CleanupService : Service() {
         try { unregisterReceiver(sysReceiver) } catch (_: Throwable) {}
         try { unregisterReceiver(pkgAddedReceiver) } catch (_: Throwable) {}
         cancelPending()
+        cancelPendingKill()
         scope?.cancel()
         scope = null
         Stats.log("守护服务已停止")
@@ -134,6 +136,28 @@ class CleanupService : Service() {
         runProfiles("screen_off")
         // 应用锁·锁屏后重新验证：清除所有免锁宽限时间戳
         if (Prefs.getBool(Prefs.KEY_APPLOCK_RELOCK_SCREEN, true)) Prefs.clearApplockUnlocks()
+        // 锁屏后停止指定名单（秒级 force-stop；应用再次打开会正常重启，等同 Hail su_stop 的临时效果）
+        if (Prefs.getBool(Prefs.KEY_LOCK_KILL_ENABLED, false)) {
+            val list = Prefs.lockKill()
+            if (list.isNotEmpty()) {
+                val sec = Prefs.getInt(Prefs.KEY_LOCK_KILL_DELAY_SEC, 4).coerceIn(1, 300)
+                cancelPendingKill()
+                val r = Runnable {
+                    scope?.launch {
+                        val allow = Prefs.allow(); val prot = Prefs.protect()
+                        var n = 0
+                        for (p in list) {
+                            if (p == packageName || allow.contains(p) || prot.contains(p)) continue
+                            Shell.exec("am force-stop $p"); n++
+                        }
+                        Stats.log("锁屏停止名单：$n 个（${sec} 秒后）")
+                    }
+                }
+                pendingKill = r
+                main.postDelayed(r, sec * 1000L)
+                Stats.log("息屏：${sec} 秒后停止名单 ${list.size} 个")
+            }
+        }
         if (!Prefs.getBool(Prefs.KEY_LOCK_ENABLED, false)) return
         val minutes = Prefs.getInt(Prefs.KEY_LOCK_DELAY, 5).coerceIn(1, 120)
         cancelPending()
@@ -148,11 +172,17 @@ class CleanupService : Service() {
     private fun onScreenOn() {
         if (pending != null) Stats.log("亮屏：取消锁屏清理计时")
         cancelPending()
+        cancelPendingKill()
     }
 
     private fun cancelPending() {
         pending?.let { main.removeCallbacks(it) }
         pending = null
+    }
+
+    private fun cancelPendingKill() {
+        pendingKill?.let { main.removeCallbacks(it) }
+        pendingKill = null
     }
 
     // ---- 划卡即停 / 前台场景轮询 ----

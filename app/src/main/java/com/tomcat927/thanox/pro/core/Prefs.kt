@@ -46,6 +46,9 @@ object Prefs {
     const val KEY_RUN_SHOW_NOTIF = "run_show_notif"    // 后台运行策略：清理时显示通知
     const val KEY_RUN_KEEP_AUDIO = "run_keep_audio"    // 后台运行策略：不清理正在播放音频的应用
     const val KEY_PROTECT = "protect_pkgs"             // 后台保护名单（清理/锁屏时保留）
+    const val KEY_LOCK_KILL_PKGS = "lock_kill_pkgs"    // 锁屏后停止名单（秒级 force-stop）
+    const val KEY_LOCK_KILL_ENABLED = "lock_kill_enabled" // 锁屏后停止指定名单开关
+    const val KEY_LOCK_KILL_DELAY_SEC = "lock_kill_delay_sec" // 锁屏后停止延时(秒)
     const val KEY_OPENAPP_ASK = "openapp_ask"          // 打开其他应用：询问名单（跨应用启动控制，默认允许）
     const val KEY_AUTO_CONFIG = "auto_config_enabled"        // 策略：启用自动配置（新装 App 套用模板）
     const val KEY_TEMPLATE_NOTIFY = "template_notify_enabled" // 策略：自动配置模板后显示通知
@@ -111,6 +114,12 @@ object Prefs {
     fun setBootAllow(s: Set<String>) {
         sp.edit().putStringSet(KEY_BOOT_ALLOW, s.toHashSet()).apply()
     }
+
+    /** 锁屏后停止名单（可变副本）：息屏 N 秒后 force-stop 这些应用。 */
+    fun lockKill(): MutableSet<String> =
+        (sp.getStringSet(KEY_LOCK_KILL_PKGS, emptySet()) ?: emptySet()).toMutableSet()
+
+    fun setLockKill(s: Set<String>) { sp.edit().putStringSet(KEY_LOCK_KILL_PKGS, s.toHashSet()).apply() }
 
     /** 记录器名单（可变副本）：记录这些应用的前台活动。 */
     fun logger(): MutableSet<String> =
