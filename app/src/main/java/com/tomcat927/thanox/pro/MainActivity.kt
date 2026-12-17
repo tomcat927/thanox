@@ -14,6 +14,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import com.tomcat927.thanox.pro.core.AppOps
 import com.tomcat927.thanox.pro.core.Prefs
 import com.tomcat927.thanox.pro.core.UpdateDownloadManager
 import com.tomcat927.thanox.pro.core.UpdateManager
@@ -23,6 +24,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Prefs.init(this)
+        sanitizeProtectedLists()
         maybeRequestNotif()
         if (intent?.getBooleanExtra("install_update", false) == true) {
             val f = UpdateDownloadManager.canonicalApk(this)
@@ -41,6 +43,27 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         UpdateManager.resumePendingInstall(this)
+    }
+
+    /** 全局白名单：把系统/核心/自身应用从本地各名单移除，避免误伤系统应用。 */
+    private fun sanitizeProtectedLists() {
+        if (!Prefs.getBool(Prefs.KEY_GLOBAL_WHITELIST, true)) return
+        Thread {
+            try {
+                val prot = AppOps.systemProtected(this)
+                fun clean(get: () -> MutableSet<String>, set: (Set<String>) -> Unit) {
+                    val s = get()
+                    val n = s.filterNot { it in prot }.toHashSet()
+                    if (n.size != s.size) set(n)
+                }
+                clean(Prefs::allow, Prefs::setAllow)
+                clean(Prefs::protect, Prefs::setProtect)
+                clean(Prefs::taskClean, Prefs::setTaskClean)
+                clean(Prefs::freeze, Prefs::setFreeze)
+                clean(Prefs::applockLocal, Prefs::setApplockLocal)
+            } catch (_: Throwable) {
+            }
+        }.start()
     }
 
     private fun maybeRequestNotif() {

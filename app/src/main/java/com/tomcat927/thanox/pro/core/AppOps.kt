@@ -26,6 +26,16 @@ object AppOps {
     fun canDisable(pkg: String): Boolean =
         !(Prefs.getBool(Prefs.KEY_GLOBAL_WHITELIST, true) && guard.contains(pkg))
 
+    /** 全局白名单保护集：系统应用(FLAG_SYSTEM) + 核心 guard + 自身。用于限制名单/清理/冻结时豁免系统应用。 */
+    fun systemProtected(ctx: Context): Set<String> {
+        val sys = try {
+            ctx.packageManager.getInstalledApplications(0)
+                .filter { (it.flags and ApplicationInfo.FLAG_SYSTEM) != 0 }
+                .map { it.packageName }.toSet()
+        } catch (_: Throwable) { emptySet() }
+        return sys + guard + ctx.packageName
+    }
+
     fun listLaunchable(context: Context): List<AppEntry> {
         val pm = context.packageManager
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)

@@ -48,37 +48,37 @@ object OfficialImport {
         }
 
         val sb = StringBuilder()
-        val self = ctx.packageName
+        val prot = try { AppOps.systemProtected(ctx) } catch (_: Throwable) { setOf(ctx.packageName) }
         fun file(name: String): List<String> = entries[name]?.let { setValues(it) } ?: emptyList()
 
-        val bg = pkgs(file("bg_restrict_pkgs.xml")) - self
+        val bg = pkgs(file("bg_restrict_pkgs.xml")) - prot
         if (bg.isNotEmpty()) { Rules.setFileList("/data/system/thanox/bg_restrict", bg); sb.append("后台限制 ${bg.size}；") }
 
-        val tclean = pkgs(file("clean_up_on_task_removed_pkgs.xml")) - self
+        val tclean = pkgs(file("clean_up_on_task_removed_pkgs.xml")) - prot
         if (tclean.isNotEmpty()) { Prefs.setTaskClean(tclean); sb.append("任务清理 ${tclean.size}；") }
 
-        val start = pkgs(file("start_blocking_pkgs.xml")) - self
+        val start = pkgs(file("start_blocking_pkgs.xml")) - prot
         if (start.isNotEmpty()) { Rules.setBootBlocked(start); sb.append("自启拦截 ${start.size}；") }
 
         val wl = file("blocked_wakelocks.xml").mapNotNull {
             val p = it.substringBefore("-")
             if (pkgRe.matches(p)) p else null
-        }.toSet() - self
+        }.toSet() - prot
         if (wl.isNotEmpty()) { Rules.setFileList("/data/system/thanox/wakelock_block", wl); sb.append("唤醒锁 ${wl.size}；") }
 
-        val perm = pkgs(file("op_reminding_pkgs.xml")) - self
+        val perm = pkgs(file("op_reminding_pkgs.xml")) - prot
         if (perm.isNotEmpty()) { Rules.setFileList("/data/system/thanox/perm_notify", perm); sb.append("权限提醒 ${perm.size}；") }
 
-        val nw = pkgs(file("screen_on_notification_pkgs.xml")) - self
+        val nw = pkgs(file("screen_on_notification_pkgs.xml")) - prot
         if (nw.isNotEmpty()) { Rules.setFileList("/data/system/thanox/notif_wake_apps", nw); sb.append("通知亮屏 ${nw.size}；") }
 
-        val fz = pkgs(file("smart_freeze_pkgs.xml")) - self
+        val fz = pkgs(file("smart_freeze_pkgs.xml")) - prot
         if (fz.isNotEmpty()) {
             for (p in fz) AppOps.suspendApp(p)
             val f = Prefs.freeze(); f.addAll(fz); Prefs.setFreeze(f); sb.append("冻结 ${fz.size}；")
         }
 
-        val lock = pkgs(file("app_lock_pkgs.xml")) - self
+        val lock = pkgs(file("app_lock_pkgs.xml")) - prot
         if (lock.isNotEmpty()) {
             val l = Prefs.applockLocal(); l.addAll(lock); Prefs.setApplockLocal(l)
             Rules.setFileList("/data/system/thanox/applock_block", lock)
