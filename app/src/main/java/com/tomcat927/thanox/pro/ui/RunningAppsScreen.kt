@@ -24,6 +24,8 @@ import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -190,69 +192,45 @@ private fun ProcRow(ctx: android.content.Context, a: ProcApp, onClick: () -> Uni
     }
 }
 
-/** 应用运行状态详情（对齐官方 RunningAppStateDetailsActivity）：进程(id/内存) + 服务列表 + 停止。 */
+/** 应用运行状态详情（对齐官方 RunningAppStateDetailsActivity）：按进程分卡片 — 进程(id/内存/CPU)+进程名+运行中 + N个服务(短名/由应用启动·已运行/完整组件名) + 停止；右上 ⚙ 进应用配置页。 */
 @Composable
 private fun ProcDetailScreen(pkg: String, label: String, onBack: () -> Unit) {
+    val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    var procs by remember { mutableStateOf<List<Triple<Int, Long, String>>>(emptyList()) }
-    var services by remember { mutableStateOf<List<String>>(emptyList()) }
+    var groups by remember { mutableStateOf<List<ProcGroup>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var confirmStop by remember { mutableStateOf(false) }
+    var showConfig by remember { mutableStateOf(false) }
 
     LaunchedEffect(pkg) {
-        val r = withContext(Dispatchers.IO) {
-            val ps = Shell.exec("ps -A -o PID,RSS,NAME").lineSequence()
-                .map { it.trim().split(Regex("\\s+")) }
-                .filter { it.size >= 3 && (it[2] == pkg || it[2].startsWith("$pkg.")) }
-                .map { Triple(it[0].toIntOrNull() ?: 0, ((it[1].toLongOrNull() ?: 0L) / 1024), it[2]) }
-                .toList()
-            val svc = Shell.exec("dumpsys activity services $pkg").lineSequence()
-                .mapNotNull { line ->
-                    Regex("ServiceRecord\\{[^ ]+ \\S+ ([^/]+)/([^}]+)\\}").find(line)?.let { m ->
-                        if (m.groupValues[1] == pkg) m.groupValues[2] else null
-                    }
-                }.toList()
-            Pair(ps, svc)
-        }
-        procs = r.first
-        services = r.second
+        groups = withContext(Dispatchers.IO) { loadProcGroups(pkg) }
         loading = false
     }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("←", fontSize = 22.sp) }
-            Text(label, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp))
-        }
-        if (loading) {
-            Text("读取中…", fontSize = 13.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(16.dp))
-        } else {
-            SectionHeader("进程 - ${procs.size}")
-            if (procs.isEmpty()) {
-                Text("无进程", fontSize = 13.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(18.dp))
+    if (showConfig) {
+        AppConfigScreen(pkg, label, onBack = { showConfig = false })
+        return
+    }
+
+    Box(Modifier.fillMaxSize().background(Color(0xFFF2F3F5))) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = onBack) { Text("←", fontSize = 22.sp, color = Color(0xFF222222)) }
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = { showConfig = true }) { Text("⚙", fontSize = 22.sp, color = Color(0xFF222222)) }
             }
-            procs.forEach { (pid, mem, name) ->
-                Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(name, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("id: $pid · 运行中", fontSize = 11.sp, color = Color(0xFF9AA0B4))
-                    }
-                    Text("$mem MB", fontSize = 13.sp, color = Color(0xFF3A3F66))
+            Text(label, fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 18.dp, vertical = 2.dp))
+            if (loading) {
+                Text("读取中…", fontSize = 13.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(16.dp))
+            } else {
+                if (groups.isEmpty()) {
+                    Text("无进程", fontSize = 13.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(18.dp))
                 }
-            }
-            SectionHeader("服务 - ${services.size}")
-            if (services.isEmpty()) {
-                Text("无服务", fontSize = 13.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(18.dp))
-            }
-            services.forEach { cls ->
-                Text(cls.substringAfterLast('.'), fontSize = 15.sp,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp),
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            Row(Modifier.fillMaxWidth().padding(20.dp)) {
-                Button(onClick = { confirmStop = true }, modifier = Modifier.fillMaxWidth()) {
+                groups.forEach { g -> ProcCard(ctx, pkg, g) }
+                Button(onClick = { confirmStop = true }, modifier = Modifier.fillMaxWidth().padding(16.dp)) {
                     Text("停止 $label")
                 }
+                Spacer(Modifier.height(10.dp))
             }
         }
     }
@@ -275,4 +253,157 @@ private fun ProcDetailScreen(pkg: String, label: String, onBack: () -> Unit) {
             dismissButton = { TextButton(onClick = { confirmStop = false }) { Text("取消") } }
         )
     }
+}
+
+/** 单个进程卡片（对齐官方 RunningAppStateDetails 的每进程卡片）。 */
+@Composable
+private fun ProcCard(ctx: android.content.Context, pkg: String, g: ProcGroup) {
+    Card(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("▶ 进程", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF222222))
+                Spacer(Modifier.width(6.dp))
+                Text("(id: ${g.pid})", fontSize = 12.sp, color = Color(0xFF9AA0B4))
+                Spacer(Modifier.weight(1f))
+                Pill("${g.memMb} MB", Color(0xFFE6EAFF), Color(0xFF3D5AFE))
+                Spacer(Modifier.width(6.dp))
+                Pill("CPU ${g.cpuPct}%", Color(0xFFEDEFF3), Color(0xFF6B7280))
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconBox(ctx, pkg, g.name, 26)
+                Spacer(Modifier.width(8.dp))
+                Column {
+                    Text(g.name, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Color(0xFF222222))
+                    Text("运行中", fontSize = 11.sp, color = Color(0xFF9AA0B4))
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Text("${g.services.size}个服务", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color(0xFF222222))
+            g.services.forEach { s -> SvcRow(ctx, pkg, s) }
+        }
+    }
+}
+
+@Composable
+private fun SvcRow(ctx: android.content.Context, pkg: String, s: ProcSvcInfo) {
+    Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.Top) {
+        IconBox(ctx, pkg, null, 26)
+        Spacer(Modifier.width(8.dp))
+        Column(Modifier.weight(1f)) {
+            Text(s.short, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Color(0xFF222222), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("${if (s.startedByApp) "由应用启动" else "已绑定"} • 已运行 ${s.runTime}", fontSize = 11.sp, color = Color(0xFF9AA0B4))
+            Text(s.full, fontSize = 10.sp, color = Color(0xFFB0B4C0), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun IconBox(ctx: android.content.Context, pkg: String, name: String?, sizeDp: Int) {
+    Box(
+        Modifier.size(sizeDp.dp).clip(RoundedCornerShape(7.dp)).background(Color(0xFFEDEFF6)),
+        contentAlignment = Alignment.Center
+    ) {
+        val ic = remember(pkg) { loadAppIcon(ctx, pkg) }
+        if (ic != null) Image(bitmap = ic, contentDescription = name, modifier = Modifier.size((sizeDp - 4).dp))
+        else Text(name?.take(1) ?: "•", fontSize = 12.sp)
+    }
+}
+
+@Composable
+private fun Pill(text: String, bg: Color, fg: Color) {
+    Text(text, fontSize = 11.sp, color = fg,
+        modifier = Modifier.clip(RoundedCornerShape(50)).background(bg).padding(horizontal = 8.dp, vertical = 3.dp))
+}
+
+private data class ProcSvcInfo(val short: String, val full: String, val startedByApp: Boolean, val runTime: String)
+private data class ProcGroup(val pid: Int, val name: String, val memMb: Long, val cpuPct: String, val services: List<ProcSvcInfo>)
+
+/** 读取某应用的进程与按进程归属的服务（ps + top CPU + dumpsys activity services）。 */
+private fun loadProcGroups(pkg: String): List<ProcGroup> {
+    // CPU 映射 pid -> 百分比字符串
+    val cpuMap = HashMap<Int, String>()
+    try {
+        Shell.exec("top -b -n 1 -o PID,%CPU,RES,CMDLINE").lineSequence().forEach { line ->
+            val parts = line.trim().split(Regex("\\s+"))
+            if (parts.size >= 2) {
+                val pid = parts[0].toIntOrNull()
+                if (pid != null && parts[1].matches(Regex("[0-9]+(\\.[0-9]+)?"))) cpuMap[pid] = parts[1]
+            }
+        }
+    } catch (_: Throwable) { }
+    // 进程列表（ps NAME 可能是完整进程名，如 com.tencent.mm / com.tencent.mm:push）
+    val procs = ArrayList<Triple<Int, Long, String>>()
+    try {
+        Shell.exec("ps -A -o PID,RSS,NAME").lineSequence().forEach { line ->
+            val p = line.trim().split(Regex("\\s+"))
+            if (p.size >= 3) {
+                val pid = p[0].toIntOrNull()
+                val name = p[2]
+                if (pid != null && (name == pkg || name.startsWith("$pkg:"))) {
+                    procs.add(Triple(pid, (p[1].toLongOrNull() ?: 0L) / 1024, name))
+                }
+            }
+        }
+    } catch (_: Throwable) { }
+    // 服务：解析 dumpsys activity services 的每个 ServiceRecord 块，按 processName 归属
+    val svcByProc = HashMap<String, MutableList<ProcSvcInfo>>()
+    var comp: String? = null
+    var procName: String? = null
+    var createTime: String? = null
+    var startRequested = false
+    fun flush() {
+        val c = comp; val pn = procName
+        if (c != null && pn != null) {
+            svcByProc.getOrPut(pn) { ArrayList<ProcSvcInfo>() }
+                .add(ProcSvcInfo(c.substringAfterLast('.'), c, startRequested, fmtDur(createTime ?: "")))
+        }
+        comp = null; procName = null; createTime = null; startRequested = false
+    }
+    try {
+        Shell.exec("dumpsys activity services $pkg").lineSequence().forEach { raw ->
+            val line = raw.trim()
+            when {
+                line.startsWith("* ServiceRecord{") -> {
+                    flush()
+                    Regex("ServiceRecord\\{[^ ]+ \\S+ ([^/}]+/[^}]+)\\}").find(line)?.let { comp = it.groupValues[1] }
+                }
+                line.startsWith("processName=") -> procName = line.removePrefix("processName=").trim()
+                line.startsWith("createTime=") -> createTime = line.removePrefix("createTime=").trim().split(" ").firstOrNull()
+                line.startsWith("startRequested=") -> startRequested = line.removePrefix("startRequested=").trim().startsWith("true")
+            }
+        }
+        flush()
+    } catch (_: Throwable) { }
+
+    return procs.map { (pid, mem, name) ->
+        ProcGroup(pid, name, mem, cpuMap[pid] ?: "0", svcByProc[name] ?: emptyList())
+    }
+}
+
+/** 把 dumpsys createTime 负时长（如 -1d2h55m6s803ms）换算成 [H:]MM:SS。 */
+private fun fmtDur(dur: String): String {
+    if (dur.isBlank()) return "00:00"
+    val s = dur.removePrefix("-")
+    val re = Regex("(\\d+)(ms|d|h|m|s)")
+    var days = 0; var hours = 0; var mins = 0; var secs = 0
+    for (m in re.findAll(s)) {
+        val v = m.groupValues[1].toIntOrNull() ?: 0
+        when (m.groupValues[2]) {
+            "d" -> days = v
+            "h" -> hours = v
+            "m" -> mins = v
+            "s" -> secs = v
+        }
+    }
+    val total = days * 86400 + hours * 3600 + mins * 60 + secs
+    val hh = total / 3600
+    val mm = (total % 3600) / 60
+    val ss = total % 60
+    val mmss = String.format("%02d:%02d", mm, ss)
+    return if (hh > 0) String.format("%d:%s", hh, mmss) else mmss
 }
