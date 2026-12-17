@@ -20,6 +20,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -35,6 +36,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tomcat927.thanox.pro.core.AppOps
@@ -69,6 +71,7 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
     var status by remember { mutableStateOf("") }
     var confirmDisable by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
+    var showInfo by remember { mutableStateOf(false) }
 
     val versionStr = remember(pkg) {
         try {
@@ -121,11 +124,16 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("←", fontSize = 22.sp) }
-            Spacer(Modifier.weight(1f))
+            TextButton(onClick = onBack) { Text("←", fontSize = 22.sp, color = Color(0xFF222222)) }
+            Text(label, fontSize = 20.sp, fontWeight = FontWeight.Medium, maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(start = 2.dp))
             Box {
-                TextButton(onClick = { showMenu = true }) { Text("⋮", fontSize = 22.sp) }
+                TextButton(onClick = { showMenu = true }) { Text("⋮", fontSize = 22.sp, color = Color(0xFF222222)) }
                 DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                    DropdownMenuItem(text = { Text("应用详细信息") }, onClick = {
+                        showMenu = false; showInfo = true
+                    })
                     DropdownMenuItem(text = { Text("复制包名") }, onClick = {
                         copyToClipboard(ctx, pkg); status = "已复制包名"; showMenu = false
                     })
@@ -144,25 +152,14 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
         }
 
         Section("应用信息")
-        Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFEDEFF6)), contentAlignment = Alignment.Center) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(56.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFFEDEFF6)), contentAlignment = Alignment.Center) {
                 val ic = remember(pkg) { loadAppIcon(ctx, pkg) }
-                if (ic != null) Image(bitmap = ic, contentDescription = label, modifier = Modifier.size(36.dp))
-                else Text(label.take(1), fontSize = 16.sp)
+                if (ic != null) Image(bitmap = ic, contentDescription = label, modifier = Modifier.size(48.dp))
+                else Text(label.take(1), fontSize = 22.sp)
             }
-            Spacer(Modifier.width(12.dp))
-            Column {
-                Text(label, fontSize = 17.sp, fontWeight = FontWeight.Medium)
-                Text(pkg, fontSize = 11.sp, color = CFaded)
-                if (versionStr.isNotBlank()) Text(versionStr, fontSize = 11.sp, color = CFaded)
-            }
-        }
-        if (infoLines.isNotEmpty()) {
-            Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, bottom = 6.dp)) {
-                infoLines.forEach { line ->
-                    Text(line, fontSize = 11.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(vertical = 1.dp))
-                }
-            }
+            Spacer(Modifier.width(16.dp))
+            Text(label, fontSize = 18.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
 
         // Thanox 顺序：后台启动 → 后台运行 → 任务清理 → 隐匿 → 受监视的应用 → 通知亮屏
@@ -358,6 +355,21 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
             dismissButton = { TextButton(onClick = { confirmDisable = false }) { Text("取消") } }
         )
     }
+
+    if (showInfo) {
+        val detail = buildString {
+            append("名称：").append(label).append("\n")
+            append("包名：").append(pkg).append("\n")
+            if (versionStr.isNotBlank()) append(versionStr).append("\n")
+            infoLines.filterNot { it.startsWith("包名") }.forEach { append(it).append("\n") }
+        }.trimEnd()
+        AlertDialog(
+            onDismissRequest = { showInfo = false },
+            title = { Text("应用详细信息") },
+            text = { Text(detail, fontSize = 12.sp) },
+            confirmButton = { TextButton(onClick = { showInfo = false }) { Text("关闭") } }
+        )
+    }
 }
 
 @Composable
@@ -376,7 +388,14 @@ private fun Item(title: String, summary: String, checked: Boolean, enabled: Bool
             Text(title, fontSize = 16.sp, color = if (enabled) Color.Unspecified else CFaded)
             if (summary.isNotBlank()) Text(summary, fontSize = 11.sp, color = Color(0xFF9AA0B4))
         }
-        Switch(checked = checked, enabled = enabled, onCheckedChange = onChange)
+        Switch(checked = checked, enabled = enabled, onCheckedChange = onChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.White,
+                checkedTrackColor = Color(0xFF3D5AFE),
+                uncheckedThumbColor = Color(0xFF8A90A0),
+                uncheckedTrackColor = Color(0xFFDDE1EA),
+                uncheckedBorderColor = Color(0xFFDDE1EA)
+            ))
     }
 }
 
