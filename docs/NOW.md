@@ -27,6 +27,7 @@ v0.12「白名单模型」+ 设置页「忠实结构」重构 — **真机回归
 - [x] 运行记录「导出」（2026-12-12，`LogsScreen` 用 SAF CreateDocument 写运行日志，对齐官方「导出日志」）：真机验证打开系统文件选择器
 - [x] 应用详情页顶栏（2026-12-12，`AppConfigScreen`）：移除不可点假 ⚙(hasGear=false) + 加官方样式「更多选项 ⋮」(复制包名/打开应用/强制停止)；隐匿行摘要改「未设置/已隐藏」、受监视说明改「应用使用某些权限时发出提醒」、新增「冻结」段·智能冻结成员开关(写 Prefs.freeze)、活检解冻(DOL)、乖巧模式禁用行(均需Xposed)、通知亮屏行去 summary(仅标题+开关)、后台运行 summary 长文案、冻结行状态文案(应用已启用/已冻结)(均对齐官方)；控件树验证
 - [x] 应用详情页**视觉对齐官方**（2026-12-18，`AppConfigScreen`，提交 `4e4e09c`）：顶栏改为「← 应用名 ⋮」(应用名进标题栏)、「应用信息」瘦身为大图标+名称(去掉 UID/SDK/安装来源等大段信息，移入 ⋮→「应用详细信息」弹窗)、开关改官方蓝(#3D5AFE)；实机(红米 bd6e7d6b)截图对照官方结构一致，⋮弹窗与下方 隐私/管理/保护/通知中心 分组验证正常
+- [x] 进程管理「应用运行详情页」对齐官方 `RunningAppStateDetailsActivity`（2026-12-18，`RunningAppsScreen.ProcDetailScreen`，提交 `17b10d6`）：由「扁平 进程-N/服务-N 两段」重写为**按进程分卡片**——每卡「▶ 进程 (id) + 内存(蓝pill) + CPU%(灰pill)」→ 进程名+运行中 → N个服务 → 每服务「短名 / 由应用启动或已绑定·已运行时长 / 完整组件名」；右上 ⚙ 进该应用配置页；底部「停止 应用」确认。数据源 ps(RSS/NAME)+top(每pid CPU)+dumpsys activity services(processName 归属服务、createTime 负时长→[H:]MM:SS)。真机(红米)微信对照官方结构一致
 - [x] 打开其他应用页加筛选 chips 三方/所有（2026-12-12，`OpenOtherAppScreen`，对齐官方 AioAppList 筛选样式；官方真实语义=跨应用启动控制需 Xposed，本版为启动器降级）：控件树验证
 - [x] 打开其他应用「允许/询问」升级（2026-12-13）：行内状态可切换(双写 Prefs.openapp_ask 与 /data/system/thanox/openapp_ask，真机验证/已还原)；新增 system_server `OpenAppAskHook`(默认空=no-op)；无浮窗询问→询问=阻止(降级)；hook 需 LSPosed 重载 system_server 生效
 - [x] 后台保护改为独立真实名单（2026-12-12，`Prefs.KEY_PROTECT`+`Rules.cleanBackground`+`AppToggleScreen` mode=protect）：与 allow_pkgs 分离、清理跳过、无「使用」卡、筛选默认 全部；真机验证勾选写 protect_pkgs(已还原)

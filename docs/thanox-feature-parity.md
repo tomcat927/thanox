@@ -9,7 +9,7 @@
 |---|---|---|
 | 顶栏 ☰ / 电源 | ✅ | 左 ☰ 直接进设置；右上电源图标→「立即重启」二次确认（`su -c reboot`）——2026-12-12 实测官方 `NavActivity` 顶栏即此布局；原自造「◐ 系统状态」弹窗已移除，状态卡点击改为进「进程/运行」页（对齐官方进程管理） |
 | CPU / Mem 环 | ✅ | Mem 走 `ActivityManager`，CPU 读 `/proc/stat`；Mem/Swap 图例均显示百分比+可用(GB)（对齐 Thanox） |
-| 进程管理（点状态卡/正在运行卡进入） | ✅ | 复刻官方 ProcessManage：运行中/缓存中/未在运行分段+计数；每应用「N个进程和M个服务」/已运行/内存/CPU（服务数按 dumpsys activity services 统计）；全部·三方筛选；右下 Boost(一键清理)；行点击→应用运行状态详情页(对齐官方 RunningAppStateDetailsActivity：进程 -N 每进程 id/内存/运行中 + 服务 -M 服务名列表 + 停止确认)；顶部放大镜搜索。数据源 `ps`(RSS/ELAPSED)+`top`(CPU%)+`oom_score_adj`(分运行/缓存)+`pm`(uid/包) |
+| 进程管理（点状态卡/正在运行卡进入） | ✅ | 复刻官方 ProcessManage：运行中/缓存中/未在运行分段+计数；每应用「N个进程和M个服务」/已运行/内存/CPU（服务数按 dumpsys activity services 统计）；全部·三方筛选；右下 Boost(一键清理)；行点击→应用运行状态详情页(按进程分卡片，见下)；顶部放大镜搜索。数据源 `ps`(RSS/ELAPSED)+`top`(CPU%)+`oom_score_adj`(分运行/缓存)+`pm`(uid/包) |
 | 一键加速 | ✅ | 清理全部后台第三方（排除前台/自身/白名单），白名单模型 |
 | 后台启动 | ✅ | **真实拦截**：页面开关默认允许，关闭某应用→写入 `/data/system/thanox/autostart_block`，由 Xposed `ProcessList.startProcessLocked` 拦截 broadcast/service/provider 自启（hook 2026-12-11 已验证 `blocked autostart…setResult=true`）；列表页(AppToggle boot)+应用详情页统一写该黑名单，`Rules.bootBlocked/setBootBlocked`，导入导出含 `bootBlock`；真机验证（2026-12-13 bd6e7d6b）：默认全开、关闭 ImgInk→文件含 `com.imgink.uploader`、退出重进回显关闭、开启→文件清空 |
 | 后台运行 | ✅ | 白名单：开启=允许后台+免清理（RUN/WAKE allow + 待机 active）；清理/冻结时白名单豁免；页内「使用"后台运行"」卡主开关=真开关(接 Features 持久化，关闭→首页入口闸停)，对齐官方主开关；顶栏「⚙ 设置」→自动化(清理策略:锁屏延时清理/划卡即停/立即清理，对齐官方 BgRestrictSettings 齿轮入口)；自动化页「后台运行策略」=不清理前台/有通知/最近任务 + 显示通知(清理N>0发系统通知，dumpsys 验证)、不清理音频(isMusicActive+media_session packages)，真实作用于 cleanBackground |
@@ -94,7 +94,7 @@
 |---|---|---|---|
 | 首页 NavActivity（☰设置/电源重启/状态卡/正在运行/加速7/隐私/拓展/通知中心） | HomeScreen | ✅ | 控件树；电源重启弹窗、状态卡点开进程页 |
 | ProcessManageActivityV2（进程管理） | RunningAppsScreen | ✅ | 运行中/缓存/未运行分段、N进程M服务、Boost |
-| RunningAppStateDetailsActivity（运行状态详情） | ProcDetailScreen | ✅ | 进程 id/内存+服务列表+停止确认 |
+| RunningAppStateDetailsActivity（运行状态详情） | ProcDetailScreen | ✅ | 按进程分卡片：▶进程(id/内存/CPU%)+进程名+运行中 + N个服务(短名/由应用启动或已绑定·已运行/完整组件名)；右上⚙进应用配置页；底部「停止 应用」确认。数据源 ps+top(每pid CPU)+dumpsys activity services(按 processName 归属服务、createTime 换算已运行) |
 | AioAppListActivity·查看全部应用 | AppsScreen | ✅ | 三方/默认真下拉、共N个、应用集FAB、❄冻结FAB |
 | AppDetailsActivity（应用详情） | AppConfigScreen | ✅ | 应用信息/配置项/冻结段(DOL·乖巧需Xposed禁用)/高级AppOps(冻结状态文案)/操作；⋮ overflow；隐匿未设置；受监视/后台运行/通知亮屏文案对齐 |
 | AppLockListActivity（应用锁） | AppToggleScreen(applock) | ✅ | 无统计卡、⚙设置改PIN |
