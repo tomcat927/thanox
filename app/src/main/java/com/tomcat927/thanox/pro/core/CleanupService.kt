@@ -193,6 +193,8 @@ class CleanupService : Service() {
             val missing = HashMap<String, Int>()
             var prevRecentsLock = emptySet<String>()
             var lastFg = ""
+            var lastFgWritten = ""
+            var lastExemptSig = ""
             while (isActive) {
                 try {
                     if (Prefs.getBool(Prefs.KEY_SWIPE_ENABLED, false)) {
@@ -239,6 +241,20 @@ class CleanupService : Service() {
                     }
 
                     val fg = Recents.foregroundPkg()
+                    // 供 Xposed hook 做「前台/白名单豁免」（对齐官方：只拦真正后台启动）
+                    if (fg.isNotBlank() && fg != lastFgWritten) {
+                        lastFgWritten = fg
+                        Shell.exec("mkdir -p /data/system/thanox; echo $fg > /data/system/thanox/foreground_pkg; chmod 644 /data/system/thanox/foreground_pkg")
+                    }
+                    val ex = Prefs.allow() + Prefs.protect()
+                    val exSig = ex.sorted().joinToString(",")
+                    if (exSig != lastExemptSig) {
+                        lastExemptSig = exSig
+                        val sb = StringBuilder("mkdir -p /data/system/thanox; : > /data/system/thanox/exempt_pkgs; ")
+                        for (p in ex) sb.append("echo ").append(p).append(" >> /data/system/thanox/exempt_pkgs; ")
+                        sb.append("chmod 644 /data/system/thanox/exempt_pkgs")
+                        Shell.exec(sb.toString())
+                    }
                     if (fg.isNotBlank() && fg != lastFg) {
                         // 应用锁·应用切换重新验证：已解锁应用回到后台 → 清除其免锁宽限
                         if (Prefs.getBool(Prefs.KEY_APPLOCK_RELOCK_SWITCH, true) && lastFg.isNotBlank() && Prefs.applockLocal().contains(lastFg)) {

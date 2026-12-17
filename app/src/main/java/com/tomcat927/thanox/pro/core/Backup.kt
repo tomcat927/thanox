@@ -2,6 +2,9 @@ package com.tomcat927.thanox.pro.core
 
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 /** 配置导入/导出（JSON 文本，便于跨机迁移 58 个 appops 等）。 */
 object Backup {
@@ -33,6 +36,42 @@ object Backup {
             JSONArray()
         })
         return o.toString(2)
+    }
+
+    /** 导出「官方 Thanox 备份格式」的 ZIP（明文 SharedPreferences XML 名单），可被本 App 或官方恢复。 */
+    private val pkgRe = Regex("^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z0-9_]+)+$")
+
+    private fun setXml(items: Collection<String>): String {
+        val sb = StringBuilder("<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>\n<set>\n")
+        for (p in items) {
+            if (p.isBlank()) continue
+            sb.append("  <string>").append(p.replace("&", "&amp;").replace("<", "&lt;")).append("</string>\n")
+        }
+        sb.append("</set>\n")
+        return sb.toString()
+    }
+
+    private fun filePkgs(path: String): List<String> = try {
+        Shell.exec("cat $path 2>/dev/null").lineSequence().map { it.trim() }
+            .filter { it.isNotBlank() && pkgRe.matches(it) }.toList()
+    } catch (_: Throwable) { emptyList() }
+
+    fun exportOfficialZip(): ByteArray {
+        val bos = ByteArrayOutputStream()
+        ZipOutputStream(bos).use { z ->
+            fun add(name: String, content: String) {
+                z.putNextEntry(ZipEntry(name)); z.write(content.toByteArray(Charsets.UTF_8)); z.closeEntry()
+            }
+            add("bg_restrict_pkgs.xml", setXml(filePkgs("/data/system/thanox/bg_restrict")))
+            add("start_blocking_pkgs.xml", setXml(filePkgs("/data/system/thanox/autostart_block")))
+            add("clean_up_on_task_removed_pkgs.xml", setXml(Prefs.taskClean()))
+            add("blocked_wakelocks.xml", setXml(filePkgs("/data/system/thanox/wakelock_block")))
+            add("op_reminding_pkgs.xml", setXml(filePkgs("/data/system/thanox/perm_notify")))
+            add("screen_on_notification_pkgs.xml", setXml(filePkgs("/data/system/thanox/notif_wake_apps")))
+            add("smart_freeze_pkgs.xml", setXml(Prefs.freeze()))
+            add("app_lock_pkgs.xml", setXml(Prefs.applockLocal()))
+        }
+        return bos.toByteArray()
     }
 
     /** 返回 true 表示成功，false 表示解析失败。 */

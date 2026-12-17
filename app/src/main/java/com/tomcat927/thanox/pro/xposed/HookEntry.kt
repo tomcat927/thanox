@@ -169,6 +169,8 @@ object ProcStartObserver {
     @Volatile private var autoSet: Set<String> = emptySet()
     @Volatile private var lockSet: Set<String> = emptySet()
     @Volatile private var bgSet: Set<String> = emptySet()
+    @Volatile private var exemptSet: Set<String> = emptySet()      // 全局白名单/后台保护/前台豁免
+    @Volatile private var fgPkg: String = ""                        // 当前前台包名
 
     private fun readPkgs(vararg paths: String): Set<String> {
         val set = HashSet<String>()
@@ -189,6 +191,8 @@ object ProcStartObserver {
             autoSet = readPkgs("/data/system/thanox/autostart_block", "/data/local/tmp/thanox/autostart_block")
             lockSet = readPkgs("/data/system/thanox/applock_block")
             bgSet = readPkgs("/data/system/thanox/bg_restrict")
+            exemptSet = readPkgs("/data/system/thanox/exempt_pkgs")
+            fgPkg = runCatching { java.io.File("/data/system/thanox/foreground_pkg").readText().trim() }.getOrDefault("")
         }
     }
 
@@ -224,6 +228,8 @@ object ProcStartObserver {
                     val (pkg, type) = dataOf(param)
                     if (pkg == null) return
                     val isBg = type == "broadcast" || type == "service" || type == "content provider" || type == "contentprovider"
+                    // 豁免：全局白名单/后台保护名单，或该应用当前在前台（对齐官方：只拦真正后台启动）
+                    val exempt = exemptSet.contains(pkg) || pkg == fgPkg
                     // 应用锁：名单内禁止任何来源的启动（含 activity 冷启动）
                     if (lockSet.contains(pkg)) {
                         var ok = false
@@ -232,14 +238,14 @@ object ProcStartObserver {
                         return
                     }
                     // 后台运行限制：名单内禁止后台来源(service/broadcast/content provider)启动
-                    if (bgSet.contains(pkg) && isBg) {
+                    if (bgSet.contains(pkg) && isBg && !exempt) {
                         var ok = false
                         runCatching { param.setResult(null); ok = true }
                         XposedBridge.log("[Thanox] blocked bg-restrict: $pkg type=$type setResult=$ok")
                         return
                     }
                     // 自启拦截：仅后台来源
-                    if (autoSet.contains(pkg) && isBg) {
+                    if (autoSet.contains(pkg) && isBg && !exempt) {
                         var ok = false
                         runCatching { param.setResult(null); ok = true }
                         XposedBridge.log("[Thanox] blocked autostart: $pkg type=$type setResult=$ok")

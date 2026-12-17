@@ -218,6 +218,17 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
             }
         }
     }
+    val exportOfficialLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        if (uri != null) {
+            updateScope.launch {
+                val bytes = withContext(Dispatchers.IO) { Backup.exportOfficialZip() }
+                try {
+                    ctx.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+                    importMsg = "已导出官方格式备份：${bytes.size} 字节"
+                } catch (_: Throwable) { importMsg = "导出失败" }
+            }
+        }
+    }
 
     LaunchedEffect(Unit) {
         backend = withContext(Dispatchers.IO) { backendLabelText() }
@@ -528,6 +539,10 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                 }
                 NavItem(Icons.Filled.SettingsBackupRestore, "从官方备份导入(ZIP)", "选择官方 Thanox 备份包，解析并导入各功能名单") {
                     officialImportLauncher.launch(arrayOf("*/*"))
+                }
+                NavItem(Icons.Filled.SettingsBackupRestore, "导出官方格式备份(ZIP)", "导出各功能名单为官方 Thanox 备份格式(ZIP)，可再导入/恢复") {
+                    val ts = SimpleDateFormat("yyyyMMddHHmmss", Locale.getDefault()).format(Date())
+                    exportOfficialLauncher.launch("Thanox-Backup-$ts.zip")
                 }
                 if (importMsg.isNotBlank()) Text("导入结果：$importMsg", fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(vertical = 6.dp))
