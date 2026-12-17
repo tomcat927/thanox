@@ -26,6 +26,14 @@ class MainActivity : ComponentActivity() {
         Prefs.init(this)
         sanitizeProtectedLists()
         maybeRequestNotif()
+        // 若守护服务本应开启（曾启用过），打开 App 时自动拉起，确保前台/白名单豁免文件持续更新
+        if (Prefs.getBool(Prefs.KEY_SERVICE_ENABLED, false)) {
+            try {
+                androidx.core.content.ContextCompat.startForegroundService(
+                    this, android.content.Intent(this, com.tomcat927.thanox.pro.core.CleanupService::class.java)
+                )
+            } catch (_: Throwable) {}
+        }
         if (intent?.getBooleanExtra("install_update", false) == true) {
             val f = UpdateDownloadManager.canonicalApk(this)
             if (f.exists()) UpdateManager.installUpdate(this, f)
