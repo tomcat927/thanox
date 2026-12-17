@@ -2,6 +2,7 @@ package com.tomcat927.thanox.pro.core
 
 import android.content.Context
 import android.net.Uri
+import org.json.JSONObject
 import java.util.zip.ZipInputStream
 
 /**
@@ -81,6 +82,51 @@ object OfficialImport {
             val l = Prefs.applockLocal(); l.addAll(lock); Prefs.setApplockLocal(l)
             Rules.setFileList("/data/system/thanox/applock_block", lock)
             sb.append("应用锁 ${lock.size}；")
+        }
+
+        // 总开关/策略(thanos.xml)：功能开关与后台运行策略
+        val th = entries["thanos.xml"] ?: ""
+        val kv = HashMap<String, String>()
+        for (m in Regex("<setting [^>]*name=\"([^\"]+)\" value=\"([^\"]*)\"").findAll(th)) kv[m.groupValues[1]] = unescape(m.groupValues[2])
+        if (kv.isNotEmpty()) {
+            fun b(k: String, def: Boolean): Boolean = kv[k]?.equals("true", ignoreCase = true) ?: def
+            if (kv.containsKey("PREF_CLEAN_UP_ON_TASK_REMOVED")) Prefs.putBool(Prefs.KEY_SWIPE_ENABLED, b("PREF_CLEAN_UP_ON_TASK_REMOVED", false))
+            Prefs.putBool(Prefs.KEY_RUN_KEEP_FG, b("PREF_BG_TASK_CLEAN_UP_SKIP_FOREGROUND", true))
+            Prefs.putBool(Prefs.KEY_RUN_KEEP_NOTIF, b("PREF_BG_TASK_CLEAN_UP_SKIP_NOTIFICATION", false))
+            Prefs.putBool(Prefs.KEY_RUN_KEEP_RECENT, b("PREF_BG_TASK_CLEAN_UP_SKIP_WHEN_HAS_RECENT_TASK", false))
+            Prefs.putBool(Prefs.KEY_RUN_KEEP_AUDIO, b("PREF_BG_TASK_CLEAN_UP_SKIP_AUDIO_FOCUSED", false))
+            Prefs.putBool(Prefs.KEY_GLOBAL_WHITELIST, b("PREF_PROTECTED_WHITE_LIST_ENABLED", true))
+            Prefs.putBool(Prefs.KEY_AUTO_CONFIG, b("PREF_AUTO_CONFIG_NEW_INSTALLED_APPS_ENABLED", false))
+            Prefs.putBool(Prefs.KEY_RUN_SHOW_NOTIF, b("PREF_SHOW_BG_RESTRICT_APPS_NOTIFICATION_ENABLED", false))
+            kv["PREF_BG_TASK_CLEAN_UP_DELAY_MILLS"]?.toLongOrNull()?.let { Prefs.putInt(Prefs.KEY_LOCK_DELAY, (it / 60000).toInt().coerceIn(1, 120)) }
+            Features.setEnabled("后台启动", b("PREF_START_BLOCKER_ENABLED", true))
+            Features.setEnabled("后台运行限制", b("PREF_BG_RESTRICT_ENABLED", true))
+            Features.setEnabled("唤醒锁拦截", b("PREF_WAKELOCK_BLOCKER_ENABLED", true))
+            sb.append("设置同步；")
+        }
+
+        // 应用集(pkg_sets_2.xml)：JSON 文本，跳过 isPrebuilt，导入自定义分组
+        val setsXml = entries["pkg_sets_2.xml"]
+        if (setsXml != null) {
+            val existing = AppSets.load()
+            var added = 0
+            for (v in setValues(setsXml)) {
+                try {
+                    val o = JSONObject(v)
+                    if (o.optBoolean("isPrebuilt", false)) continue
+                    val label = o.optString("label", "")
+                    if (label.isBlank() || existing.any { it.name == label }) continue
+                    val pk = HashSet<String>()
+                    val pl = o.optJSONArray("pkgList")
+                    if (pl != null) for (i in 0 until pl.length()) {
+                        val p = pl.optJSONObject(i)?.optString("pkgName") ?: continue
+                        if (p.isNotBlank()) pk.add(p)
+                    }
+                    if (pk.isNotEmpty()) { existing.add(AppSet(label, pk)); added++ }
+                } catch (_: Throwable) {
+                }
+            }
+            if (added > 0) { AppSets.save(existing); sb.append("应用集 $added；") }
         }
 
         val msg = sb.toString().ifBlank { "未发现可导入名单（备份为空或不含对应文件）" }
