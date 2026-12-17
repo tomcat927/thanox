@@ -65,6 +65,7 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
     var inHide by remember { mutableStateOf(false) }
     var inNotifWake by remember { mutableStateOf(false) }
     var inFreeze by remember { mutableStateOf(false) }
+    var inAsk by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
     var confirmDisable by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
@@ -110,6 +111,7 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
             inTaskClean = Prefs.taskClean().contains(pkg)
             inBootAllow = !Rules.bootBlocked().contains(pkg)
             inFreeze = Prefs.freeze().contains(pkg)
+            inAsk = Prefs.ask().contains(pkg)
             inWatch = try { Shell.exec("grep -qxF '$pkg' /data/system/thanox/watch_apps 2>/dev/null && echo 1 || echo 0").contains("1") } catch (_: Throwable) { false }
             inHide = try { Shell.exec("grep -qxF '$pkg' /data/system/thanox/hide_apps 2>/dev/null && echo 1 || echo 0").contains("1") } catch (_: Throwable) { false }
             inNotifWake = try { Shell.exec("grep -qxF '$pkg' /data/system/thanox/notif_wake_apps 2>/dev/null && echo 1 || echo 0").contains("1") } catch (_: Throwable) { false }
@@ -201,7 +203,7 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
             inTaskClean = t.contains(pkg)
             Stats.log("详情 任务清理 ${pkg} -> $v"); status = "任务清理 -> $v"
         }
-        Item("隐匿", if (inHide) "已隐藏（对其他应用不可见；Xposed）" else "未设置", inHide) { v ->
+        Item("隐匿", if (inHide) "已隐藏（对其他应用不可见；Xposed）" else "默认", inHide) { v ->
             scope.launch {
                 withContext(Dispatchers.IO) {
                     if (v) Shell.exec("mkdir -p /data/system/thanox; touch /data/system/thanox/hide_apps; grep -qxF '$pkg' /data/system/thanox/hide_apps || echo $pkg >> /data/system/thanox/hide_apps; chmod 644 /data/system/thanox/hide_apps")
@@ -230,13 +232,48 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
             }
         }
 
+        DisabledInfo("卡片模糊", "给最近任务卡片加上模糊效果（需 Xposed/Recents hook，本版不支持）")
+        DisabledInfo("乖巧模式", "应用回到后台自动停止所有服务或使其处于待机（需 Xposed，本版不支持）")
+
         Section("冻结")
         Item("智能冻结", "把不常用的应用冻结起来（加入智能冻结列表）", inFreeze) { v ->
             val f = Prefs.freeze(); if (v) f.add(pkg) else f.remove(pkg); Prefs.setFreeze(f)
             inFreeze = v; Stats.log("详情 智能冻结 ${pkg} -> $v"); status = "智能冻结 -> $v"
         }
         DisabledInfo("活检解冻（DOL）", "检测到应用启动请求后自动解冻该应用（需 Xposed，本版不支持）")
-        DisabledInfo("乖巧模式", "应用回到后台自动停止所有服务或使其处于待机（需 Xposed，本版不支持）")
+
+        Item("打开其他应用", if (inAsk) "询问（该应用打开其他应用时被阻止并记录，需 Xposed）" else "允许", inAsk) { v ->
+            scope.launch {
+                withContext(Dispatchers.IO) {
+                    val s = Prefs.ask(); if (v) s.add(pkg) else s.remove(pkg); Prefs.setAsk(s)
+                    val cmd = StringBuilder("mkdir -p /data/system/thanox; : > /data/system/thanox/openapp_ask; ")
+                    for (p in s) cmd.append("echo ").append(p).append(" >> /data/system/thanox/openapp_ask; ")
+                    cmd.append("chmod 644 /data/system/thanox/openapp_ask")
+                    Shell.exec(cmd.toString())
+                }
+                inAsk = v
+                Stats.log("详情 打开其他应用 ${pkg} -> ${if (v) "询问" else "允许"}")
+                status = "打开其他应用 -> ${if (v) "询问" else "允许"}"
+            }
+        }
+
+        Section("隐私")
+        DisabledInfo("权限管理", "记录/查看该应用的权限使用（Xposed；见 设置·隐私→权限管理）")
+        DisabledInfo("最近任务", "最近任务卡片管理（需 Xposed/Recents）")
+        DisabledInfo("关闭传感器", "关闭该应用传感器访问（需 Xposed）")
+
+        Section("管理")
+        DisabledInfo("活动管理", "组件级 Activity 管理（需 Xposed/IFW，本版未接入）")
+        DisabledInfo("广播接收器管理", "组件级 BroadcastReceiver 管理（需 Xposed/IFW，本版未接入）")
+        DisabledInfo("服务管理", "组件级 Service 管理（需 Xposed/IFW，本版未接入）")
+        DisabledInfo("内容提供者管理", "组件级 ContentProvider 管理（需 Xposed/IFW，本版未接入）")
+
+        Section("保护")
+        DisabledInfo("阻止卸载", "阻止该应用被卸载（需 Xposed/设备管理，本版不支持）")
+        DisabledInfo("阻止清除数据", "阻止清除该应用数据（需 Xposed/设备管理，本版不支持）")
+
+        Section("通知中心")
+        DisabledInfo("通知编辑", "编辑该应用通知（需 Xposed/未接入）")
 
         Section("高级 AppOps")
         Item("后台任意", "常驻后台 / 关联启动（RUN_ANY_IN_BACKGROUND）", any) { v ->
