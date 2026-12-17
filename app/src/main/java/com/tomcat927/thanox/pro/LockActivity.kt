@@ -9,8 +9,10 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -67,7 +69,9 @@ class LockActivity : ComponentActivity() {
         setContent {
             MaterialTheme {
                 BackHandler { } // 阻止返回绕过锁屏
-                Surface(Modifier.fillMaxSize()) { LockScreen(label, mode, { launchSystemVerify() }) { finish() } }
+                Surface(Modifier.fillMaxSize()) {
+                    Box(Modifier.fillMaxSize().safeDrawingPadding()) { LockScreen(label, mode, { launchSystemVerify() }) { finish() } }
+                }
             }
         }
     }

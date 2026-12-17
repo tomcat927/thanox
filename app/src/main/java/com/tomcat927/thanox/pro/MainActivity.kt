@@ -6,7 +6,9 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
@@ -28,7 +30,10 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             MaterialTheme {
-                Surface(modifier = Modifier.fillMaxSize()) { ThanoxApp() }
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    // Android 15+ 强制 edge-to-edge：给根布局留出状态栏/导航栏(含任务栏)内边距
+                    Box(Modifier.fillMaxSize().safeDrawingPadding()) { ThanoxApp() }
+                }
             }
         }
     }
