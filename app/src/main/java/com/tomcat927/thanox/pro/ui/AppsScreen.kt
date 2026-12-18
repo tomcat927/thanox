@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tomcat927.thanox.pro.core.AppEntry
 import com.tomcat927.thanox.pro.core.AppOps
+import com.tomcat927.thanox.pro.core.Prefs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -144,8 +145,20 @@ fun AppsScreen(onBack: () -> Unit = {}) {
                             else Text(a.label.take(1), fontSize = 17.sp)
                         }
                         Spacer(Modifier.width(16.dp))
-                        Text(a.label + if (a.system) "  [系统]" else "", fontSize = 16.sp,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        Column(Modifier.weight(1f)) {
+                            Text(a.label + if (a.system) "  [系统]" else "", fontSize = 16.sp,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            val showPkg = Prefs.getBool("app_list_show_pkg", false)
+                            val showVer = Prefs.getBool("app_list_show_version", false)
+                            if (showPkg) Text(a.pkg, fontSize = 11.sp, color = Color(0xFF9AA0B4),
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (showVer) {
+                                val ver = remember(a.pkg) {
+                                    try { ctx.packageManager.getPackageInfo(a.pkg, 0).versionName ?: "" } catch (_: Throwable) { "" }
+                                }
+                                if (ver.isNotBlank()) Text("版本 $ver", fontSize = 11.sp, color = Color(0xFF9AA0B4))
+                            }
+                        }
                     }
                 }
                 item { Spacer(Modifier.size(90.dp)) }

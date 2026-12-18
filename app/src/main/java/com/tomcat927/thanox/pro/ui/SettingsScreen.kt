@@ -189,6 +189,8 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
     var notifUp by remember { mutableStateOf(UpdateManager.isNotif(ctx)) }
     var eco by remember { mutableStateOf(Prefs.getBool(Prefs.KEY_ECO_SAVER, false)) }
     var gw by remember { mutableStateOf(Prefs.getBool(Prefs.KEY_GLOBAL_WHITELIST, true)) }
+    var showVer by remember { mutableStateOf(Prefs.getBool("app_list_show_version", false)) }
+    var showPkg by remember { mutableStateOf(Prefs.getBool("app_list_show_pkg", false)) }
     var showGuide by remember { mutableStateOf(false) }
     var toast by remember { mutableStateOf("") }
     var importMsg by remember { mutableStateOf("") }
@@ -301,6 +303,19 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                     Text("›", fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (toast.isNotBlank()) Text(toast, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(bottom = 6.dp))
+            }
+        }
+
+        // ===== 界面 =====
+        SectionHeader("界面")
+        Card {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)) {
+                SwitchRow("应用列表显示版本", showVer) { v ->
+                    showVer = v; Prefs.putBool("app_list_show_version", v); Stats.log("界面 显示版本 -> $v")
+                }
+                SwitchRow("应用列表显示包名", showPkg) { v ->
+                    showPkg = v; Prefs.putBool("app_list_show_pkg", v); Stats.log("界面 显示包名 -> $v")
+                }
             }
         }
 
