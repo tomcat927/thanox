@@ -653,7 +653,7 @@ object JobBlockHook {
                     if (pkg == null) pkg = param.args.filterIsInstance<String>().firstOrNull { pkgRe.matches(it) }
                     if (pkg == null) return
                     val n = dbg.incrementAndGet()
-                    if (n <= 40) XposedBridge.log("[Thanox] job-schedule: $pkg")
+                    if (n <= 60) XposedBridge.log("[Thanox] job-schedule: $pkg")
                     if (block.isNotEmpty() && block.contains(pkg)) {
                         var ok = false
                         runCatching { param.setResult(0); ok = true }   // JobScheduler.RESULT_FAILURE
@@ -664,11 +664,20 @@ object JobBlockHook {
             }
         }
         try {
-            val jss = XposedHelpers.findClass("com.android.server.job.JobSchedulerService", cl)
-            for (m in arrayOf("scheduleAsPackage", "schedule")) {
-                XposedBridge.hookAllMethods(jss, m, cb)
+            var hooked = 0
+            val jiCls = android.app.job.JobInfo::class.java
+            for (tn in arrayOf(
+                "com.android.server.job.JobSchedulerService",
+                "com.android.server.job.JobSchedulerService\$JobSchedulerStub"
+            )) {
+                val c = runCatching { XposedHelpers.findClass(tn, cl) }.getOrNull() ?: continue
+                for (m in c.declaredMethods) {
+                    if (m.name.contains("schedule", true) && m.parameterTypes.any { it == jiCls }) {
+                        runCatching { XposedBridge.hookMethod(m, cb); hooked++ }
+                    }
+                }
             }
-            XposedBridge.log("[Thanox] JobBlockHook installed")
+            XposedBridge.log("[Thanox] JobBlockHook installed (hooked=$hooked)")
         } catch (t: Throwable) {
             XposedBridge.log(t)
         }
