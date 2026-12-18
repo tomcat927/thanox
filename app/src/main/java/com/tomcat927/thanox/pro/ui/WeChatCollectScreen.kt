@@ -1,5 +1,7 @@
 package com.tomcat927.thanox.pro.ui
 
+import androidx.compose.material3.MaterialTheme
+
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.foundation.background
@@ -60,7 +62,7 @@ fun WeChatCollectScreen(onBack: () -> Unit) {
     }
     val df = remember { java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault()) }
 
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text("←", fontSize = 22.sp) }
             Text("微信代收", fontSize = 20.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 6.dp))
@@ -68,9 +70,9 @@ fun WeChatCollectScreen(onBack: () -> Unit) {
             TextButton(onClick = { refreshed++ }) { Text("刷新") }
         }
         Card(Modifier.fillMaxWidth().padding(16.dp), shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFE8EAF3))) {
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
             Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                Text("微信代收（降级）", fontSize = 15.sp, color = Color(0xFF3A3F66))
+                Text("微信代收（降级）", fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface)
                 Text("通过系统「通知使用权」监听并记录通知，按来源分类（微信 com.tencent.mm / 其他）。不 hook 微信本体；完整代收需 Xposed。",
                     fontSize = 11.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(vertical = 4.dp))
                 Button(onClick = {

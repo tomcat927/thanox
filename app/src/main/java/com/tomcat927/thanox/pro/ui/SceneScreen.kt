@@ -1,5 +1,7 @@
 package com.tomcat927.thanox.pro.ui
 
+import androidx.compose.material3.MaterialTheme
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
@@ -105,7 +107,7 @@ fun SceneScreen(onBack: () -> Unit) {
     fun reload() { scenes = Profiles.load() }
     androidx.compose.runtime.LaunchedEffect(Unit) { reload() }
 
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text("←", fontSize = 22.sp) }
             Text("情景模式", fontSize = 20.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 6.dp))
@@ -125,9 +127,9 @@ fun SceneScreen(onBack: () -> Unit) {
         }
 
         Card(Modifier.fillMaxWidth().padding(16.dp), shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFDDE3F7))) {
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("使用“情景模式”", fontSize = 16.sp, modifier = Modifier.weight(1f), color = Color(0xFF3A3F66))
+                Text("使用“情景模式”", fontSize = 16.sp, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface)
                 Switch(checked = master, onCheckedChange = { master = it; Prefs.putBool(Prefs.KEY_SCENES_MASTER, it) })
             }
         }

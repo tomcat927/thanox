@@ -1,5 +1,8 @@
 package com.tomcat927.thanox.pro.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.material3.MaterialTheme
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -69,7 +72,7 @@ fun PermissionScreen(onBack: () -> Unit) {
         return
     }
 
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text("←", fontSize = 22.sp) }
             Text("权限管理", fontSize = 20.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 6.dp))
@@ -78,10 +81,10 @@ fun PermissionScreen(onBack: () -> Unit) {
         }
 
         Card(Modifier.fillMaxWidth().padding(16.dp), shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFE8EAF3))) {
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("记录权限使用", fontSize = 16.sp, color = Color(0xFF3A3F66))
+                    Text("记录权限使用", fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface)
                     Text("开启后记录应用使用相机/录音/定位/通讯录等敏感权限", fontSize = 11.sp, color = Color(0xFF9AA0B4))
                 }
                 Switch(checked = recording, onCheckedChange = { v ->
@@ -117,7 +120,7 @@ fun PermissionScreen(onBack: () -> Unit) {
                             }
                             .padding(horizontal = 18.dp, vertical = 6.dp)
                     ) {
-                        Text(line, fontSize = 13.sp, color = Color(0xFF3A3F66),
+                        Text(line, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         Text("›", fontSize = 16.sp, color = Color(0xFF9AA0B4))
                     }

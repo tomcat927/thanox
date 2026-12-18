@@ -1,5 +1,7 @@
 package com.tomcat927.thanox.pro.ui
 
+import androidx.compose.material3.MaterialTheme
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -135,7 +137,7 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
         }.sortedBy { if (sortBy == "包名") it.pkg else it.label.lowercase() }
     }
 
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         // 顶栏（搜索态：搜索框直接在顶栏内，对齐官方 AioAppList）
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = { if (searchMode) { searchMode = false; query = "" } else onBack() }) { Text("←", fontSize = 22.sp) }
@@ -183,9 +185,9 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
         // 总开关卡（官方「后台保护」页无此卡，隐藏）
         if (mode != "protect") {
             Card(Modifier.fillMaxWidth().padding(16.dp), shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFFE8EAF3))) {
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("使用“$title”", fontSize = 16.sp, modifier = Modifier.weight(1f), color = Color(0xFF3A3F66))
+                    Text("使用“$title”", fontSize = 16.sp, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface)
                     Text("ⓘ", fontSize = 16.sp, color = Color(0xFF9AA0B4), modifier = Modifier.clickable { showInfo = true })
                     Spacer(Modifier.width(12.dp))
                     Switch(checked = master, onCheckedChange = { v ->

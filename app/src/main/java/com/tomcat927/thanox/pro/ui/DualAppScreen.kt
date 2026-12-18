@@ -1,5 +1,8 @@
 package com.tomcat927.thanox.pro.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.material3.MaterialTheme
+
 import android.content.ComponentName
 import android.content.Intent
 import android.provider.Settings
@@ -32,15 +35,15 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun DualAppScreen(onBack: () -> Unit) {
     val ctx = LocalContext.current
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text("←", fontSize = 22.sp) }
             Text("经典双开", fontSize = 20.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 6.dp))
         }
         Card(Modifier.fillMaxWidth().padding(16.dp), shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFE8EAF3))) {
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
             Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                Text("经典双开（降级）", fontSize = 15.sp, color = Color(0xFF3A3F66))
+                Text("经典双开（降级）", fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface)
                 Text(
                     "同时运行同一应用的两个实例，依赖系统「应用双开 / 工作资料」能力（MIUI/HyperOS 的“应用双开”、或工作资料/多用户）。\n本版不自建应用克隆（需系统签名与应用安装隔离），这里仅提供跳转到系统双开设置的入口。",
                     fontSize = 12.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(vertical = 6.dp)
