@@ -319,6 +319,9 @@ class CleanupService : Service() {
         "airplane", "airplanemode", "flight" -> try {
             android.provider.Settings.Global.getInt(contentResolver, "airplane_mode_on", 0) == 1
         } catch (_: Throwable) { false }
+        "wifi", "wifiOn", "wifiEnabled" -> try {
+            getSystemService(android.net.wifi.WifiManager::class.java)?.isWifiEnabled == true
+        } catch (_: Throwable) { false }
         else -> true
     }
 

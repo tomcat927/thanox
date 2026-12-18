@@ -199,7 +199,7 @@ fun SceneScreen(onBack: () -> Unit) {
                     }
                     OutlinedTextField(value = newCond, onValueChange = { newCond = it },
                         label = { Text("条件表达式（可空；支持 && || !）", fontSize = 11.sp) },
-                        placeholder = { Text("如 charging && screenOn / lowBattery / airplane", fontSize = 11.sp) },
+                        placeholder = { Text("如 charging && screenOn / lowBattery / wifi", fontSize = 11.sp) },
                         singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
                     Spacer(Modifier.size(8.dp))
                     Text("目标应用集（可空：仅清理后台）", fontSize = 12.sp, color = Color(0xFF9AA0B4))
