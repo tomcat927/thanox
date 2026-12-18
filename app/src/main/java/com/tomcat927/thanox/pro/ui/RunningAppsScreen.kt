@@ -59,6 +59,7 @@ import com.tomcat927.thanox.pro.core.ProcApp
 import com.tomcat927.thanox.pro.core.ProcManage
 import com.tomcat927.thanox.pro.core.Rules
 import com.tomcat927.thanox.pro.core.Shell
+import com.tomcat927.thanox.pro.core.ShizukuManager
 import com.tomcat927.thanox.pro.core.Stats
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -77,6 +78,7 @@ fun RunningAppsScreen(onBack: () -> Unit) {
     var query by remember { mutableStateOf("") }
     var showSearch by remember { mutableStateOf(false) }
     var detail by remember { mutableStateOf<ProcApp?>(null) }
+    var backendHint by remember { mutableStateOf<String?>(null) }
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(showSearch) {
@@ -90,6 +92,11 @@ fun RunningAppsScreen(onBack: () -> Unit) {
         cached = r.second
         notRunning = r.third
         loading = false
+        // 后端可用性提示：列表为空且 Shizuku 不可用时，多半是执行后端（Shizuku/root）没起来
+        backendHint = if (running.isEmpty() && cached.isEmpty()) {
+            val ready = try { ShizukuManager.canExec() } catch (_: Throwable) { false }
+            if (!ready) "未检测到 Shizuku 或 root 执行权限，无法读取进程。请先启动 Shizuku（或授予 root），再点『刷新』。" else null
+        } else null
     }
 
     LaunchedEffect(thirdOnly) { refresh() }
@@ -137,6 +144,21 @@ fun RunningAppsScreen(onBack: () -> Unit) {
                 val run = filtered(running)
                 val cache = filtered(cached)
                 LazyColumn(Modifier.fillMaxSize()) {
+                    if (backendHint != null) {
+                        item {
+                            Card(
+                                Modifier.fillMaxWidth().padding(12.dp),
+                                colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF1EF)),
+                                shape = RoundedCornerShape(14.dp)
+                            ) {
+                                Column(Modifier.padding(16.dp)) {
+                                    Text("⚠ ${backendHint!!}", fontSize = 13.sp, color = Color(0xFFB23A2E))
+                                    Spacer(Modifier.height(8.dp))
+                                    TextButton(onClick = { scope.launch { refresh() } }) { Text("刷新") }
+                                }
+                            }
+                        }
+                    }
                     item { SectionHeader("运行中 - ${run.size}") }
                     items(run, key = { "r-" + it.pkg }) { ProcRow(ctx, it) { detail = it } }
                     item { SectionHeader("缓存中 - ${cache.size}") }
@@ -352,7 +374,7 @@ private fun SvcRow(
             Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
                 Text(s.short, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Color(0xFF222222), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("${if (s.startedByApp) "由应用启动" else "已绑定"} • 已运行 ${s.runTime}", fontSize = 11.sp, color = Color(0xFF9AA0B4))
+                Text("由应用启动 • 已运行 ${s.runTime}", fontSize = 11.sp, color = Color(0xFF9AA0B4))
                 Text(s.full, fontSize = 10.sp, color = Color(0xFFB0B4C0), maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
