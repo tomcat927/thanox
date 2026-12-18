@@ -18,6 +18,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -48,7 +50,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * 组件级禁用页（活动/服务/广播/Provider），基于系统 IFW，真实拦截（root，无需 Xposed）。
- * 交互对齐官方组件管理器：搜索、过滤(全部/已拦截/正常)、批量拦截/恢复、单项开关、主题化。
+ * 交互对齐官方组件管理器：搜索、过滤(全部/已拦截/正常)、批量拦截/恢复、多选批量、单项开关、主题化。
  */
 @Composable
 fun ComponentManagerScreen(pkg: String, label: String, type: String, onBack: () -> Unit) {
@@ -59,7 +61,9 @@ fun ComponentManagerScreen(pkg: String, label: String, type: String, onBack: () 
     var loading by remember { mutableStateOf(true) }
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf("全部") }
-    var confirmBulk by remember { mutableStateOf<String?>(null) } // null / "全部拦截" / "全部恢复"
+    var confirmBulk by remember { mutableStateOf<String?>(null) }
+    var selectMode by remember { mutableStateOf(false) }
+    var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     LaunchedEffect(pkg, type) {
         val c = withContext(Dispatchers.IO) { Ifw.componentNames(ctx, pkg, type) }
@@ -105,6 +109,14 @@ fun ComponentManagerScreen(pkg: String, label: String, type: String, onBack: () 
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text("←", fontSize = 22.sp, color = MaterialTheme.colorScheme.onSurface) }
             Text(title, fontSize = 20.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = {
+                selectMode = !selectMode
+                selected = emptySet()
+            }) {
+                Text(if (selectMode) "完成" else "多选", fontSize = 14.sp,
+                    color = MaterialTheme.colorScheme.primary)
+            }
         }
         Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 18.dp))
         Text("开启=拦截该组件（系统 IFW，需 root，无需 Xposed）；拦截后该组件不可被启动。",
@@ -126,19 +138,21 @@ fun ComponentManagerScreen(pkg: String, label: String, type: String, onBack: () 
             MgrChip("正常 ${comps.size - blockedCount}", filter == "正常") { filter = "正常" }
         }
 
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            TextButton(onClick = { confirmBulk = "全部拦截" }, enabled = !loading && comps.isNotEmpty()) {
-                Text("全部拦截", fontSize = 13.sp, color = Color(0xFFE5484D))
+        if (!selectMode) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(onClick = { confirmBulk = "全部拦截" }, enabled = !loading && comps.isNotEmpty()) {
+                    Text("全部拦截", fontSize = 13.sp, color = Color(0xFFE5484D))
+                }
+                TextButton(onClick = { confirmBulk = "全部恢复" }, enabled = !loading && blockedCount > 0) {
+                    Text("全部恢复", fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
+                }
+                Spacer(Modifier.weight(1f))
+                Text("${shown.size} 项", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            TextButton(onClick = { confirmBulk = "全部恢复" }, enabled = !loading && blockedCount > 0) {
-                Text("全部恢复", fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
-            }
-            Spacer(Modifier.weight(1f))
-            Text("${shown.size} 项", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
 
         if (loading) {
@@ -150,33 +164,84 @@ fun ComponentManagerScreen(pkg: String, label: String, type: String, onBack: () 
             LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
                 items(shown) { c ->
                     val on = blocked.contains(c)
+                    val picked = selected.contains(c)
                     Row(
-                        Modifier.fillMaxWidth().clickable { toggle(c, !on) }.padding(horizontal = 18.dp, vertical = 10.dp),
+                        Modifier.fillMaxWidth().clickable {
+                            if (selectMode) {
+                                selected = if (picked) selected - c else selected + c
+                            } else {
+                                toggle(c, !on)
+                            }
+                        }.padding(horizontal = 18.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(Modifier.weight(1f).padding(end = 10.dp)) {
                             Text(
                                 c.substringAfterLast('.'),
                                 fontSize = 15.sp,
-                                color = if (on) Color(0xFFE5484D) else MaterialTheme.colorScheme.onSurface,
+                                color = when {
+                                    selectMode && picked -> MaterialTheme.colorScheme.primary
+                                    on -> Color(0xFFE5484D)
+                                    else -> MaterialTheme.colorScheme.onSurface
+                                },
                                 maxLines = 1, overflow = TextOverflow.Ellipsis
                             )
                             Text(c, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        Switch(
-                            checked = on, onCheckedChange = { v -> toggle(c, v) },
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = Color.White,
-                                checkedTrackColor = Color(0xFFE5484D),
-                                uncheckedThumbColor = Color(0xFF8A90A0),
-                                uncheckedTrackColor = Color(0xFFDDE1EA),
-                                uncheckedBorderColor = Color(0xFFDDE1EA)
+                        if (selectMode) {
+                            Checkbox(checked = picked, onCheckedChange = {
+                                selected = if (picked) selected - c else selected + c
+                            }, colors = CheckboxDefaults.colors(checkedColor = Color(0xFF6B5B95)))
+                        } else {
+                            Switch(
+                                checked = on, onCheckedChange = { v -> toggle(c, v) },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = Color.White,
+                                    checkedTrackColor = Color(0xFFE5484D),
+                                    uncheckedThumbColor = Color(0xFF8A90A0),
+                                    uncheckedTrackColor = Color(0xFFDDE1EA),
+                                    uncheckedBorderColor = Color(0xFFDDE1EA)
+                                )
                             )
-                        )
+                        }
                     }
                 }
-                item { Spacer(Modifier.padding(20.dp)) }
+                item { Spacer(Modifier.padding(90.dp)) }
+            }
+        }
+
+        // 多选底部操作栏
+        if (selectMode) {
+            Row(
+                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("已选 ${selected.size}", fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface)
+                TextButton(onClick = {
+                    // 全选当前可见
+                    selected = shown.toSet()
+                }) { Text("全选", fontSize = 13.sp, color = MaterialTheme.colorScheme.primary) }
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = {
+                    if (selected.isNotEmpty()) {
+                        applyBlocked(blocked + selected, "多选拦截 ${selected.size} 项")
+                        selected = emptySet()
+                    }
+                }, enabled = selected.isNotEmpty()) {
+                    Text("拦截", fontSize = 14.sp, color = Color(0xFFE5484D))
+                }
+                TextButton(onClick = {
+                    if (selected.isNotEmpty()) {
+                        applyBlocked(blocked - selected, "多选恢复 ${selected.size} 项")
+                        selected = emptySet()
+                    }
+                }, enabled = selected.isNotEmpty()) {
+                    Text("恢复", fontSize = 14.sp, color = MaterialTheme.colorScheme.primary)
+                }
             }
         }
     }
