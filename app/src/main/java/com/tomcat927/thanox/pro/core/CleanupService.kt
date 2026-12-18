@@ -398,6 +398,15 @@ class CleanupService : Service() {
                     Stats.log("场景[${p.name}] 禁止自启 ${p.pkgs.size} 个")
                 }
                 "applock" -> { val s = Prefs.applockLocal(); s.addAll(p.pkgs); Prefs.setApplockLocal(s); Stats.log("场景[${p.name}] 应用锁 ${p.pkgs.size} 个") }
+                "wakelock" -> {
+                    if (p.pkgs.isNotEmpty()) {
+                        val sb = StringBuilder("mkdir -p /data/system/thanox; touch /data/system/thanox/wakelock_block; ")
+                        for (x in p.pkgs) sb.append("grep -qxF '").append(x).append("' /data/system/thanox/wakelock_block || echo ").append(x).append(" >> /data/system/thanox/wakelock_block; ")
+                        sb.append("chmod 644 /data/system/thanox/wakelock_block")
+                        Shell.execPriv(sb.toString())
+                    }
+                    Stats.log("场景[${p.name}] 唤醒锁拦截 ${p.pkgs.size} 个")
+                }
                 else -> {
                     for (x in p.pkgs) Shell.exec("am force-stop $x")
                     Stats.log("场景[${p.name}] 清理 ${p.pkgs.size} 个")

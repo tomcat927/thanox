@@ -71,6 +71,7 @@ private fun actLabel(a: String): String = when (a) {
     "bg_restrict" -> "后台限制"
     "autostart" -> "禁止自启"
     "applock" -> "应用锁"
+    "wakelock" -> "唤醒锁拦截"
     else -> a
 }
 
@@ -223,6 +224,9 @@ fun SceneScreen(onBack: () -> Unit) {
                         TriggerChip("后台限制", "bg_restrict" in selActs) { selActs = if ("bg_restrict" in selActs) selActs - "bg_restrict" else selActs + "bg_restrict" }
                         TriggerChip("禁止自启", "autostart" in selActs) { selActs = if ("autostart" in selActs) selActs - "autostart" else selActs + "autostart" }
                         TriggerChip("应用锁", "applock" in selActs) { selActs = if ("applock" in selActs) selActs - "applock" else selActs + "applock" }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+                        TriggerChip("唤醒锁拦截", "wakelock" in selActs) { selActs = if ("wakelock" in selActs) selActs - "wakelock" else selActs + "wakelock" }
                     }
                 }
             },
