@@ -22,7 +22,7 @@ object ThemeMode {
         Prefs.putStr(KEY, m)
     }
 
-    fun setDynamicColor(v: Boolean) {
+    fun setDynamic(v: Boolean) {
         dynamicColor = v
         Prefs.putBool(KEY_DYNAMIC, v)
     }

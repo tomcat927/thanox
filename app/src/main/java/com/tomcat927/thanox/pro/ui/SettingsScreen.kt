@@ -342,7 +342,7 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                 }
                 val dynSupported = android.os.Build.VERSION.SDK_INT >= 31
                 SwitchRow("动态取色 (Material You)", ThemeMode.dynamicColor, enabled = dynSupported) { v ->
-                    ThemeMode.setDynamicColor(v); Stats.log("界面 动态取色 -> $v")
+                    ThemeMode.setDynamic(v); Stats.log("界面 动态取色 -> $v")
                 }
             }
         }
