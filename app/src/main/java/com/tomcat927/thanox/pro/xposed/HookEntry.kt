@@ -29,6 +29,8 @@ class HookEntry : IXposedHookLoadPackage {
                 OpenAppAskHook.install(lpparam.classLoader)
                 PkgQueryBlockHook.install(lpparam.classLoader)
                 JobBlockHook.install(lpparam.classLoader)
+            } else if (lpparam.packageName == "com.android.phone") {
+                DeviceSpoofHook.install(lpparam.classLoader)
             }
         } catch (t: Throwable) {
             XposedBridge.log(t)
@@ -678,6 +680,66 @@ object JobBlockHook {
                 }
             }
             XposedBridge.log("[Thanox] JobBlockHook installed (hooked=$hooked)")
+        } catch (t: Throwable) {
+            XposedBridge.log(t)
+        }
+    }
+}
+
+/**
+ * 设备标识伪装（隐私）：在 com.android.phone 进程 hook 设备标识查询方法，对名单(/data/local/tmp/thanox_device_spoof)内调用方返回伪造值。
+ * 需模块作用域包含 com.android.phone。名单放 /data/local/tmp（world-readable，phone 进程可读）。
+ */
+object DeviceSpoofHook {
+    private const val FILE = "/data/local/tmp/thanox_device_spoof"
+    private const val FAKE = "490154203237518"   // 伪 IMEI
+    @Volatile private var lastRead = 0L
+    @Volatile private var set: Set<String> = emptySet()
+    private val pkgRe = Regex("^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z0-9_]+)+$")
+
+    private fun refresh() {
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastRead > 3000) {
+            lastRead = now
+            set = try {
+                val f = java.io.File(FILE)
+                if (f.exists() && f.canRead())
+                    f.readText().split('\n', ',').map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.toSet()
+                else emptySet()
+            } catch (_: Throwable) { emptySet() }
+        }
+    }
+
+    fun install(cl: ClassLoader) {
+        val dbg = java.util.concurrent.atomic.AtomicInteger(0)
+        val cb = object : XC_MethodHook() {
+            override fun beforeHookedMethod(param: MethodHookParam) {
+                try {
+                    refresh()
+                    val pkg = param.args.filterIsInstance<String>().firstOrNull { pkgRe.matches(it) && !it.contains("*") } ?: return
+                    val n = dbg.incrementAndGet()
+                    if (n <= 30) XposedBridge.log("[Thanox] device-id call: $pkg method=${param.method?.name}")
+                    if (set.contains(pkg)) {
+                        param.setResult(FAKE)
+                        XposedBridge.log("[Thanox] spoofed device-id: $pkg method=${param.method?.name} -> $FAKE")
+                    }
+                } catch (_: Throwable) {
+                }
+            }
+        }
+        try {
+            var hooked = 0
+            val re = Regex("(DeviceId|Imei|Meid|SubscriberId|SimSerialNumber|UniqueDeviceId|DeviceIdForPhone)", RegexOption.IGNORE_CASE)
+            for (tn in arrayOf("com.android.phone.PhoneInterfaceManager", "com.android.internal.telephony.PhoneInterfaceManager")) {
+                val c = runCatching { XposedHelpers.findClass(tn, cl) }.getOrNull() ?: continue
+                for (m in c.declaredMethods) {
+                    if (re.containsMatchIn(m.name) && m.returnType == String::class.java &&
+                        m.parameterTypes.any { it == String::class.java }) {
+                        runCatching { XposedBridge.hookMethod(m, cb); hooked++ }
+                    }
+                }
+            }
+            XposedBridge.log("[Thanox] DeviceSpoofHook installed (hooked=$hooked)")
         } catch (t: Throwable) {
             XposedBridge.log(t)
         }

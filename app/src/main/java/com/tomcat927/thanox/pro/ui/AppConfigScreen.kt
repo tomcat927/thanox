@@ -80,6 +80,7 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
     var locBlock by remember { mutableStateOf(false) }
     var pkgQueryBlock by remember { mutableStateOf(false) }
     var jobBlock by remember { mutableStateOf(false) }
+    var deviceSpoof by remember { mutableStateOf(false) }
 
     val versionStr = remember(pkg) {
         try {
@@ -132,6 +133,7 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
             locBlock = AppOps.readOp(pkg, "COARSE_LOCATION").contains("ignore")
             pkgQueryBlock = try { Shell.exec("grep -qxF '$pkg' /data/system/thanox/pkg_query_block 2>/dev/null && echo 1 || echo 0").contains("1") } catch (_: Throwable) { false }
             jobBlock = try { Shell.exec("grep -qxF '$pkg' /data/system/thanox/job_block 2>/dev/null && echo 1 || echo 0").contains("1") } catch (_: Throwable) { false }
+            deviceSpoof = try { Shell.exec("grep -qxF '$pkg' /data/local/tmp/thanox_device_spoof 2>/dev/null && echo 1 || echo 0").contains("1") } catch (_: Throwable) { false }
         }
     }
     LaunchedEffect(pkg) { refresh() }
@@ -311,6 +313,18 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
                     }
                 }
                 pkgQueryBlock = v; Stats.log("详情 包查询拦截 $pkg -> $v"); status = "包查询拦截 -> $v"
+            }
+        }
+        Item("伪装设备标识（IMEI/IMSI）", "对该应用伪造 IMEI/IMSI（hook com.android.phone；需 Xposed 且模块作用域含 com.android.phone）", deviceSpoof) { v ->
+            scope.launch {
+                withContext(Dispatchers.IO) {
+                    if (v) {
+                        Shell.exec("touch /data/local/tmp/thanox_device_spoof; grep -qxF '$pkg' /data/local/tmp/thanox_device_spoof || echo $pkg >> /data/local/tmp/thanox_device_spoof; chmod 644 /data/local/tmp/thanox_device_spoof")
+                    } else {
+                        Shell.exec("touch /data/local/tmp/thanox_device_spoof; grep -vxF '$pkg' /data/local/tmp/thanox_device_spoof > /data/local/tmp/thanox_device_spoof.tmp 2>/dev/null; mv /data/local/tmp/thanox_device_spoof.tmp /data/local/tmp/thanox_device_spoof; chmod 644 /data/local/tmp/thanox_device_spoof")
+                    }
+                }
+                deviceSpoof = v; Stats.log("详情 设备伪装 $pkg -> $v"); status = "设备伪装 -> $v"
             }
         }
         DisabledInfo("权限管理", "记录/查看该应用的权限使用（见 设置·隐私→权限管理）")
