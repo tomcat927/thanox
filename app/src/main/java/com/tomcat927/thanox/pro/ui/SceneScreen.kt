@@ -2,6 +2,8 @@ package com.tomcat927.thanox.pro.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -159,7 +161,7 @@ fun SceneScreen(onBack: () -> Unit) {
             onDismissRequest = { showAdd = false },
             title = { Text("新建情景") },
             text = {
-                Column {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
                     OutlinedTextField(value = newName, onValueChange = { newName = it }, label = { Text("名称") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.size(8.dp))
                     Text("触发条件", fontSize = 12.sp, color = Color(0xFF9AA0B4))
