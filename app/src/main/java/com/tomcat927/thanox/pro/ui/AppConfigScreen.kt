@@ -74,6 +74,10 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
     var showMenu by remember { mutableStateOf(false) }
     var showInfo by remember { mutableStateOf(false) }
     var mgmt by remember { mutableStateOf<String?>(null) }
+    var clipBlock by remember { mutableStateOf(false) }
+    var camBlock by remember { mutableStateOf(false) }
+    var micBlock by remember { mutableStateOf(false) }
+    var locBlock by remember { mutableStateOf(false) }
 
     val versionStr = remember(pkg) {
         try {
@@ -120,6 +124,10 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
             inWatch = try { Shell.exec("grep -qxF '$pkg' /data/system/thanox/watch_apps 2>/dev/null && echo 1 || echo 0").contains("1") } catch (_: Throwable) { false }
             inHide = try { Shell.exec("grep -qxF '$pkg' /data/system/thanox/hide_apps 2>/dev/null && echo 1 || echo 0").contains("1") } catch (_: Throwable) { false }
             inNotifWake = try { Shell.exec("grep -qxF '$pkg' /data/system/thanox/notif_wake_apps 2>/dev/null && echo 1 || echo 0").contains("1") } catch (_: Throwable) { false }
+            clipBlock = AppOps.readOp(pkg, "READ_CLIPBOARD").contains("ignore")
+            camBlock = AppOps.readOp(pkg, "CAMERA").contains("ignore")
+            micBlock = AppOps.readOp(pkg, "RECORD_AUDIO").contains("ignore")
+            locBlock = AppOps.readOp(pkg, "COARSE_LOCATION").contains("ignore")
         }
     }
     LaunchedEffect(pkg) { refresh() }
@@ -262,9 +270,36 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
         }
 
         Section("隐私")
-        DisabledInfo("权限管理", "记录/查看该应用的权限使用（Xposed；见 设置·隐私→权限管理）")
+        Item("禁止读取剪贴板", "系统级拦截该应用读取剪贴板（READ_CLIPBOARD=ignore，无需Xposed）", clipBlock) { v ->
+            scope.launch {
+                withContext(Dispatchers.IO) { AppOps.setOp(pkg, "READ_CLIPBOARD", if (v) "ignore" else "allow") }
+                clipBlock = v; Stats.log("详情 剪贴板拦截 $pkg -> $v"); status = "剪贴板拦截 -> $v"
+            }
+        }
+        Item("禁止使用相机", "系统级拦截相机权限（CAMERA=ignore，无需Xposed）", camBlock) { v ->
+            scope.launch {
+                withContext(Dispatchers.IO) { AppOps.setOp(pkg, "CAMERA", if (v) "ignore" else "allow") }
+                camBlock = v; Stats.log("详情 相机拦截 $pkg -> $v"); status = "相机拦截 -> $v"
+            }
+        }
+        Item("禁止录音", "系统级拦截麦克风（RECORD_AUDIO=ignore，无需Xposed）", micBlock) { v ->
+            scope.launch {
+                withContext(Dispatchers.IO) { AppOps.setOp(pkg, "RECORD_AUDIO", if (v) "ignore" else "allow") }
+                micBlock = v; Stats.log("详情 录音拦截 $pkg -> $v"); status = "录音拦截 -> $v"
+            }
+        }
+        Item("禁止定位", "系统级拦截定位（COARSE/FINE_LOCATION=ignore，无需Xposed）", locBlock) { v ->
+            scope.launch {
+                withContext(Dispatchers.IO) {
+                    AppOps.setOp(pkg, "COARSE_LOCATION", if (v) "ignore" else "allow")
+                    AppOps.setOp(pkg, "FINE_LOCATION", if (v) "ignore" else "allow")
+                }
+                locBlock = v; Stats.log("详情 定位拦截 $pkg -> $v"); status = "定位拦截 -> $v"
+            }
+        }
+        DisabledInfo("权限管理", "记录/查看该应用的权限使用（见 设置·隐私→权限管理）")
         DisabledInfo("最近任务", "最近任务卡片管理（需 Xposed/Recents）")
-        DisabledInfo("关闭传感器", "关闭该应用传感器访问（需 Xposed）")
+        DisabledInfo("关闭传感器", "关闭该应用传感器访问（AppOps 无此项，需 Xposed）")
 
         Section("管理")
         NavRow("活动管理", "组件级 Activity 禁用（系统 IFW，root 生效，无需 Xposed）") { mgmt = "activity" }
