@@ -41,6 +41,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
@@ -191,6 +192,7 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
     var gw by remember { mutableStateOf(Prefs.getBool(Prefs.KEY_GLOBAL_WHITELIST, true)) }
     var showVer by remember { mutableStateOf(Prefs.getBool("app_list_show_version", false)) }
     var showPkg by remember { mutableStateOf(Prefs.getBool("app_list_show_pkg", false)) }
+    var darkOpen by remember { mutableStateOf(false) }
     var showGuide by remember { mutableStateOf(false) }
     var toast by remember { mutableStateOf("") }
     var importMsg by remember { mutableStateOf("") }
@@ -315,6 +317,27 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                 }
                 SwitchRow("应用列表显示包名", showPkg) { v ->
                     showPkg = v; Prefs.putBool("app_list_show_pkg", v); Stats.log("界面 显示包名 -> $v")
+                }
+                Box {
+                    Row(
+                        Modifier.fillMaxWidth().clickable { darkOpen = true }.padding(vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconBadge(Icons.Filled.Tune)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("深色模式", fontSize = 16.sp)
+                            Text(ThemeMode.label(), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Text("›", fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    DropdownMenu(expanded = darkOpen, onDismissRequest = { darkOpen = false }) {
+                        listOf("system", "light", "dark").forEach { m ->
+                            DropdownMenuItem(text = { Text(ThemeMode.label(m)) }, onClick = {
+                                ThemeMode.set(m); darkOpen = false; Stats.log("界面 深色模式 -> $m")
+                            })
+                        }
+                    }
                 }
             }
         }

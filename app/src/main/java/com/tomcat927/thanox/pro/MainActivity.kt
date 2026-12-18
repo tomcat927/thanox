@@ -11,6 +11,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.Modifier
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -19,11 +22,13 @@ import com.tomcat927.thanox.pro.core.Prefs
 import com.tomcat927.thanox.pro.core.UpdateDownloadManager
 import com.tomcat927.thanox.pro.core.UpdateManager
 import com.tomcat927.thanox.pro.ui.ThanoxApp
+import com.tomcat927.thanox.pro.ui.ThemeMode
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Prefs.init(this)
+        ThemeMode.load()
         sanitizeProtectedLists()
         maybeRequestNotif()
         // 若守护服务本应开启（曾启用过），打开 App 时自动拉起，确保前台/白名单豁免文件持续更新
@@ -39,7 +44,12 @@ class MainActivity : ComponentActivity() {
             if (f.exists()) UpdateManager.installUpdate(this, f)
         }
         setContent {
-            MaterialTheme {
+            val dark = when (ThemeMode.mode) {
+                "dark" -> true
+                "light" -> false
+                else -> isSystemInDarkTheme()
+            }
+            MaterialTheme(colorScheme = if (dark) darkColorScheme() else lightColorScheme()) {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     // Android 15+ 强制 edge-to-edge：给根布局留出状态栏/导航栏(含任务栏)内边距
                     Box(Modifier.fillMaxSize().safeDrawingPadding()) { ThanoxApp() }
