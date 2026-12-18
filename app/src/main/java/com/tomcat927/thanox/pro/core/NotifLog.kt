@@ -21,6 +21,11 @@ object NotifLog {
         } catch (_: Throwable) { }
     }
 
+    /** 清空全部记录。 */
+    fun clear() {
+        try { Prefs.putStr(Prefs.KEY_WECHAT_LOG, "[]") } catch (_: Throwable) { }
+    }
+
     /** 返回格式化行（最新在前）："HH:mm  [pkg] title: text"。 */
     fun recent(limit: Int = 100): List<String> {
         return entries(limit).map { e ->

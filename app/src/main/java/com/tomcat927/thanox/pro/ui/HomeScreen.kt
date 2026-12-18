@@ -119,7 +119,7 @@ fun HomeScreen(onTab: (Int) -> Unit) {
             "clean" -> AppToggleScreen("任务清理", "clean", onBack = { sub = null })
             "recent" -> RecentAppsScreen(onBack = { sub = null }, onViewAll = { sub = null; onTab(1) })
             "notifwake" -> AppToggleScreen("通知亮屏", "notifwake", onBack = { sub = null })
-            "logger" -> AppToggleScreen("记录器", "logger", onBack = { sub = null })
+            "logger" -> NotifCenterScreen(onBack = { sub = null })
             "scenes" -> SceneScreen(onBack = { sub = null })
             "protect" -> AppToggleScreen("后台保护", "protect", onBack = { sub = null })
             "applock" -> AppToggleScreen("应用锁", "applock", onBack = { sub = null })
