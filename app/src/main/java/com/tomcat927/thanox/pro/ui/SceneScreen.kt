@@ -95,6 +95,7 @@ fun SceneScreen(onBack: () -> Unit) {
     var newFg by remember { mutableStateOf("") }
     var selActs by remember { mutableStateOf(setOf("cleanall")) }
     var newCond by remember { mutableStateOf("") }
+    var newPkgs by remember { mutableStateOf("") }
 
     fun reload() { scenes = Profiles.load() }
     androidx.compose.runtime.LaunchedEffect(Unit) { reload() }
@@ -104,7 +105,7 @@ fun SceneScreen(onBack: () -> Unit) {
             TextButton(onClick = onBack) { Text("←", fontSize = 22.sp) }
             Text("情景模式", fontSize = 20.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 6.dp))
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = { newName = "场景${scenes.size + 1}"; newTrigger = "screen_off"; newSet = ""; newFg = ""; selActs = setOf("cleanall"); newCond = ""; showAdd = true }) { Text("＋ 新建", fontSize = 16.sp) }
+            TextButton(onClick = { newName = "场景${scenes.size + 1}"; newTrigger = "screen_off"; newSet = ""; newFg = ""; selActs = setOf("cleanall"); newCond = ""; newPkgs = ""; showAdd = true }) { Text("＋ 新建", fontSize = 16.sp) }
             Box {
                 TextButton(onClick = { menuOpen = true }) { Text("⋮", fontSize = 22.sp) }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
@@ -209,6 +210,10 @@ fun SceneScreen(onBack: () -> Unit) {
                         TriggerChip("无", newSet == "") { newSet = "" }
                         sets.take(3).forEach { s -> TriggerChip(s.name, newSet == s.name) { newSet = s.name } }
                     }
+                    OutlinedTextField(value = newPkgs, onValueChange = { newPkgs = it },
+                        label = { Text("或输入目标包名（逗号分隔，优先于应用集）", fontSize = 11.sp) },
+                        placeholder = { Text("如 com.tencent.mm,com.tencent.mobileqq", fontSize = 11.sp) },
+                        singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
                     Spacer(Modifier.size(8.dp))
                     Text("动作（可多选）", fontSize = 12.sp, color = Color(0xFF9AA0B4))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
@@ -233,7 +238,9 @@ fun SceneScreen(onBack: () -> Unit) {
             confirmButton = {
                 TextButton(onClick = {
                     val name = newName.trim().ifBlank { "场景" }
-                    val pkgs = if (newSet.isBlank()) emptyList()
+                    val manual = newPkgs.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+                    val pkgs = if (manual.isNotEmpty()) manual
+                        else if (newSet.isBlank()) emptyList()
                         else (AppSets.load().firstOrNull { it.name == newSet }?.pkgs?.toList() ?: emptyList())
                     val acts = selActs.toList().ifEmpty { listOf("cleanall") }
                     Profiles.add(Profile(
