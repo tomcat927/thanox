@@ -3,7 +3,7 @@ package com.tomcat927.thanox.pro.core
 import android.content.Context
 
 private data class P(val pid: Int, val uid: Int, val rss: Long, val elapsed: String, val name: String)
-private class Agg { var count = 0; var rss = 0L; var elapsed = "00:00:00"; var running = false }
+private class Agg { var count = 0; var rss = 0L; var pss = 0L; var elapsed = "00:00:00"; var running = false }
 
 /** 进程管理页的单个应用条目（对齐官方 Thanox「进程管理」的行样式）。 */
 data class ProcApp(
@@ -90,6 +90,20 @@ object ProcManage {
             } catch (_: Throwable) { }
         }
 
+        // 每进程 PSS（对齐官方内存口径）
+        val pss = HashMap<Int, Long>()
+        if (procs.isNotEmpty()) {
+            try {
+                val cmd = "for p in " + procs.joinToString(" ") { it.pid.toString() } +
+                        "; do echo \"P \$p \$(grep '^Pss:' /proc/\$p/smaps_rollup 2>/dev/null | head -1)\"; done"
+                Regex("P (\\d+) Pss:\\s+(\\d+)").findAll(Shell.exec(cmd)).forEach { m ->
+                    val pid = m.groupValues[1].toIntOrNull()
+                    val kb = m.groupValues[2].toLongOrNull()
+                    if (pid != null && kb != null) pss[pid] = kb
+                }
+            } catch (_: Throwable) { }
+        }
+
         // 每包运行中的服务数（dumpsys activity services 的 packageName= 行）
         val svc = HashMap<String, Int>()
         try {
@@ -123,6 +137,7 @@ object ProcManage {
             val a = agg.getOrPut(pkg) { Agg() }
             a.count += 1
             a.rss += p.rss
+            a.pss += (pss[p.pid] ?: p.rss)
             if (p.elapsed > a.elapsed) a.elapsed = p.elapsed
             if ((oom[p.pid] ?: 0) < 900) a.running = true
         }
@@ -135,7 +150,7 @@ object ProcManage {
                 label = labels[pkg] ?: pkg,
                 procCount = a.count,
                 serviceCount = svc[pkg] ?: 0,
-                memMb = a.rss / 1024,
+                memMb = a.pss / 1024,
                 runTime = fmtElapsed(a.elapsed),
                 cpuPct = cpu[pkg] ?: 0,
                 running = a.running
