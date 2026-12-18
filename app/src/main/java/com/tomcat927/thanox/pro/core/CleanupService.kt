@@ -322,6 +322,9 @@ class CleanupService : Service() {
         "wifi", "wifiOn", "wifiEnabled" -> try {
             android.provider.Settings.Global.getInt(contentResolver, "wifi_on", 0) == 1
         } catch (_: Throwable) { false }
+        "bluetooth", "bluetoothOn", "bt" -> try {
+            android.provider.Settings.Global.getInt(contentResolver, "bluetooth_on", 0) == 1
+        } catch (_: Throwable) { false }
         else -> true
     }
 
