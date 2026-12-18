@@ -308,9 +308,13 @@ class CleanupService : Service() {
         "charging", "charged", "ac" -> getSystemService(android.os.BatteryManager::class.java)?.isCharging == true
         "screenOn", "screen", "interactive" -> getSystemService(android.os.PowerManager::class.java)?.isInteractive == true
         "lowBattery", "batteryLow", "lowbat" -> {
-            val bm = getSystemService(android.os.BatteryManager::class.java)
-            val cap = bm?.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: 100
-            cap in 0..20
+            val bi = try {
+                registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
+            } catch (_: Throwable) { null }
+            val lvl = bi?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: -1
+            val scale = bi?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100) ?: 100
+            val pct = if (lvl >= 0 && scale > 0) lvl * 100 / scale else -1
+            pct in 0..20
         }
         else -> true
     }
