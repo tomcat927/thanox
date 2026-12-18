@@ -425,6 +425,7 @@ class CleanupService : Service() {
                     }
                     Stats.log("场景[${p.name}] 通知亮屏 ${p.pkgs.size} 个")
                 }
+                "protect" -> { val s = Prefs.protect(); s.addAll(p.pkgs); Prefs.setProtect(s); Stats.log("场景[${p.name}] 后台保护 ${p.pkgs.size} 个") }
                 else -> {
                     for (x in p.pkgs) Shell.exec("am force-stop $x")
                     Stats.log("场景[${p.name}] 清理 ${p.pkgs.size} 个")
