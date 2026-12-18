@@ -29,6 +29,7 @@ class HookEntry : IXposedHookLoadPackage {
                 OpenAppAskHook.install(lpparam.classLoader)
                 PkgQueryBlockHook.install(lpparam.classLoader)
                 JobBlockHook.install(lpparam.classLoader)
+                SerialSpoofHook.install(lpparam.classLoader)
             } else if (lpparam.packageName == "com.android.phone") {
                 DeviceSpoofHook.install(lpparam.classLoader)
             } else if (lpparam.packageName == "com.android.providers.settings") {
@@ -825,6 +826,75 @@ object AndroidIdSpoofHook {
                 }
             }
             XposedBridge.log("[Thanox] AndroidIdSpoofHook installed (hooked=$hooked)")
+        } catch (t: Throwable) {
+            XposedBridge.log(t)
+        }
+    }
+}
+
+/**
+ * 序列号伪装：hook system_server DeviceIdentifiersPolicy 的 getSerial/getSerialForPackage，
+ * 对名单调用方返回伪造序列号。名单走 system property thanox.serial_spoof（逗号包名）。
+ */
+object SerialSpoofHook {
+    private const val PROP = "thanox.serial_spoof"
+    private const val FAKE = "THANOXFAKE01"
+    @Volatile private var lastRead = 0L
+    @Volatile private var set: Set<String> = emptySet()
+    @Volatile private var clRef: ClassLoader? = null
+    private val pkgRe = Regex("^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z0-9_]+)+$")
+
+    private fun prop(key: String, def: String): String = try {
+        val c = XposedHelpers.findClass("android.os.SystemProperties", clRef)
+        XposedHelpers.callStaticMethod(c, "get", key, def) as? String ?: def
+    } catch (_: Throwable) { def }
+
+    private fun refresh() {
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastRead > 3000) {
+            lastRead = now
+            set = prop(PROP, "").split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        }
+    }
+
+    private fun callerPkgs(): Array<String> = try {
+        val uid = android.os.Binder.getCallingUid()
+        val ag = XposedHelpers.findClass("android.app.AppGlobals", clRef)
+        val ipm = XposedHelpers.callStaticMethod(ag, "getPackageManager")
+        @Suppress("UNCHECKED_CAST")
+        XposedHelpers.callMethod(ipm, "getPackagesForUid", uid) as? Array<String> ?: emptyArray()
+    } catch (_: Throwable) { emptyArray() }
+
+    fun install(cl: ClassLoader) {
+        clRef = cl
+        val dbg = java.util.concurrent.atomic.AtomicInteger(0)
+        val cb = object : XC_MethodHook() {
+            override fun beforeHookedMethod(param: MethodHookParam) {
+                try {
+                    refresh()
+                    var pkg = param.args.filterIsInstance<String>().firstOrNull { pkgRe.matches(it) }
+                    if (pkg == null) pkg = callerPkgs().firstOrNull()
+                    val n = dbg.incrementAndGet()
+                    if (n <= 20 && pkg != null) XposedBridge.log("[Thanox] serial call: $pkg method=${param.method?.name}")
+                    if (set.isNotEmpty() && pkg != null && set.contains(pkg)) {
+                        param.setResult(FAKE)
+                        XposedBridge.log("[Thanox] spoofed serial: $pkg -> $FAKE")
+                    }
+                } catch (_: Throwable) {
+                }
+            }
+        }
+        try {
+            var hooked = 0
+            val c = runCatching {
+                XposedHelpers.findClass("com.android.server.os.DeviceIdentifiersPolicyService\$DeviceIdentifiersPolicy", cl)
+            }.getOrNull()
+            if (c != null) {
+                for (m in arrayOf("getSerial", "getSerialForPackage")) {
+                    runCatching { XposedBridge.hookAllMethods(c, m, cb); hooked++ }
+                }
+            }
+            XposedBridge.log("[Thanox] SerialSpoofHook installed (hooked=$hooked)")
         } catch (t: Throwable) {
             XposedBridge.log(t)
         }
