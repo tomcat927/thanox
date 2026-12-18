@@ -31,6 +31,8 @@ class HookEntry : IXposedHookLoadPackage {
                 JobBlockHook.install(lpparam.classLoader)
             } else if (lpparam.packageName == "com.android.phone") {
                 DeviceSpoofHook.install(lpparam.classLoader)
+            } else if (lpparam.packageName == "com.android.providers.settings") {
+                AndroidIdSpoofHook.install(lpparam.classLoader)
             }
         } catch (t: Throwable) {
             XposedBridge.log(t)
@@ -752,6 +754,77 @@ object DeviceSpoofHook {
                 }
             }
             XposedBridge.log("[Thanox] DeviceSpoofHook installed (hooked=$hooked)")
+        } catch (t: Throwable) {
+            XposedBridge.log(t)
+        }
+    }
+}
+
+/**
+ * ANDROID_ID 伪装：hook SettingsProvider.call，对名单调用方查询 android_id(GET_secure)时替换返回值为伪造值。
+ * 名单走 system property thanox.androidid_spoof（逗号分隔包名）；需模块作用域含 com.android.providers.settings。
+ */
+object AndroidIdSpoofHook {
+    private const val PROP = "thanox.androidid_spoof"
+    private const val FAKE = "9774d56d682e549c"
+    @Volatile private var lastRead = 0L
+    @Volatile private var set: Set<String> = emptySet()
+    @Volatile private var clRef: ClassLoader? = null
+    private val pkgRe = Regex("^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z0-9_]+)+$")
+
+    private fun prop(key: String, def: String): String = try {
+        val c = XposedHelpers.findClass("android.os.SystemProperties", clRef)
+        XposedHelpers.callStaticMethod(c, "get", key, def) as? String ?: def
+    } catch (_: Throwable) { def }
+
+    private fun refresh() {
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastRead > 3000) {
+            lastRead = now
+            set = prop(PROP, "").split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        }
+    }
+
+    private fun callerPkgs(): Array<String> = try {
+        val uid = android.os.Binder.getCallingUid()
+        val ag = XposedHelpers.findClass("android.app.AppGlobals", clRef)
+        val ipm = XposedHelpers.callStaticMethod(ag, "getPackageManager")
+        @Suppress("UNCHECKED_CAST")
+        XposedHelpers.callMethod(ipm, "getPackagesForUid", uid) as? Array<String> ?: emptyArray()
+    } catch (_: Throwable) { emptyArray() }
+
+    fun install(cl: ClassLoader) {
+        clRef = cl
+        val dbg = java.util.concurrent.atomic.AtomicInteger(0)
+        val cb = object : XC_MethodHook() {
+            override fun afterHookedMethod(param: MethodHookParam) {
+                try {
+                    refresh()
+                    if (set.isEmpty()) return
+                    val bundle = param.result as? android.os.Bundle ?: return
+                    val method = param.args.getOrNull(0) as? String ?: return
+                    val name = param.args.getOrNull(1) as? String ?: return
+                    if (!name.equals("android_id", true)) return
+                    if (!method.equals("GET_secure", true) && !method.lowercase().contains("secure")) return
+                    val callers = callerPkgs()
+                    if (callers.isEmpty() || callers.none { set.contains(it) }) return
+                    bundle.putString("value", FAKE)
+                    if (dbg.incrementAndGet() <= 20) {
+                        XposedBridge.log("[Thanox] spoofed android_id: ${callers.joinToString("/")} -> $FAKE")
+                    }
+                } catch (_: Throwable) {
+                }
+            }
+        }
+        try {
+            var hooked = 0
+            val sp = XposedHelpers.findClass("com.android.providers.settings.SettingsProvider", cl)
+            for (m in sp.declaredMethods) {
+                if (m.name == "call" && m.parameterTypes.size == 3) {
+                    runCatching { XposedBridge.hookMethod(m, cb); hooked++ }
+                }
+            }
+            XposedBridge.log("[Thanox] AndroidIdSpoofHook installed (hooked=$hooked)")
         } catch (t: Throwable) {
             XposedBridge.log(t)
         }
