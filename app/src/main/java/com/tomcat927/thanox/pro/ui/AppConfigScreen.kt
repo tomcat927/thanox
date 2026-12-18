@@ -81,6 +81,7 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
     var pkgQueryBlock by remember { mutableStateOf(false) }
     var jobBlock by remember { mutableStateOf(false) }
     var deviceSpoof by remember { mutableStateOf(false) }
+    var sensorBlock by remember { mutableStateOf(false) }
 
     val versionStr = remember(pkg) {
         try {
@@ -134,6 +135,7 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
             pkgQueryBlock = try { Shell.exec("grep -qxF '$pkg' /data/system/thanox/pkg_query_block 2>/dev/null && echo 1 || echo 0").contains("1") } catch (_: Throwable) { false }
             jobBlock = try { Shell.exec("grep -qxF '$pkg' /data/system/thanox/job_block 2>/dev/null && echo 1 || echo 0").contains("1") } catch (_: Throwable) { false }
             deviceSpoof = try { val c = Shell.exec("settings get global thanox_device_spoof").trim(); c != "null" && c.split(',').map { it.trim() }.contains(pkg) } catch (_: Throwable) { false }
+            sensorBlock = try { val c = Shell.exec("settings get global thanox_sensor_block").trim(); c != "null" && c.split(',').map { it.trim() }.contains(pkg) } catch (_: Throwable) { false }
         }
     }
     LaunchedEffect(pkg) { refresh() }
@@ -331,7 +333,20 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
         }
         DisabledInfo("权限管理", "记录/查看该应用的权限使用（见 设置·隐私→权限管理）")
         DisabledInfo("最近任务", "最近任务卡片管理（需 Xposed/Recents）")
-        DisabledInfo("关闭传感器", "关闭该应用传感器访问（AppOps 无此项，需 Xposed）")
+        Item("关闭传感器", "阻止该应用注册/查询传感器（需 Xposed，且模块作用域含该应用）", sensorBlock) { v ->
+            scope.launch {
+                withContext(Dispatchers.IO) {
+                    val cur = Shell.exec("settings get global thanox_sensor_block").trim()
+                    val s = if (cur == "null" || cur.isBlank()) linkedSetOf()
+                        else cur.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toCollection(linkedSetOf())
+                    if (v) s.add(pkg) else s.remove(pkg)
+                    val nv = s.joinToString(",")
+                    if (nv.isBlank()) Shell.exec("settings delete global thanox_sensor_block")
+                    else Shell.exec("settings put global thanox_sensor_block $nv")
+                }
+                sensorBlock = v; Stats.log("详情 关闭传感器 $pkg -> $v"); status = "关闭传感器 -> $v"
+            }
+        }
 
         Section("管理")
         NavRow("活动管理", "组件级 Activity 禁用（系统 IFW，root 生效，无需 Xposed）") { mgmt = "activity" }

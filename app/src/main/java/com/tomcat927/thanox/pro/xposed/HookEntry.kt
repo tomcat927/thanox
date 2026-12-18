@@ -910,11 +910,25 @@ object SerialSpoofHook {
  */
 object SensorBlockHook {
     private const val PROP = "thanox.sensor_block"
+    private const val GKEY = "thanox_sensor_block"
+
+    private fun ctx(cl: ClassLoader): android.content.Context? = try {
+        val at = XposedHelpers.findClass("android.app.ActivityThread", cl)
+        val app = runCatching { XposedHelpers.callStaticMethod(at, "currentApplication") as? android.content.Context }.getOrNull()
+        if (app != null) app else runCatching {
+            val cur = XposedHelpers.callStaticMethod(at, "currentActivityThread")
+            XposedHelpers.callMethod(cur, "getSystemContext") as? android.content.Context
+        }.getOrNull()
+    } catch (_: Throwable) { null }
 
     private fun blocked(cl: ClassLoader, pkg: String): Boolean = try {
-        val sp = XposedHelpers.findClass("android.os.SystemProperties", cl)
-        val v = XposedHelpers.callStaticMethod(sp, "get", PROP, "") as? String ?: ""
-        v.split(',').map { it.trim() }.filter { it.isNotEmpty() }.contains(pkg)
+        val c = ctx(cl)
+        val g = c?.let { runCatching { android.provider.Settings.Global.getString(it.contentResolver, GKEY) }.getOrNull() } ?: ""
+        val raw = if (g.isNotBlank()) g else {
+            val sp = XposedHelpers.findClass("android.os.SystemProperties", cl)
+            XposedHelpers.callStaticMethod(sp, "get", PROP, "") as? String ?: ""
+        }
+        raw.split(',').map { it.trim() }.filter { it.isNotEmpty() }.contains(pkg)
     } catch (_: Throwable) { false }
 
     fun install(cl: ClassLoader, pkg: String) {
