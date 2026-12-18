@@ -22,6 +22,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -145,14 +146,14 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
         return
     }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).verticalScroll(rememberScrollState())) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("←", fontSize = 22.sp, color = Color(0xFF222222)) }
+            TextButton(onClick = onBack) { Text("←", fontSize = 22.sp, color = MaterialTheme.colorScheme.onSurface) }
             Text(label, fontSize = 20.sp, fontWeight = FontWeight.Medium, maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).padding(start = 2.dp))
             Box {
-                TextButton(onClick = { showMenu = true }) { Text("⋮", fontSize = 22.sp, color = Color(0xFF222222)) }
+                TextButton(onClick = { showMenu = true }) { Text("⋮", fontSize = 22.sp, color = MaterialTheme.colorScheme.onSurface) }
                 DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
                     DropdownMenuItem(text = { Text("应用详细信息") }, onClick = {
                         showMenu = false; showInfo = true
