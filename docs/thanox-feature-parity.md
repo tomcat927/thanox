@@ -57,7 +57,7 @@
 |---|---|---|
 | 热更新（检查→系统下载→SHA→安装） | ✅ | gh-proxy + GitHub API 回退，系统 DownloadManager |
 | 设置页（通用/策略 分组） | ✅ | 逐节实现并核对：功能开关/尽力省电/应用稳定性维护(禁用标注Xposed)/全局白名单/恢复工具/反馈 + 策略(启用自动配置·显示通知·模板设置·配置模板 真实现) + 关于(应用信息/群组/许可) + 开发者(活动/流量/导出日志 实现，新版权限管理·TestNewHome 官方开发者项禁用标注)；仅剩禁用行均为 README「需Xposed/官方开发者项」。原分组：已换 Thanox 分组+行首图标：★顶部「功能入口」(全部应用/自动化/运行记录/后台运行限制) + ★「Xposed 功能状态」汇总卡(应用锁/白名单/任务清理/自启/唤醒锁/后台限制/隐匿计数 + 权限记录开关) + 通用 + 策略；左上汉堡=直接进设置(Thanox式)；不可实现项禁用并标注；「功能开关」子页=逐功能开关(2026-12-13 逐屏对照官方补「克隆双开」→24 项；官方「功能开关」自指项按不做假开关省略)，关闭后首页入口真闸停(toast 不执行)；「恢复工具」子页=官方样式(恢复应用组件设置:解冻/还原AppOps/清空名单 + 手动恢复说明)，实测「已恢复 2 项」；「全局白名单」=真开关(官方危险说明，控制核心应用停用/冻结保护，默认开，已验证持久化)；「关于」分节=应用信息+开放源代码许可(弹窗)+GitHub 仓库(官方样式)；应用稳定性维护说明对齐官方措辞(仍禁用标注需 Xposed)；「开发者」分节=导出日志(SAF)/显示当前活动(dumpsys 弹窗)/流量详情(跳系统)/新版权限管理·Test New home screen(禁用) |
-| 推送代收 / 隐私伪装 / 深度 hook 能力 | ❌ | 需 Xposed |
+| 推送代收 / 深度 hook 能力 | ❌ | 需 Xposed/专有（隐私伪装已在 Xposed 节实现：设备标识 IMEI/MEID） |
 
 ## Xposed 模块（真 hook，参考官方 Thanox Apache-2.0）
 | 功能 | 状态 | 说明 |
@@ -69,6 +69,7 @@
 | 权限访问提醒 | ✅ | hook `AppOpsService.noteOperation/startOperation`，名单 `/data/system/thanox/perm_notify`（或"*")内敏感权限使用记录 `perm-use: pkg op=…`；真机验证 READ_CONTACTS/COARSE_LOCATION 被记录；App「隐私→隐私提醒」开关页写该文件 |
 | 后台运行限制 | ✅ | ProcStartObserver `bg_restrict` 名单：名单内应用后台来源(service/broadcast/provider)启动阻断 `setResult(null)`；真机验证 `blocked bg-restrict … setResult=true`、pid 空；App「设置→本版扩展→后台运行限制」开关页写 `/data/system/thanox/bg_restrict`；真机验证勾选写入 123云盘=com.mfcloudcalculate.networkdisk、取消后清空(0字节) |
 | 隐匿（隐藏应用） | ✅ | hook `PackageManagerService`/`ComputerEngine` getInstalledPackages/Applications/queryIntentActivitiesInternal，按 `/data/system/thanox/hide_apps` 过滤结果（ParceledListSlice/List）；真机验证隐藏后 `pm list packages` 查不到、清空后恢复；App「隐私→隐匿」开关页写该文件 |
+| 设备标识伪装 | ✅ | 模块作用域扩到 `com.android.phone`，`DeviceSpoofHook` hook `PhoneInterfaceManager` 的 getImei/Meid/DeviceId 等方法，按 `callingPackage` 判定，`Settings.Global thanox_device_spoof` 名单内返回伪 IMEI；红米实测 gms `getImeiForSlot/getMeidForSlot → 490154203237518`；App 详情「隐私」加「伪装设备标识」开关 |
 
 ## 结论
 - **范围说明（用户确认）**：`微信代收` **无需复刻开发**，不计入对齐目标；现有 NotificationListener 降级实现仅作参考。
@@ -123,7 +124,7 @@
 | 按 App 权限拦截（剪贴板/相机/录音/定位） | 剪贴板/相机/录音/定位已用 AppOps 真拦截；包查询已用 system_server hook 实现；仅传感器/亮度仍需 hook |
 | 按触发源的精细自启拦截 | 需 hook 启动来源细分 |
 | 唤醒锁/JobScheduler/Service 名级拦截 | 唤醒锁(acquire 级)与 JobScheduler(schedule 级)已 hook 实现；仅 Service 名级若需按具体服务名再细分仍需处理(已由 IFW 组件禁用覆盖) |
-| 推送代收 / 隐私伪装 / 深度 hook 能力 | 专有/需 Xposed（README 排除微信代收；隐私伪装需 hook） |
+| 推送代收 / 深度 hook 能力 | 专有/需 Xposed（README 排除微信代收）；隐私伪装(设备标识)已通过 com.android.phone 作用域 hook 实现(IMEI/MEID) |
 以上 6 项、以及「移花接木 / 乖巧模式 / 应用稳定性维护 / DOL」「微信代收 / 卡片模糊（README 明确无需复刻）」均不计入"可做"分母。
 
 **情景脚本 DSL 评估**：官方「情景」为 JSON+condition DSL（可引用 `btConnectionStateChanged`/`powerConnected`/`screenOn` 等 fact 与 io/hw/profileManager API）。完整支持需内嵌 JS 引擎(Rhino 等)+实现 Thanox 全套 fact/API 面，工作量大且易崩溃，故不引入；本版用固定事件枚举(灭屏/亮屏/充电/断电/耳机插拔/蓝牙连断/解锁/前台App)覆盖官方高频 fact 作为降级（parity「场景」标 🟡）。
