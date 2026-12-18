@@ -552,6 +552,7 @@ object HideAppsHook {
 object PkgQueryBlockHook {
     @Volatile private var lastRead = 0L
     @Volatile private var block: Set<String> = emptySet()
+    @Volatile private var clRef: ClassLoader? = null
 
     private fun refresh() {
         val now = SystemClock.elapsedRealtime()
@@ -566,7 +567,11 @@ object PkgQueryBlockHook {
 
     private fun callerPkgs(): Array<String> = try {
         val uid = android.os.Binder.getCallingUid()
-        android.app.AppGlobals.getPackageManager().getPackagesForUid(uid) ?: emptyArray()
+        val ag = XposedHelpers.findClass("android.app.AppGlobals", clRef)
+        val ipm = XposedHelpers.callStaticMethod(ag, "getPackageManager")
+        @Suppress("UNCHECKED_CAST")
+        val names = XposedHelpers.callMethod(ipm, "getPackagesForUid", uid) as? Array<String>
+        names ?: emptyArray()
     } catch (_: Throwable) { emptyArray() }
 
     private fun emptyLike(res: Any): Any? = try {
@@ -579,6 +584,7 @@ object PkgQueryBlockHook {
     } catch (_: Throwable) { null }
 
     fun install(cl: ClassLoader) {
+        clRef = cl
         val dbg = java.util.concurrent.atomic.AtomicInteger(0)
         val cb = object : XC_MethodHook() {
             override fun afterHookedMethod(param: MethodHookParam) {
