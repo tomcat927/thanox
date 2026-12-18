@@ -68,6 +68,9 @@ private fun actLabel(a: String): String = when (a) {
     "freeze" -> "冻结"
     "hide" -> "隐藏"
     "restrict" -> "压制"
+    "bg_restrict" -> "后台限制"
+    "autostart" -> "禁止自启"
+    "applock" -> "应用锁"
     else -> a
 }
 
@@ -211,6 +214,11 @@ fun SceneScreen(onBack: () -> Unit) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
                         TriggerChip("冻结", "freeze" in selActs) { selActs = if ("freeze" in selActs) selActs - "freeze" else selActs + "freeze" }
                         TriggerChip("隐藏", "hide" in selActs) { selActs = if ("hide" in selActs) selActs - "hide" else selActs + "hide" }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+                        TriggerChip("后台限制", "bg_restrict" in selActs) { selActs = if ("bg_restrict" in selActs) selActs - "bg_restrict" else selActs + "bg_restrict" }
+                        TriggerChip("禁止自启", "autostart" in selActs) { selActs = if ("autostart" in selActs) selActs - "autostart" else selActs + "autostart" }
+                        TriggerChip("应用锁", "applock" in selActs) { selActs = if ("applock" in selActs) selActs - "applock" else selActs + "applock" }
                     }
                 }
             },

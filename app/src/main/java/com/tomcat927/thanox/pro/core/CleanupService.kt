@@ -355,6 +355,25 @@ class CleanupService : Service() {
                     Stats.log("场景[${p.name}] 隐藏 ${p.pkgs.size} 个")
                 }
                 "cleanall" -> { val n = Rules.cleanBackground(); Stats.log("场景[${p.name}] 清理后台 $n 个（白名单保留）") }
+                "bg_restrict" -> {
+                    if (p.pkgs.isNotEmpty()) {
+                        val sb = StringBuilder("mkdir -p /data/system/thanox; touch /data/system/thanox/bg_restrict; ")
+                        for (x in p.pkgs) sb.append("grep -qxF '").append(x).append("' /data/system/thanox/bg_restrict || echo ").append(x).append(" >> /data/system/thanox/bg_restrict; ")
+                        sb.append("chmod 644 /data/system/thanox/bg_restrict")
+                        Shell.execPriv(sb.toString())
+                    }
+                    Stats.log("场景[${p.name}] 后台限制 ${p.pkgs.size} 个")
+                }
+                "autostart" -> {
+                    if (p.pkgs.isNotEmpty()) {
+                        val sb = StringBuilder("mkdir -p /data/system/thanox; touch /data/system/thanox/autostart_block; ")
+                        for (x in p.pkgs) sb.append("grep -qxF '").append(x).append("' /data/system/thanox/autostart_block || echo ").append(x).append(" >> /data/system/thanox/autostart_block; ")
+                        sb.append("chmod 644 /data/system/thanox/autostart_block")
+                        Shell.execPriv(sb.toString())
+                    }
+                    Stats.log("场景[${p.name}] 禁止自启 ${p.pkgs.size} 个")
+                }
+                "applock" -> { val s = Prefs.applockLocal(); s.addAll(p.pkgs); Prefs.setApplockLocal(s); Stats.log("场景[${p.name}] 应用锁 ${p.pkgs.size} 个") }
                 else -> {
                     for (x in p.pkgs) Shell.exec("am force-stop $x")
                     Stats.log("场景[${p.name}] 清理 ${p.pkgs.size} 个")
