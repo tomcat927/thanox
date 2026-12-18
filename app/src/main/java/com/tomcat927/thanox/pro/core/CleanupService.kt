@@ -316,6 +316,9 @@ class CleanupService : Service() {
             val pct = if (lvl >= 0 && scale > 0) lvl * 100 / scale else -1
             pct in 0..20
         }
+        "airplane", "airplanemode", "flight" -> try {
+            android.provider.Settings.Global.getInt(contentResolver, "airplane_mode_on", 0) == 1
+        } catch (_: Throwable) { false }
         else -> true
     }
 
