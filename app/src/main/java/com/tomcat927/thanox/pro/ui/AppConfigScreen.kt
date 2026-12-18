@@ -133,7 +133,7 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
             locBlock = AppOps.readOp(pkg, "COARSE_LOCATION").contains("ignore")
             pkgQueryBlock = try { Shell.exec("grep -qxF '$pkg' /data/system/thanox/pkg_query_block 2>/dev/null && echo 1 || echo 0").contains("1") } catch (_: Throwable) { false }
             jobBlock = try { Shell.exec("grep -qxF '$pkg' /data/system/thanox/job_block 2>/dev/null && echo 1 || echo 0").contains("1") } catch (_: Throwable) { false }
-            deviceSpoof = try { Shell.exec("grep -qxF '$pkg' /data/local/tmp/thanox_device_spoof 2>/dev/null && echo 1 || echo 0").contains("1") } catch (_: Throwable) { false }
+            deviceSpoof = try { val c = Shell.exec("settings get global thanox_device_spoof").trim(); c != "null" && c.split(',').map { it.trim() }.contains(pkg) } catch (_: Throwable) { false }
         }
     }
     LaunchedEffect(pkg) { refresh() }
@@ -318,11 +318,13 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
         Item("伪装设备标识（IMEI/IMSI）", "对该应用伪造 IMEI/IMSI（hook com.android.phone；需 Xposed 且模块作用域含 com.android.phone）", deviceSpoof) { v ->
             scope.launch {
                 withContext(Dispatchers.IO) {
-                    if (v) {
-                        Shell.exec("touch /data/local/tmp/thanox_device_spoof; grep -qxF '$pkg' /data/local/tmp/thanox_device_spoof || echo $pkg >> /data/local/tmp/thanox_device_spoof; chmod 644 /data/local/tmp/thanox_device_spoof")
-                    } else {
-                        Shell.exec("touch /data/local/tmp/thanox_device_spoof; grep -vxF '$pkg' /data/local/tmp/thanox_device_spoof > /data/local/tmp/thanox_device_spoof.tmp 2>/dev/null; mv /data/local/tmp/thanox_device_spoof.tmp /data/local/tmp/thanox_device_spoof; chmod 644 /data/local/tmp/thanox_device_spoof")
-                    }
+                    val cur = Shell.exec("settings get global thanox_device_spoof").trim()
+                    val s = if (cur == "null" || cur.isBlank()) linkedSetOf()
+                        else cur.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toCollection(linkedSetOf())
+                    if (v) s.add(pkg) else s.remove(pkg)
+                    val nv = s.joinToString(",")
+                    if (nv.isBlank()) Shell.exec("settings delete global thanox_device_spoof")
+                    else Shell.exec("settings put global thanox_device_spoof $nv")
                 }
                 deviceSpoof = v; Stats.log("详情 设备伪装 $pkg -> $v"); status = "设备伪装 -> $v"
             }

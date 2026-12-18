@@ -691,26 +691,38 @@ object JobBlockHook {
  * 需模块作用域包含 com.android.phone。名单放 /data/local/tmp（world-readable，phone 进程可读）。
  */
 object DeviceSpoofHook {
-    private const val FILE = "/data/local/tmp/thanox_device_spoof"
+    private const val KEY = "thanox_device_spoof"
     private const val FAKE = "490154203237518"   // 伪 IMEI
     @Volatile private var lastRead = 0L
     @Volatile private var set: Set<String> = emptySet()
+    @Volatile private var clRef: ClassLoader? = null
+    @Volatile private var appCtx: android.content.Context? = null
     private val pkgRe = Regex("^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z0-9_]+)+$")
+
+    private fun ctx(): android.content.Context? {
+        appCtx?.let { return it }
+        return try {
+            val at = XposedHelpers.findClass("android.app.ActivityThread", clRef)
+            val cur = XposedHelpers.callStaticMethod(at, "currentActivityThread")
+            val c = XposedHelpers.callMethod(cur, "getSystemContext") as? android.content.Context
+            appCtx = c; c
+        } catch (_: Throwable) { null }
+    }
 
     private fun refresh() {
         val now = SystemClock.elapsedRealtime()
         if (now - lastRead > 3000) {
             lastRead = now
             set = try {
-                val f = java.io.File(FILE)
-                if (f.exists() && f.canRead())
-                    f.readText().split('\n', ',').map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.toSet()
-                else emptySet()
+                val c = ctx() ?: return
+                val v = android.provider.Settings.Global.getString(c.contentResolver, KEY) ?: ""
+                v.split(',').map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.toSet()
             } catch (_: Throwable) { emptySet() }
         }
     }
 
     fun install(cl: ClassLoader) {
+        clRef = cl
         val dbg = java.util.concurrent.atomic.AtomicInteger(0)
         val cb = object : XC_MethodHook() {
             override fun beforeHookedMethod(param: MethodHookParam) {
