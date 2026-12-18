@@ -407,6 +407,15 @@ class CleanupService : Service() {
                     }
                     Stats.log("场景[${p.name}] 唤醒锁拦截 ${p.pkgs.size} 个")
                 }
+                "perm_notify" -> {
+                    if (p.pkgs.isNotEmpty()) {
+                        val sb = StringBuilder("mkdir -p /data/system/thanox; touch /data/system/thanox/perm_notify; ")
+                        for (x in p.pkgs) sb.append("grep -qxF '").append(x).append("' /data/system/thanox/perm_notify || echo ").append(x).append(" >> /data/system/thanox/perm_notify; ")
+                        sb.append("chmod 644 /data/system/thanox/perm_notify")
+                        Shell.execPriv(sb.toString())
+                    }
+                    Stats.log("场景[${p.name}] 权限提醒 ${p.pkgs.size} 个")
+                }
                 else -> {
                     for (x in p.pkgs) Shell.exec("am force-stop $x")
                     Stats.log("场景[${p.name}] 清理 ${p.pkgs.size} 个")

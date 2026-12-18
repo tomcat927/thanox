@@ -74,6 +74,7 @@ private fun actLabel(a: String): String = when (a) {
     "autostart" -> "禁止自启"
     "applock" -> "应用锁"
     "wakelock" -> "唤醒锁拦截"
+    "perm_notify" -> "权限提醒"
     else -> a
 }
 
@@ -234,6 +235,7 @@ fun SceneScreen(onBack: () -> Unit) {
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
                         TriggerChip("唤醒锁拦截", "wakelock" in selActs) { selActs = if ("wakelock" in selActs) selActs - "wakelock" else selActs + "wakelock" }
+                        TriggerChip("权限提醒", "perm_notify" in selActs) { selActs = if ("perm_notify" in selActs) selActs - "perm_notify" else selActs + "perm_notify" }
                     }
                 }
             },
