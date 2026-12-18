@@ -307,6 +307,11 @@ class CleanupService : Service() {
     private fun fact(name: String): Boolean = when (name.trim()) {
         "charging", "charged", "ac" -> getSystemService(android.os.BatteryManager::class.java)?.isCharging == true
         "screenOn", "screen", "interactive" -> getSystemService(android.os.PowerManager::class.java)?.isInteractive == true
+        "lowBattery", "batteryLow", "lowbat" -> {
+            val bm = getSystemService(android.os.BatteryManager::class.java)
+            val cap = bm?.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: 100
+            cap in 0..20
+        }
         else -> true
     }
 
