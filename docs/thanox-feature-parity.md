@@ -70,6 +70,7 @@
 | 后台运行限制 | ✅ | ProcStartObserver `bg_restrict` 名单：名单内应用后台来源(service/broadcast/provider)启动阻断 `setResult(null)`；真机验证 `blocked bg-restrict … setResult=true`、pid 空；App「设置→本版扩展→后台运行限制」开关页写 `/data/system/thanox/bg_restrict`；真机验证勾选写入 123云盘=com.mfcloudcalculate.networkdisk、取消后清空(0字节) |
 | 隐匿（隐藏应用） | ✅ | hook `PackageManagerService`/`ComputerEngine` getInstalledPackages/Applications/queryIntentActivitiesInternal，按 `/data/system/thanox/hide_apps` 过滤结果（ParceledListSlice/List）；真机验证隐藏后 `pm list packages` 查不到、清空后恢复；App「隐私→隐匿」开关页写该文件 |
 | 设备标识伪装 | ✅ | 模块作用域扩到 `com.android.phone`，`DeviceSpoofHook` hook `PhoneInterfaceManager` 的 getImei/Meid/DeviceId 等方法，按 `callingPackage` 判定，`Settings.Global thanox_device_spoof` 名单内返回伪 IMEI；红米实测 gms `getImeiForSlot/getMeidForSlot → 490154203237518`；App 详情「隐私」加「伪装设备标识」开关 |
+| ANDROID_ID 伪装 | ✅ | 模块作用域含 `com.android.providers.settings`；`AndroidIdSpoofHook` hook `SettingsProvider.call`（`GET_secure` / `android_id`），按 `callingPackage` 返回伪造 SSAID；配置 property `thanox.androidid_spoof`。红米实测：`AndroidIdSpoofHook installed (hooked=1)`；prop=com.android.shell→`settings get secure android_id`=`9774d56d682e549c`(伪)、日志 `spoofed android_id`；清 prop→恢复真实 `425c505947c1ed72` |
 
 ## 结论
 - **范围说明（用户确认）**：`微信代收` **无需复刻开发**，不计入对齐目标；现有 NotificationListener 降级实现仅作参考。
