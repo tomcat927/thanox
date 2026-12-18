@@ -194,7 +194,6 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
     var showPkg by remember { mutableStateOf(Prefs.getBool("app_list_show_pkg", false)) }
     var darkOpen by remember { mutableStateOf(false) }
     var showHistory by remember { mutableStateOf(false) }
-    var showDonate by remember { mutableStateOf(false) }
     var showGuide by remember { mutableStateOf(false) }
     var toast by remember { mutableStateOf("") }
     var importMsg by remember { mutableStateOf("") }
@@ -578,7 +577,6 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                     copyToClipboard(ctx, "https://github.com/tomcat927/thanox"); toast = "已复制仓库地址"
                 }
                 NavItem(Icons.Filled.History, "历史版本", "查看当前版本信息与 GitHub Releases") { showHistory = true }
-                NavItem(Icons.Filled.Flag, "捐赠", "本版为个人复刻，无捐赠渠道") { showDonate = true }
                 NavItem(Icons.Filled.SettingsBackupRestore, "从官方备份导入(ZIP)", "选择官方 Thanox 备份包，解析并导入各功能名单") {
                     officialImportLauncher.launch(arrayOf("*/*"))
                 }
@@ -676,15 +674,6 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                 }) { Text("打开 Releases") }
             },
             dismissButton = { TextButton(onClick = { showHistory = false }) { Text("关闭") } }
-        )
-    }
-
-    if (showDonate) {
-        AlertDialog(
-            onDismissRequest = { showDonate = false },
-            title = { Text("捐赠") },
-            text = { Text("本应用为个人复刻版，不提供捐赠渠道。若想支持官方，请订阅官方 Thanox Pro。") },
-            confirmButton = { TextButton(onClick = { showDonate = false }) { Text("关闭") } }
         )
     }
 }
