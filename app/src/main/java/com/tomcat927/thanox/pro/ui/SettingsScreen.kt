@@ -193,6 +193,8 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
     var showVer by remember { mutableStateOf(Prefs.getBool("app_list_show_version", false)) }
     var showPkg by remember { mutableStateOf(Prefs.getBool("app_list_show_pkg", false)) }
     var darkOpen by remember { mutableStateOf(false) }
+    var showHistory by remember { mutableStateOf(false) }
+    var showDonate by remember { mutableStateOf(false) }
     var showGuide by remember { mutableStateOf(false) }
     var toast by remember { mutableStateOf("") }
     var importMsg by remember { mutableStateOf("") }
@@ -575,6 +577,8 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                 NavItem(Icons.Filled.Flag, "GitHub 仓库", "github.com/tomcat927/thanox") {
                     copyToClipboard(ctx, "https://github.com/tomcat927/thanox"); toast = "已复制仓库地址"
                 }
+                NavItem(Icons.Filled.History, "历史版本", "查看当前版本信息与 GitHub Releases") { showHistory = true }
+                NavItem(Icons.Filled.Flag, "捐赠", "本版为个人复刻，无捐赠渠道") { showDonate = true }
                 NavItem(Icons.Filled.SettingsBackupRestore, "从官方备份导入(ZIP)", "选择官方 Thanox 备份包，解析并导入各功能名单") {
                     officialImportLauncher.launch(arrayOf("*/*"))
                 }
@@ -652,6 +656,35 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                 )
             },
             confirmButton = { TextButton(onClick = { showLicenses = false }) { Text("知道了") } }
+        )
+    }
+
+    if (showHistory) {
+        AlertDialog(
+            onDismissRequest = { showHistory = false },
+            title = { Text("历史版本") },
+            text = { Text("当前版本：v0.12.0 (12)\ncom.tomcat927.thanox.pro\n\n更多版本请见 GitHub Releases。") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showHistory = false
+                    try {
+                        ctx.startActivity(
+                            Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/tomcat927/thanox/releases"))
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    } catch (_: Throwable) { copyToClipboard(ctx, "https://github.com/tomcat927/thanox/releases"); toast = "已复制 Releases 地址" }
+                }) { Text("打开 Releases") }
+            },
+            dismissButton = { TextButton(onClick = { showHistory = false }) { Text("关闭") } }
+        )
+    }
+
+    if (showDonate) {
+        AlertDialog(
+            onDismissRequest = { showDonate = false },
+            title = { Text("捐赠") },
+            text = { Text("本应用为个人复刻版，不提供捐赠渠道。若想支持官方，请订阅官方 Thanox Pro。") },
+            confirmButton = { TextButton(onClick = { showDonate = false }) { Text("关闭") } }
         )
     }
 }
