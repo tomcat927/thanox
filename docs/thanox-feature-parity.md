@@ -94,7 +94,7 @@
 |---|---|---|---|
 | 首页 NavActivity（☰设置/电源重启/状态卡/正在运行/加速7/隐私/拓展/通知中心） | HomeScreen | ✅ | 控件树；电源重启弹窗、状态卡点开进程页 |
 | ProcessManageActivityV2（进程管理） | RunningAppsScreen | ✅ | 运行中/缓存/未运行分段、N进程M服务、Boost |
-| RunningAppStateDetailsActivity（运行状态详情） | ProcDetailScreen | ✅ | 按进程分卡片：▶进程(主进程徽标/id/内存/CPU%)+进程名+(运行中/缓存中) + N个服务(短名/由应用启动或已绑定·已运行/完整组件名，空则「无运行中的服务」)；**点击进程行→菜单(复制进程名/停止该进程)、点击服务行→菜单(复制服务名/停止该服务)**；右上⚙进应用配置页；底部「停止 应用」。数据源 ps(RSS/NAME)+top(每pid CPU)+/proc/pid/oom_score_adj(缓存判定)+dumpsys activity services(processName 归属服务、createTime 换算已运行)；停止走 root(kill -9 / am stopservice) |
+| RunningAppStateDetailsActivity（运行状态详情） | ProcDetailScreen | ✅ | 按进程分卡片：▶进程(主进程徽标/id/**PSS内存**/CPU%)+进程名+(运行中/缓存中) + N个服务(短名/由应用启动·已运行/完整组件名，空则「无运行中的服务」)；**点击进程行→菜单(复制进程名/停止该进程)、点击服务行→菜单(复制服务名/停止该服务)**；右上⚙进应用配置页；底部「停止 应用」。数据源 ps(NAME)+top(每pid CPU)+/proc/pid/smaps_rollup(PSS)+/proc/pid/oom_score_adj(缓存判定)+dumpsys activity services(processName 归属服务、createTime 换算已运行)；停止走 `runPrivileged`(Shizuku(含root)/su 自适应)。**A13/A16 均实测对齐** |
 | AioAppListActivity·查看全部应用 | AppsScreen | ✅ | 三方/默认真下拉、共N个、应用集FAB、❄冻结FAB |
 | AppDetailsActivity（应用详情） | AppConfigScreen | ✅ | 应用信息/配置项/冻结段(DOL·乖巧需Xposed禁用)/高级AppOps(冻结状态文案)/操作；⋮ overflow；隐匿未设置；受监视/后台运行/通知亮屏文案对齐 |
 | AppLockListActivity（应用锁） | AppToggleScreen(applock) | ✅ | 无统计卡、⚙设置改PIN |
