@@ -416,6 +416,15 @@ class CleanupService : Service() {
                     }
                     Stats.log("场景[${p.name}] 权限提醒 ${p.pkgs.size} 个")
                 }
+                "notif_wake" -> {
+                    if (p.pkgs.isNotEmpty()) {
+                        val sb = StringBuilder("mkdir -p /data/system/thanox; touch /data/system/thanox/notif_wake_apps; ")
+                        for (x in p.pkgs) sb.append("grep -qxF '").append(x).append("' /data/system/thanox/notif_wake_apps || echo ").append(x).append(" >> /data/system/thanox/notif_wake_apps; ")
+                        sb.append("chmod 644 /data/system/thanox/notif_wake_apps")
+                        Shell.execPriv(sb.toString())
+                    }
+                    Stats.log("场景[${p.name}] 通知亮屏 ${p.pkgs.size} 个")
+                }
                 else -> {
                     for (x in p.pkgs) Shell.exec("am force-stop $x")
                     Stats.log("场景[${p.name}] 清理 ${p.pkgs.size} 个")
