@@ -79,6 +79,7 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
     var micBlock by remember { mutableStateOf(false) }
     var locBlock by remember { mutableStateOf(false) }
     var pkgQueryBlock by remember { mutableStateOf(false) }
+    var jobBlock by remember { mutableStateOf(false) }
 
     val versionStr = remember(pkg) {
         try {
@@ -130,6 +131,7 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
             micBlock = AppOps.readOp(pkg, "RECORD_AUDIO").contains("ignore")
             locBlock = AppOps.readOp(pkg, "COARSE_LOCATION").contains("ignore")
             pkgQueryBlock = try { Shell.exec("grep -qxF '$pkg' /data/system/thanox/pkg_query_block 2>/dev/null && echo 1 || echo 0").contains("1") } catch (_: Throwable) { false }
+            jobBlock = try { Shell.exec("grep -qxF '$pkg' /data/system/thanox/job_block 2>/dev/null && echo 1 || echo 0").contains("1") } catch (_: Throwable) { false }
         }
     }
     LaunchedEffect(pkg) { refresh() }
@@ -329,6 +331,18 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
         DisabledInfo("通知编辑", "编辑该应用通知（需 Xposed/未接入）")
 
         Section("高级 AppOps")
+        Item("禁止系统 Job 调度", "阻止系统调度该应用的 JobScheduler 任务（system_server hook，需 Xposed 生效）", jobBlock) { v ->
+            scope.launch {
+                withContext(Dispatchers.IO) {
+                    if (v) {
+                        Shell.exec("mkdir -p /data/system/thanox; touch /data/system/thanox/job_block; grep -qxF '$pkg' /data/system/thanox/job_block || echo $pkg >> /data/system/thanox/job_block; chmod 644 /data/system/thanox/job_block")
+                    } else {
+                        Shell.exec("touch /data/system/thanox/job_block; grep -vxF '$pkg' /data/system/thanox/job_block > /data/system/thanox/job_block.tmp 2>/dev/null; mv /data/system/thanox/job_block.tmp /data/system/thanox/job_block; chmod 644 /data/system/thanox/job_block")
+                    }
+                }
+                jobBlock = v; Stats.log("详情 Job拦截 $pkg -> $v"); status = "Job拦截 -> $v"
+            }
+        }
         Item("后台任意", "常驻后台 / 关联启动（RUN_ANY_IN_BACKGROUND）", any) { v ->
             scope.launch {
                 withContext(Dispatchers.IO) { AppOps.setOp(pkg, "RUN_ANY_IN_BACKGROUND", if (v) "ignore" else "default") }

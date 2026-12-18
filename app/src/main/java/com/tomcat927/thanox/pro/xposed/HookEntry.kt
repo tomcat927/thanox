@@ -28,6 +28,7 @@ class HookEntry : IXposedHookLoadPackage {
                 HideAppsHook.install(lpparam.classLoader)
                 OpenAppAskHook.install(lpparam.classLoader)
                 PkgQueryBlockHook.install(lpparam.classLoader)
+                JobBlockHook.install(lpparam.classLoader)
             }
         } catch (t: Throwable) {
             XposedBridge.log(t)
@@ -615,6 +616,59 @@ object PkgQueryBlockHook {
                 }
             }
             XposedBridge.log("[Thanox] PkgQueryBlockHook installed")
+        } catch (t: Throwable) {
+            XposedBridge.log(t)
+        }
+    }
+}
+
+/**
+ * JobScheduler 拦截：名单(/data/system/thanox/job_block)内的应用，系统调度其 Job 时拒绝（RESULT_FAILURE）。
+ * hook system_server JobSchedulerService 的 schedule/scheduleAsPackage；名单默认空=惰性、仅打调试日志。
+ */
+object JobBlockHook {
+    @Volatile private var lastRead = 0L
+    @Volatile private var block: Set<String> = emptySet()
+    private val pkgRe = Regex("^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z0-9_]+)+$")
+
+    private fun refresh() {
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastRead > 3000) {
+            lastRead = now
+            block = try {
+                val f = java.io.File("/data/system/thanox/job_block")
+                if (f.exists() && f.canRead()) f.readLines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.toSet() else emptySet()
+            } catch (_: Throwable) { emptySet() }
+        }
+    }
+
+    fun install(cl: ClassLoader) {
+        val dbg = java.util.concurrent.atomic.AtomicInteger(0)
+        val cb = object : XC_MethodHook() {
+            override fun beforeHookedMethod(param: MethodHookParam) {
+                try {
+                    refresh()
+                    val ji = param.args.filterIsInstance<android.app.job.JobInfo>().firstOrNull()
+                    var pkg = runCatching { ji?.service?.packageName }.getOrNull()
+                    if (pkg == null) pkg = param.args.filterIsInstance<String>().firstOrNull { pkgRe.matches(it) }
+                    if (pkg == null) return
+                    val n = dbg.incrementAndGet()
+                    if (n <= 40) XposedBridge.log("[Thanox] job-schedule: $pkg")
+                    if (block.isNotEmpty() && block.contains(pkg)) {
+                        var ok = false
+                        runCatching { param.setResult(0); ok = true }   // JobScheduler.RESULT_FAILURE
+                        XposedBridge.log("[Thanox] blocked job-schedule: $pkg setResult=$ok")
+                    }
+                } catch (_: Throwable) {
+                }
+            }
+        }
+        try {
+            val jss = XposedHelpers.findClass("com.android.server.job.JobSchedulerService", cl)
+            for (m in arrayOf("scheduleAsPackage", "schedule")) {
+                XposedBridge.hookAllMethods(jss, m, cb)
+            }
+            XposedBridge.log("[Thanox] JobBlockHook installed")
         } catch (t: Throwable) {
             XposedBridge.log(t)
         }
