@@ -26,6 +26,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -202,8 +204,12 @@ private fun ProcDetailScreen(pkg: String, label: String, onBack: () -> Unit) {
     var confirmStop by remember { mutableStateOf(false) }
     var showConfig by remember { mutableStateOf(false) }
 
-    LaunchedEffect(pkg) {
+    suspend fun reload() {
         groups = withContext(Dispatchers.IO) { loadProcGroups(pkg) }
+    }
+
+    LaunchedEffect(pkg) {
+        reload()
         loading = false
     }
 
@@ -226,7 +232,28 @@ private fun ProcDetailScreen(pkg: String, label: String, onBack: () -> Unit) {
                 if (groups.isEmpty()) {
                     Text("无进程", fontSize = 13.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(18.dp))
                 }
-                groups.forEach { g -> ProcCard(ctx, pkg, g) }
+                groups.forEach { g ->
+                    ProcCard(
+                        ctx, pkg, g,
+                        onStopProcess = { pid ->
+                            scope.launch {
+                                val out = withContext(Dispatchers.IO) { Shell.runSu("kill -9 $pid") }
+                                Stats.log("进程详情 停止进程 $pkg pid=$pid -> ${out.take(60)}")
+                                android.widget.Toast.makeText(ctx, "停止进程 $pid: ${out.take(40)}", android.widget.Toast.LENGTH_SHORT).show()
+                                reload()
+                            }
+                        },
+                        onStopService = { full ->
+                            scope.launch {
+                                val out = withContext(Dispatchers.IO) { Shell.runSu("am stopservice -n " + full.replace("$", "\\$")) }
+                                Stats.log("进程详情 停止服务 $full -> ${out.take(60)}")
+                                android.widget.Toast.makeText(ctx, "停止服务: ${out.take(40)}", android.widget.Toast.LENGTH_SHORT).show()
+                                reload()
+                            }
+                        },
+                        onCopy = { text -> copyToClipboard(ctx, text) }
+                    )
+                }
                 Button(onClick = { confirmStop = true }, modifier = Modifier.fillMaxWidth().padding(16.dp)) {
                     Text("停止 $label")
                 }
@@ -255,49 +282,83 @@ private fun ProcDetailScreen(pkg: String, label: String, onBack: () -> Unit) {
     }
 }
 
-/** 单个进程卡片（对齐官方 RunningAppStateDetails 的每进程卡片）。 */
+/** 单个进程卡片（对齐官方 RunningAppStateDetails 的每进程卡片：进程头带菜单、主进程标记、缓存中、服务子列表带菜单）。 */
 @Composable
-private fun ProcCard(ctx: android.content.Context, pkg: String, g: ProcGroup) {
+private fun ProcCard(
+    ctx: android.content.Context,
+    pkg: String,
+    g: ProcGroup,
+    onStopProcess: (Int) -> Unit,
+    onStopService: (String) -> Unit,
+    onCopy: (String) -> Unit,
+) {
     Card(
         Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White)
     ) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("▶ 进程", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF222222))
-                Spacer(Modifier.width(6.dp))
-                Text("(id: ${g.pid})", fontSize = 12.sp, color = Color(0xFF9AA0B4))
-                Spacer(Modifier.weight(1f))
-                Pill("${g.memMb} MB", Color(0xFFE6EAFF), Color(0xFF3D5AFE))
-                Spacer(Modifier.width(6.dp))
-                Pill("CPU ${g.cpuPct}%", Color(0xFFEDEFF3), Color(0xFF6B7280))
+            var procMenu by remember { mutableStateOf(false) }
+            Box(Modifier.fillMaxWidth()) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("▶ 进程", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF222222))
+                    if (g.name == pkg) {
+                        Spacer(Modifier.width(6.dp))
+                        Pill("主进程", Color(0xFFE6F0FF), Color(0xFF2F6BFF))
+                    }
+                    Spacer(Modifier.width(6.dp))
+                    Text("(id: ${g.pid})", fontSize = 12.sp, color = Color(0xFF9AA0B4))
+                    Spacer(Modifier.weight(1f))
+                    Pill("${g.memMb} MB", Color(0xFFE6EAFF), Color(0xFF3D5AFE))
+                    Spacer(Modifier.width(6.dp))
+                    Pill("CPU ${g.cpuPct}%", Color(0xFFEDEFF3), Color(0xFF6B7280))
+                }
+                DropdownMenu(expanded = procMenu, onDismissRequest = { procMenu = false }) {
+                    DropdownMenuItem(text = { Text("复制进程名") }, onClick = { onCopy(g.name); procMenu = false })
+                    DropdownMenuItem(text = { Text("停止该进程") }, onClick = { onStopProcess(g.pid); procMenu = false })
+                }
             }
             Spacer(Modifier.height(10.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().clickable { procMenu = true }, verticalAlignment = Alignment.CenterVertically) {
                 IconBox(ctx, pkg, g.name, 26)
                 Spacer(Modifier.width(8.dp))
                 Column {
                     Text(g.name, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Color(0xFF222222))
-                    Text("运行中", fontSize = 11.sp, color = Color(0xFF9AA0B4))
+                    Text(if (g.cached) "缓存中" else "运行中", fontSize = 11.sp, color = Color(0xFF9AA0B4))
                 }
             }
             Spacer(Modifier.height(12.dp))
             Text("${g.services.size}个服务", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color(0xFF222222))
-            g.services.forEach { s -> SvcRow(ctx, pkg, s) }
+            if (g.services.isEmpty()) {
+                Text("无运行中的服务", fontSize = 13.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(vertical = 8.dp))
+            }
+            g.services.forEach { s -> SvcRow(ctx, pkg, s, onStopService, onCopy) }
         }
     }
 }
 
 @Composable
-private fun SvcRow(ctx: android.content.Context, pkg: String, s: ProcSvcInfo) {
-    Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.Top) {
-        IconBox(ctx, pkg, null, 26)
-        Spacer(Modifier.width(8.dp))
-        Column(Modifier.weight(1f)) {
-            Text(s.short, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Color(0xFF222222), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("${if (s.startedByApp) "由应用启动" else "已绑定"} • 已运行 ${s.runTime}", fontSize = 11.sp, color = Color(0xFF9AA0B4))
-            Text(s.full, fontSize = 10.sp, color = Color(0xFFB0B4C0), maxLines = 2, overflow = TextOverflow.Ellipsis)
+private fun SvcRow(
+    ctx: android.content.Context,
+    pkg: String,
+    s: ProcSvcInfo,
+    onStopService: (String) -> Unit,
+    onCopy: (String) -> Unit,
+) {
+    var menu by remember { mutableStateOf(false) }
+    Box(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().clickable { menu = true }.padding(top = 10.dp), verticalAlignment = Alignment.Top) {
+            IconBox(ctx, pkg, null, 26)
+            Spacer(Modifier.width(8.dp))
+            Column(Modifier.weight(1f)) {
+                Text(s.short, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Color(0xFF222222), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("${if (s.startedByApp) "由应用启动" else "已绑定"} • 已运行 ${s.runTime}", fontSize = 11.sp, color = Color(0xFF9AA0B4))
+                Text(s.full, fontSize = 10.sp, color = Color(0xFFB0B4C0), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            DropdownMenuItem(text = { Text("复制服务名") }, onClick = { onCopy(s.full); menu = false })
+            DropdownMenuItem(text = { Text("停止该服务") }, onClick = { onStopService(s.full); menu = false })
         }
     }
 }
@@ -321,7 +382,7 @@ private fun Pill(text: String, bg: Color, fg: Color) {
 }
 
 private data class ProcSvcInfo(val short: String, val full: String, val startedByApp: Boolean, val runTime: String)
-private data class ProcGroup(val pid: Int, val name: String, val memMb: Long, val cpuPct: String, val services: List<ProcSvcInfo>)
+private data class ProcGroup(val pid: Int, val name: String, val memMb: Long, val cpuPct: String, val services: List<ProcSvcInfo>, val cached: Boolean = false)
 
 /** 读取某应用的进程与按进程归属的服务（ps + top CPU + dumpsys activity services）。 */
 private fun loadProcGroups(pkg: String): List<ProcGroup> {
@@ -350,6 +411,21 @@ private fun loadProcGroups(pkg: String): List<ProcGroup> {
             }
         }
     } catch (_: Throwable) { }
+    // 每进程 oom_score_adj（用于区分 运行中/缓存中：>=900 视为缓存）
+    val oom = HashMap<Int, Int>()
+    if (procs.isNotEmpty()) {
+        try {
+            val cmd = "for p in " + procs.joinToString(" ") { it.first.toString() } +
+                    "; do echo \"\$p \$(cat /proc/\$p/oom_score_adj 2>/dev/null)\"; done"
+            for (line in Shell.exec(cmd).lineSequence()) {
+                val t = line.trim().split(" ")
+                if (t.size >= 2) {
+                    val pid = t[0].toIntOrNull(); val adj = t[1].toIntOrNull()
+                    if (pid != null && adj != null) oom[pid] = adj
+                }
+            }
+        } catch (_: Throwable) { }
+    }
     // 服务：解析 dumpsys activity services 的每个 ServiceRecord 块，按 processName 归属
     val svcByProc = HashMap<String, MutableList<ProcSvcInfo>>()
     var comp: String? = null
@@ -381,7 +457,7 @@ private fun loadProcGroups(pkg: String): List<ProcGroup> {
     } catch (_: Throwable) { }
 
     return procs.map { (pid, mem, name) ->
-        ProcGroup(pid, name, mem, cpuMap[pid] ?: "0", svcByProc[name] ?: emptyList())
+        ProcGroup(pid, name, mem, cpuMap[pid] ?: "0", svcByProc[name] ?: emptyList(), (oom[pid] ?: 0) >= 900)
     }
 }
 
