@@ -2,6 +2,7 @@ package com.tomcat927.thanox.pro.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -72,6 +73,7 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
     var confirmDisable by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
     var showInfo by remember { mutableStateOf(false) }
+    var mgmt by remember { mutableStateOf<String?>(null) }
 
     val versionStr = remember(pkg) {
         try {
@@ -121,6 +123,11 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
         }
     }
     LaunchedEffect(pkg) { refresh() }
+
+    if (mgmt != null) {
+        ComponentManagerScreen(pkg, label, mgmt!!, onBack = { mgmt = null })
+        return
+    }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -260,10 +267,10 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
         DisabledInfo("关闭传感器", "关闭该应用传感器访问（需 Xposed）")
 
         Section("管理")
-        DisabledInfo("活动管理", "组件级 Activity 管理（需 Xposed/IFW，本版未接入）")
-        DisabledInfo("广播接收器管理", "组件级 BroadcastReceiver 管理（需 Xposed/IFW，本版未接入）")
-        DisabledInfo("服务管理", "组件级 Service 管理（需 Xposed/IFW，本版未接入）")
-        DisabledInfo("内容提供者管理", "组件级 ContentProvider 管理（需 Xposed/IFW，本版未接入）")
+        NavRow("活动管理", "组件级 Activity 禁用（系统 IFW，root 生效，无需 Xposed）") { mgmt = "activity" }
+        NavRow("服务管理", "组件级 Service 禁用（系统 IFW，root 生效，无需 Xposed）") { mgmt = "service" }
+        NavRow("广播接收器管理", "组件级 BroadcastReceiver 禁用（系统 IFW，root 生效，无需 Xposed）") { mgmt = "receiver" }
+        NavRow("内容提供者管理", "组件级 ContentProvider 禁用（系统 IFW，root 生效，无需 Xposed）") { mgmt = "provider" }
 
         Section("保护")
         DisabledInfo("阻止卸载", "阻止该应用被卸载（需 Xposed/设备管理，本版不支持）")
@@ -411,5 +418,20 @@ private fun DisabledInfo(title: String, summary: String) {
             Text(summary, fontSize = 11.sp, color = Color(0xFF9AA0B4))
         }
         Text("需Xposed", fontSize = 11.sp, color = CFaded)
+    }
+}
+
+/** 可点击进入子页的行（右侧 ›）。 */
+@Composable
+private fun NavRow(title: String, summary: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f).padding(end = 10.dp)) {
+            Text(title, fontSize = 16.sp)
+            if (summary.isNotBlank()) Text(summary, fontSize = 11.sp, color = Color(0xFF9AA0B4))
+        }
+        Text("›", fontSize = 18.sp, color = CFaded)
     }
 }

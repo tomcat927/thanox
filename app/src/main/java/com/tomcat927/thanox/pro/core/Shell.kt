@@ -43,4 +43,14 @@ object Shell {
     }
 
     fun hasRoot(): Boolean = runSu("id").contains("uid=0")
+
+    /** 需要特权的命令：优先 Shizuku(shell/root) 执行，遇权限类错误回退 root su。 */
+    fun execPriv(cmd: String): String {
+        val a = try { exec(cmd) } catch (_: Throwable) { "" }
+        val denied = a.contains("not permitted", true) || a.contains("denied", true) ||
+                a.contains("Operation not allowed", true) || a.contains("错误(su)")
+        return if (denied) {
+            try { runSu(cmd) } catch (_: Throwable) { a }
+        } else a
+    }
 }
