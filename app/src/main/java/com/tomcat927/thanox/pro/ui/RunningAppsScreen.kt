@@ -446,7 +446,7 @@ private fun loadProcGroups(pkg: String): List<ProcGroup> {
             when {
                 line.startsWith("* ServiceRecord{") -> {
                     flush()
-                    Regex("ServiceRecord\\{[^ ]+ \\S+ ([^/}]+/[^}]+)\\}").find(line)?.let { comp = it.groupValues[1] }
+                    Regex("ServiceRecord\\{[^ ]+ \\S+ ([^/\\s}]+/[^\\s}]+)").find(line)?.let { comp = it.groupValues[1] }
                 }
                 line.startsWith("processName=") -> procName = line.removePrefix("processName=").trim()
                 line.startsWith("createTime=") -> createTime = line.removePrefix("createTime=").trim().split(" ").firstOrNull()
