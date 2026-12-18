@@ -158,7 +158,7 @@ fun HomeScreen(onTab: (Int) -> Unit) {
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
+        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).verticalScroll(rememberScrollState()).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -171,7 +171,7 @@ fun HomeScreen(onTab: (Int) -> Unit) {
         Text("Thanox Pro", fontSize = 30.sp, fontWeight = FontWeight.Bold)
 
         // 状态卡：CPU 环 + Mem/Swap 环
-        Card(modifier = Modifier.fillMaxWidth().clickable { sub = "running" }, shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+        Card(modifier = Modifier.fillMaxWidth().clickable { sub = "running" }, shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -190,7 +190,7 @@ fun HomeScreen(onTab: (Int) -> Unit) {
         }
 
         // 正在运行
-        Card(modifier = Modifier.fillMaxWidth().clickable { sub = "running" }, shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+        Card(modifier = Modifier.fillMaxWidth().clickable { sub = "running" }, shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -398,7 +398,7 @@ fun HomeScreen(onTab: (Int) -> Unit) {
 
 @Composable
 private fun SectionCard(title: String, content: @Composable () -> Unit) {
-    Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+    Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(title, fontSize = 18.sp, fontWeight = FontWeight.Medium)
             content()
@@ -424,7 +424,7 @@ private fun TileGrid(items: List<Tile>, onClick: (String) -> Unit) {
                             tint = if (tile.enabled) tile.fg else Color(0xFFB6BCCB),
                             modifier = Modifier.size(30.dp)) }
                         Text(tile.label, fontSize = 12.sp, textAlign = TextAlign.Center,
-                            color = if (tile.enabled) Color.Unspecified else Color(0xFFB6BCCB),
+                            color = if (tile.enabled) Color(0xFF222222) else Color(0xFFB6BCCB),
                             modifier = Modifier.padding(top = 8.dp), maxLines = 2)
                     }
                 }
@@ -441,7 +441,7 @@ private fun Legend(color: Color, text: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(9.dp).clip(CircleShape).background(color))
         Spacer(Modifier.size(5.dp))
-        Text(text, fontSize = 11.sp, color = Color(0xFF3A3F66), maxLines = 1)
+        Text(text, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
     }
 }
 
