@@ -36,7 +36,7 @@
 | 逐项 AppOps（后台/任意/唤醒锁/待机桶） | ✅ | `cmd appops` + `am set-standby-bucket` |
 | 强停 / 停用应用 / 解冻冻结 | ✅ | `am force-stop` / `pm disable-user` / `pm suspend` |
 | 应用详情页顶栏 | ✅ | 对齐官方 AppDetailsActivity：← + 应用名标题 +「更多选项 ⋮」(应用详细信息/复制包名/打开应用/强制停止)；无可点假 ⚙；「应用信息」瘦身为大图标+名称(UID/版本/目标SDK/安装来源/时间 移入 ⋮→应用详细信息弹窗，视觉对齐官方)；开关改官方蓝(#3D5AFE)；隐匿行摘要「默认/已隐藏」(对齐官方)；受监视说明对齐官方「应用使用某些权限时发出提醒」；应用详情加「冻结」段·智能冻结成员开关(写 Prefs.freeze，真机验证写入/还原)；冻结段含「活检解冻(DOL)」「乖巧模式」禁用说明行(标注需Xposed，不做假开关，控件树验证)；通知亮屏行仅标题+开关(去 summary，对齐官方)；后台运行 summary 对齐官方长文案(锁屏清理/一键加速保留语义)；高级AppOps 冻结行 summary 显示状态(应用已启用/已冻结)对齐官方 |
-| 组件级禁用（IFW） | ❌ | 需 Xposed/IFW |
+| 组件级禁用（IFW） | ✅ | **真实现（无需Xposed）**：应用详情「管理」→活动/服务/广播接收器/内容提供者管理，逐组件开关写系统 Intent Firewall `/data/system/ifw/<pkg>.xml`(root 生效、system_server 监听实时应用、可一键回滚删除)；红米实测：开→生成 `<service block="true"><component-filter .../>` 规则文件，关→文件删除 |
 | 按触发源的精细自启拦截 | ❌ | 需 hook |
 | 唤醒锁/JobScheduler/Service 名级拦截 | ❌ | 需 hook |
 | 按 App 权限拦截（剪贴板/传感器/包查询/亮度） | ❌ | 需 hook |
@@ -119,7 +119,6 @@
 | 条目 | 为何不做等价 |
 |---|---|
 | 关闭传感器 | 需 Xposed 传感器访问 hook |
-| 组件级禁用（IFW） | 需 Xposed/IFW 组件级 hook |
 | 按触发源的精细自启拦截 | 需 hook 启动来源细分 |
 | 唤醒锁/JobScheduler/Service 名级拦截 | 需 hook 具体名级拦截 |
 | 按 App 权限拦截（剪贴板/传感器/包查询/亮度） | 需 hook 权限调用拦截 |
