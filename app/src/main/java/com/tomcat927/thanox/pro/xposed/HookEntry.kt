@@ -34,6 +34,9 @@ class HookEntry : IXposedHookLoadPackage {
                 DeviceSpoofHook.install(lpparam.classLoader)
             } else if (lpparam.packageName == "com.android.providers.settings") {
                 AndroidIdSpoofHook.install(lpparam.classLoader)
+            } else if (lpparam.packageName != "com.tomcat927.thanox.pro") {
+                // app 级：按配置 property 对目标应用拦截传感器注册/查询
+                SensorBlockHook.install(lpparam.classLoader, lpparam.packageName)
             }
         } catch (t: Throwable) {
             XposedBridge.log(t)
@@ -895,6 +898,58 @@ object SerialSpoofHook {
                 }
             }
             XposedBridge.log("[Thanox] SerialSpoofHook installed (hooked=$hooked)")
+        } catch (t: Throwable) {
+            XposedBridge.log(t)
+        }
+    }
+}
+
+/**
+ * app 级传感器拦截：在目标应用进程 hook SystemSensorManager，按 config property thanox.sensor_block(逗号包名)
+ * 对该应用注册/查询传感器返回空/阻止。需模块作用域包含目标应用。
+ */
+object SensorBlockHook {
+    private const val PROP = "thanox.sensor_block"
+
+    private fun blocked(cl: ClassLoader, pkg: String): Boolean = try {
+        val sp = XposedHelpers.findClass("android.os.SystemProperties", cl)
+        val v = XposedHelpers.callStaticMethod(sp, "get", PROP, "") as? String ?: ""
+        v.split(',').map { it.trim() }.filter { it.isNotEmpty() }.contains(pkg)
+    } catch (_: Throwable) { false }
+
+    fun install(cl: ClassLoader, pkg: String) {
+        val dbg = java.util.concurrent.atomic.AtomicInteger(0)
+        val cb = object : XC_MethodHook() {
+            override fun beforeHookedMethod(param: MethodHookParam) {
+                try {
+                    val name = param.method?.name ?: return
+                    val n = dbg.incrementAndGet()
+                    if (n <= 20) XposedBridge.log("[Thanox] sensor call: $pkg method=$name")
+                    if (!blocked(cl, pkg)) return
+                    when {
+                        name.startsWith("register") -> {
+                            param.setResult(false)
+                            XposedBridge.log("[Thanox] blocked sensor: $pkg method=$name")
+                        }
+                        name == "getDefaultSensor" -> {
+                            param.setResult(null)
+                            XposedBridge.log("[Thanox] blocked sensor: $pkg method=$name")
+                        }
+                        name == "getSensorList" || name == "getFullSensorList" -> {
+                            param.setResult(emptyList<Any>())
+                            XposedBridge.log("[Thanox] blocked sensor: $pkg method=$name")
+                        }
+                    }
+                } catch (_: Throwable) {
+                }
+            }
+        }
+        try {
+            val sm = XposedHelpers.findClass("android.hardware.SystemSensorManager", cl)
+            for (m in arrayOf("registerListenerImpl", "registerListener", "getDefaultSensor", "getSensorList", "getFullSensorList")) {
+                XposedBridge.hookAllMethods(sm, m, cb)
+            }
+            XposedBridge.log("[Thanox] SensorBlockHook installed for $pkg")
         } catch (t: Throwable) {
             XposedBridge.log(t)
         }
