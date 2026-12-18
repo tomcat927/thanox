@@ -303,14 +303,20 @@ class CleanupService : Service() {
     }
 
     // ---- 场景 ----
-    /** 情景条件求值（最小）：充/未充电、亮/灭屏；空=无条件。 */
+    /** 条件表达式求值（DSL 子集）：支持 `||` `&&` `!` 与 fact charging/screenOn；空=无条件。 */
+    private fun fact(name: String): Boolean = when (name.trim()) {
+        "charging", "charged", "ac" -> getSystemService(android.os.BatteryManager::class.java)?.isCharging == true
+        "screenOn", "screen", "interactive" -> getSystemService(android.os.PowerManager::class.java)?.isInteractive == true
+        else -> true
+    }
+
     private fun conditionMet(c: String): Boolean = try {
-        when (c) {
-            "charging" -> getSystemService(android.os.BatteryManager::class.java)?.isCharging == true
-            "!charging" -> getSystemService(android.os.BatteryManager::class.java)?.isCharging != true
-            "screenOn" -> getSystemService(android.os.PowerManager::class.java)?.isInteractive == true
-            "!screenOn" -> getSystemService(android.os.PowerManager::class.java)?.isInteractive == false
-            else -> true
+        val e = c.trim()
+        if (e.isEmpty()) true
+        else e.split("||").any { group ->
+            val terms = group.split("&&").map { it.trim() }.filter { it.isNotEmpty() }
+            if (terms.isEmpty()) true
+            else terms.all { t -> if (t.startsWith("!")) !fact(t.substring(1)) else fact(t) }
         }
     } catch (_: Throwable) { true }
 
