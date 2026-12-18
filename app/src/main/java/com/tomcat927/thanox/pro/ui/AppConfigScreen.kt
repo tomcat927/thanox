@@ -78,6 +78,7 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
     var camBlock by remember { mutableStateOf(false) }
     var micBlock by remember { mutableStateOf(false) }
     var locBlock by remember { mutableStateOf(false) }
+    var pkgQueryBlock by remember { mutableStateOf(false) }
 
     val versionStr = remember(pkg) {
         try {
@@ -128,6 +129,7 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
             camBlock = AppOps.readOp(pkg, "CAMERA").contains("ignore")
             micBlock = AppOps.readOp(pkg, "RECORD_AUDIO").contains("ignore")
             locBlock = AppOps.readOp(pkg, "COARSE_LOCATION").contains("ignore")
+            pkgQueryBlock = try { Shell.exec("grep -qxF '$pkg' /data/system/thanox/pkg_query_block 2>/dev/null && echo 1 || echo 0").contains("1") } catch (_: Throwable) { false }
         }
     }
     LaunchedEffect(pkg) { refresh() }
@@ -295,6 +297,18 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
                     AppOps.setOp(pkg, "FINE_LOCATION", if (v) "ignore" else "allow")
                 }
                 locBlock = v; Stats.log("详情 定位拦截 $pkg -> $v"); status = "定位拦截 -> $v"
+            }
+        }
+        Item("禁止包查询（隐藏已装应用）", "对本应用隐藏系统已装应用列表（system_server hook，需 Xposed 生效）", pkgQueryBlock) { v ->
+            scope.launch {
+                withContext(Dispatchers.IO) {
+                    if (v) {
+                        Shell.exec("mkdir -p /data/system/thanox; touch /data/system/thanox/pkg_query_block; grep -qxF '$pkg' /data/system/thanox/pkg_query_block || echo $pkg >> /data/system/thanox/pkg_query_block; chmod 644 /data/system/thanox/pkg_query_block")
+                    } else {
+                        Shell.exec("touch /data/system/thanox/pkg_query_block; grep -vxF '$pkg' /data/system/thanox/pkg_query_block > /data/system/thanox/pkg_query_block.tmp 2>/dev/null; mv /data/system/thanox/pkg_query_block.tmp /data/system/thanox/pkg_query_block; chmod 644 /data/system/thanox/pkg_query_block")
+                    }
+                }
+                pkgQueryBlock = v; Stats.log("详情 包查询拦截 $pkg -> $v"); status = "包查询拦截 -> $v"
             }
         }
         DisabledInfo("权限管理", "记录/查看该应用的权限使用（见 设置·隐私→权限管理）")

@@ -27,6 +27,7 @@ class HookEntry : IXposedHookLoadPackage {
                 PermNotifyHook.install(lpparam.classLoader)
                 HideAppsHook.install(lpparam.classLoader)
                 OpenAppAskHook.install(lpparam.classLoader)
+                PkgQueryBlockHook.install(lpparam.classLoader)
             }
         } catch (t: Throwable) {
             XposedBridge.log(t)
@@ -538,6 +539,76 @@ object HideAppsHook {
                 }
             }
             XposedBridge.log("[Thanox] HideAppsHook installed")
+        } catch (t: Throwable) {
+            XposedBridge.log(t)
+        }
+    }
+}
+
+/**
+ * 包查询拦截：名单(/data/system/thanox/pkg_query_block)内的调用方，查询已安装包/应用列表时返回空（隐私：对指定 App 隐藏系统已装应用）。
+ * 依据 Binder.getCallingUid() 判定调用方；名单默认空=惰性。可被 `pm list packages`(caller=com.android.shell) 触发验证。
+ */
+object PkgQueryBlockHook {
+    @Volatile private var lastRead = 0L
+    @Volatile private var block: Set<String> = emptySet()
+
+    private fun refresh() {
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastRead > 3000) {
+            lastRead = now
+            block = try {
+                val f = java.io.File("/data/system/thanox/pkg_query_block")
+                if (f.exists() && f.canRead()) f.readLines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.toSet() else emptySet()
+            } catch (_: Throwable) { emptySet() }
+        }
+    }
+
+    private fun callerPkgs(): Array<String> = try {
+        val uid = android.os.Binder.getCallingUid()
+        android.app.AppGlobals.getPackageManager().getPackagesForUid(uid) ?: emptyArray()
+    } catch (_: Throwable) { emptyArray() }
+
+    private fun emptyLike(res: Any): Any? = try {
+        when {
+            res.javaClass.name.contains("ParceledListSlice") ->
+                res.javaClass.getConstructor(List::class.java).newInstance(emptyList<Any>())
+            res is List<*> -> emptyList<Any>()
+            else -> null
+        }
+    } catch (_: Throwable) { null }
+
+    fun install(cl: ClassLoader) {
+        val dbg = java.util.concurrent.atomic.AtomicInteger(0)
+        val cb = object : XC_MethodHook() {
+            override fun afterHookedMethod(param: MethodHookParam) {
+                try {
+                    refresh()
+                    if (block.isEmpty()) return
+                    val res = param.result ?: return
+                    val callers = callerPkgs()
+                    if (callers.isEmpty() || callers.none { block.contains(it) }) return
+                    val empty = emptyLike(res) ?: return
+                    param.result = empty
+                    if (dbg.incrementAndGet() <= 20) {
+                        XposedBridge.log("[Thanox] blocked pkg-query caller=${callers.joinToString("/")} method=${param.method?.name}")
+                    }
+                } catch (_: Throwable) {
+                }
+            }
+        }
+        try {
+            val targets = arrayOf(
+                "com.android.server.pm.PackageManagerService",
+                "com.android.server.pm.ComputerEngine"
+            )
+            for (tn in targets) {
+                val c = runCatching { XposedHelpers.findClass(tn, cl) }.getOrNull() ?: continue
+                for (m in arrayOf("getInstalledPackages", "getInstalledApplications")) {
+                    XposedBridge.hookAllMethods(c, m, cb)
+                }
+            }
+            XposedBridge.log("[Thanox] PkgQueryBlockHook installed")
         } catch (t: Throwable) {
             XposedBridge.log(t)
         }
