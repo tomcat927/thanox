@@ -116,7 +116,7 @@
 | 设置·开发者(显示当前活动/流量详情/新版权限管理/TestNewHome/导出日志) | SettingsScreen | ✅ | 显示当前活动(弹窗)/流量详情(跳系统)/导出日志(SAF) 实现；新版权限管理·TestNewHome 为官方开发者项(README 口径禁用+标注)；与官方逐行核对(2026-12-13)一致 |
 | 设置·关于(应用信息/群组/开放源代码许可) | SettingsScreen | ✅ | 应用信息+**群组(新增,跳 GitHub Discussions)**+许可弹窗+GitHub 仓库；真机控件树核对「群组」行出现(2026-12-13) |
 | 权限管理(PermNotify) | PermissionScreen | ✅ | 记录开关+日志 |
-| 通知亮屏(按应用)/记录器 | AppToggleScreen(notifwake)/AppToggleScreen(logger) | ✅ | 通知亮屏名单写文件；记录器=按应用列表(主开关+logger_pkgs)，前台切换写运行记录；运行记录页(LogsScreen)保留于功能入口/导出 |
+| 通知亮屏(按应用)/记录器 | AppToggleScreen(notifwake)/**NotifCenterScreen(通知记录)** | ✅ | 通知亮屏名单写文件；**记录器升级为「通知记录」页**：读 NotifLog(全量通知)按应用筛选/计数/搜索/清空(`NotifLog.clear`)，红米 UI 取证(全部3/微信1/QQ1/Shell1、筛选、清空)；原 logger 白名单页弃用。设备侧 NMS 陈旧绑定致真实监听暂不 live(非代码问题) |
 | 微信代收/卡片模糊 | 说明页/降级监听 | 排除 | README 排除（用户确认） |
 | 移花接木/乖巧模式/应用稳定性维护/DOL | 说明页/禁用行 | 不做等价 | 需 Xposed hook，禁用+标注，不做假开关 |
 
