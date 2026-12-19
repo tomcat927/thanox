@@ -12,13 +12,13 @@ Last updated: 2026-12-20
 ## 目标与状态
 逐项复刻官方 Thanox Pro（包名 `com.tomcat927.thanox.pro`，对照只读 clone 在 `C:\Users\admin\AppData\Local\Temp\opencode\thanox-op\ref\Thanox`），持续对齐官方页面/动作/设置项，红米真机取证后提交并更新 parity。
 用户口径：**「继续复刻任务，不要再询问下一步」**。
-当前状态：**进行中**；`main=4e44b57`，工作区干净；无功能性阻塞。
+当前状态：**进行中**；`main=b699fc6`，工作区干净；无功能性阻塞。
 
 ## 最近完成（2026-12-20）
-- `e708374`：**自启详细记录页**对齐官方 `DetailedStartRecordsActivity`——`StartRecords.kt`(读取/清空 `start_log`)、`StartRecordsScreen.kt`(允许/阻止双 chip 多选筛选 + 方法/来源/时间 + 点条目详情弹窗 + 清空 + 目标应用过滤)、`ProcStartObserver` 落盘 `开始记录`（`时间|allow/block|pkg|method|starter`，同应用同方式 60s 去重、200KB 滚动；自启豁免放行记 allow、拦截记 block、应用锁/后台限制也记 block）；「尽力省电」真暂停记录（写 `start_log_off`，hook 据此跳过）；入口=后台启动页顶栏「查看详细记录」、应用行「查看该应用启动记录」、应用详情「自启详细记录」、设置「功能入口」。
+- `b699fc6`：**任务清理设置页**对齐官方 `CleanTaskRemovalSettingsActivity`——`TaskClean.kt`(三开关 + notifApps/audioApps/vpnApps 检测)、`TaskCleanSettingsScreen.kt`(策略三开关+实时命中数)；`CleanupService` 划卡强停按 `TaskClean.skipped()` 跳过；入口=任务清理页顶栏「⚙ 设置」+设置「功能入口」。真机取证（Redmi Note 12 Turbo `bd6e7d6b`）：显示「3 个应用在通知栏」「1 个 VPN 应用」，三开关落盘 `clean_skip_notif/audio/vpn=true` 后还原 false。截图 `tc1.png`~`tc7.png`。
+- `e708374`：**自启详细记录页**对齐官方 `DetailedStartRecordsActivity`——`StartRecords.kt`(读取/清空 `start_log`)、`StartRecordsScreen.kt`(允许/阻止双 chip 多选筛选 + 方法/来源/时间 + 点条目详情弹窗 + 清空 + 目标应用过滤)、`ProcStartObserver` 落盘 `开始记录`（`时间|allow/block|pkg|method|starter`，同应用同方式 60s 去重、200KB 滚动；自启豁免放行记 allow、拦截记 block、应用锁/后台限制也记 block）；「尽力省电」真暂停记录（写 `start_log_off`，hook 据此跳过）；入口=后台启动页顶栏「查看详细记录」、应用行「查看该应用启动记录」、应用详情「自启详细记录」、设置功能入口。
   - 真机取证（Redmi Note 12 Turbo `bd6e7d6b` 重新上线）：页面空态提示「暂无记录」；写入 5 条样例后刷新 → 5 条记录（微信/钉钉，允许绿/阻止红、方法、来源、时间）；关「允许」→ 3 条阻止、关「阻止」→「请至少勾选」提示；只勾「允许」→ 2 条；点微信条目→详情弹窗（结果/时间/方法/来源/包名/记录文件）。截图 `sr5.png`/`sr8.png`/`sr9.png`/`sr10.png`/`sr11.png`/`sr13.png`。已删测试 `start_log` 并恢复 `user_rotation 1`。
-- `9cd0fcd`：`WakeLockScreen` 对齐官方 `WakeLockBlockerScreen`——总开关(`wakelock_enabled`)+实验性警告+应用集下拉(三方/系统/全部)+「只看持有中」+按应用展开真实 tag 列表(逐条勾选/「持有中」徽标/全部拦截·全部放行)；`WakeLocks.kt` 解析 `dumpsys power`(持有中) + `dumpsys batterystats`「All partial wake locks」(历史，`pm list packages -U` uid→包名)；`HookEntry.WakelockBlockHook` 支持 `pkg#tag` tag 级精确拦截 + 总开关；`OfficialImport`/`Backup` 保留 `pkg-tag` 细粒度。
-  - 真机取证（Redmi Note 7 `ad0061c`，Android 12/LineageOS + Magisk，当时 Redmi Note 12 Turbo 掉线）：微信 5 tag 展开；勾选 `MicroMsg.Alarm`→落盘 `com.tencent.mm#MicroMsg.Alarm`；全部拦截→落盘 `com.tencent.mm`+「整包拦截中」；全部放行→0 字节；只看持有中→`0 应用/0 锁` 提示；总开关 `0↔1` 落盘。截图 `wl_scr5.png`/`wl_scr6.png`/`wl_scr7.png`/`wl_scr8.png`。已清理 `/data/system/thanox` 并恢复源设备旋转。
+- `9cd0fcd`：`WakeLockScreen` 对齐官方 `WakeLockBlockerScreen`——总开关(`wakelock_enabled`)+实验性警告+应用集下拉(三方/系统/全部)+「只看持有中」+按应用展开真实 tag 列表(逐条勾选/「持有中」徽标/全部拦截·全部放行)；`WakeLocks.kt` 解析 `dumpsys power`(持有中) + `dumpsys batterystats` 历史；`HookEntry.WakelockBlockHook` 支持 `pkg#tag` tag 级拦截 + 总开关。真机取证见截图 `wl_scr5~8.png`（Redmi Note 7 `ad0061c`）。
 
 ## 更早完成（2026-12-19，见 progress-log 细节）
 `PermissionScreen` 时间线/按应用切换+筛选+清空(`8e93e27`)；应用详情补 4 个 AppOps 开关(`ad93920`)；通知记录统计行可点跳筛选(`2ecdec4`)；设置反馈弹窗(`61ecec8`)；应用详情 ⋮ 系统应用信息/卸载(`8a32bff`)。
