@@ -79,6 +79,10 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
     var camBlock by remember { mutableStateOf(false) }
     var micBlock by remember { mutableStateOf(false) }
     var locBlock by remember { mutableStateOf(false) }
+    var contactsBlock by remember { mutableStateOf(false) }
+    var smsBlock by remember { mutableStateOf(false) }
+    var callLogBlock by remember { mutableStateOf(false) }
+    var callPhoneBlock by remember { mutableStateOf(false) }
     var pkgQueryBlock by remember { mutableStateOf(false) }
     var jobBlock by remember { mutableStateOf(false) }
     var deviceSpoof by remember { mutableStateOf(false) }
@@ -133,6 +137,10 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
             camBlock = AppOps.readOp(pkg, "CAMERA").contains("ignore")
             micBlock = AppOps.readOp(pkg, "RECORD_AUDIO").contains("ignore")
             locBlock = AppOps.readOp(pkg, "COARSE_LOCATION").contains("ignore")
+            contactsBlock = AppOps.readOp(pkg, "READ_CONTACTS").contains("ignore")
+            smsBlock = AppOps.readOp(pkg, "READ_SMS").contains("ignore")
+            callLogBlock = AppOps.readOp(pkg, "READ_CALL_LOG").contains("ignore")
+            callPhoneBlock = AppOps.readOp(pkg, "CALL_PHONE").contains("ignore")
             pkgQueryBlock = try { Shell.exec("grep -qxF '$pkg' /data/system/thanox/pkg_query_block 2>/dev/null && echo 1 || echo 0").contains("1") } catch (_: Throwable) { false }
             jobBlock = try { Shell.exec("grep -qxF '$pkg' /data/system/thanox/job_block 2>/dev/null && echo 1 || echo 0").contains("1") } catch (_: Throwable) { false }
             deviceSpoof = try { val c = Shell.exec("settings get global thanox_device_spoof").trim(); c != "null" && c.split(',').map { it.trim() }.contains(pkg) } catch (_: Throwable) { false }
@@ -322,6 +330,30 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
                     AppOps.setOp(pkg, "FINE_LOCATION", if (v) "ignore" else "allow")
                 }
                 locBlock = v; Stats.log("详情 定位拦截 $pkg -> $v"); status = "定位拦截 -> $v"
+            }
+        }
+        Item("禁止读取联系人", "系统级拦截通讯录读取（READ_CONTACTS=ignore，无需Xposed）", contactsBlock) { v ->
+            scope.launch {
+                withContext(Dispatchers.IO) { AppOps.setOp(pkg, "READ_CONTACTS", if (v) "ignore" else "allow") }
+                contactsBlock = v; Stats.log("详情 联系人拦截 $pkg -> $v"); status = "联系人拦截 -> $v"
+            }
+        }
+        Item("禁止读取短信", "系统级拦截短信读取（READ_SMS=ignore，无需Xposed）", smsBlock) { v ->
+            scope.launch {
+                withContext(Dispatchers.IO) { AppOps.setOp(pkg, "READ_SMS", if (v) "ignore" else "allow") }
+                smsBlock = v; Stats.log("详情 短信拦截 $pkg -> $v"); status = "短信拦截 -> $v"
+            }
+        }
+        Item("禁止读取通话记录", "系统级拦截通话记录读取（READ_CALL_LOG=ignore，无需Xposed）", callLogBlock) { v ->
+            scope.launch {
+                withContext(Dispatchers.IO) { AppOps.setOp(pkg, "READ_CALL_LOG", if (v) "ignore" else "allow") }
+                callLogBlock = v; Stats.log("详情 通话记录拦截 $pkg -> $v"); status = "通话记录拦截 -> $v"
+            }
+        }
+        Item("禁止拨打电话", "系统级拦截拨打电话（CALL_PHONE=ignore，无需Xposed）", callPhoneBlock) { v ->
+            scope.launch {
+                withContext(Dispatchers.IO) { AppOps.setOp(pkg, "CALL_PHONE", if (v) "ignore" else "allow") }
+                callPhoneBlock = v; Stats.log("详情 拨打电话拦截 $pkg -> $v"); status = "拨打电话拦截 -> $v"
             }
         }
         Item("禁止包查询（隐藏已装应用）", "对本应用隐藏系统已装应用列表（system_server hook，需 Xposed 生效）", pkgQueryBlock) { v ->
