@@ -65,6 +65,8 @@ object SceneFacts {
                 }
                 "nfc", "nfcOn" ->
                     NfcAdapter.getDefaultAdapter(app)?.isEnabled == true
+                "autoRotate", "rotate", "rotation" ->
+                    Settings.System.getInt(app.contentResolver, Settings.System.ACCELEROMETER_ROTATION, 0) == 1
                 else -> false
             }
         } catch (_: Throwable) { false }
@@ -93,6 +95,7 @@ object SceneFacts {
         "mobileData" to "移动数据",
         "bluetooth" to "蓝牙开",
         "headset" to "有线耳机",
-        "nfc" to "NFC 开"
+        "nfc" to "NFC 开",
+        "autoRotate" to "自动旋转"
     )
 }
