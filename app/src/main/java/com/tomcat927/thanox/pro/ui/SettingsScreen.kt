@@ -268,6 +268,10 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
         RecoveryScreen(onBack = { settingsSub = null })
         return
     }
+    if (settingsSub == "logs") {
+        LogsScreen(onBack = { settingsSub = null })
+        return
+    }
 
     Column(
         modifier = Modifier.fillMaxSize().padding(12.dp).verticalScroll(rememberScrollState()),
@@ -292,6 +296,7 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                     gw = v; Prefs.putBool(Prefs.KEY_GLOBAL_WHITELIST, v); Stats.log("全局白名单 -> $v")
                 }
                 NavItem(Icons.Filled.SettingsBackupRestore, "恢复工具", "恢复应用组件/后台规则设置") { settingsSub = "recovery" }
+                NavItem(Icons.Filled.FormatListBulleted, "运行记录", "查看 Thanox 运行日志（执行/拦截等记录）") { settingsSub = "logs" }
                 Row(
                     Modifier.fillMaxWidth().clickable {
                         copyToClipboard(ctx, "https://github.com/tomcat927/thanox/issues")
