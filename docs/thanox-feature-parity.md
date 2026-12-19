@@ -39,7 +39,7 @@
 | 组件级禁用（IFW） | ✅ | **真实现（无需Xposed）**：应用详情「管理」→活动/服务/广播接收器/内容提供者管理，逐组件开关写系统 Intent Firewall `/data/system/ifw/<pkg>.xml`(root 生效、system_server 监听实时应用、可一键回滚删除)；红米实测：开→生成 `<service block="true"><component-filter .../>` 规则文件，关→文件删除；**交互已对齐官方：搜索+过滤(全部/已拦截/正常)+批量拦截/恢复(带确认)+多选批量(勾选/全选→拦截/恢复)+主题化**；红米实证拦截生效(有规则 `am start -W`→code102 不起，删规则→`Status: ok` 启动)，多选 2 项→IFW 生成 2 条规则 |
 | 按触发源的精细自启拦截 | ❌ | 需 hook |
 | 唤醒锁 / JobScheduler 拦截 | ✅/🟡 | 唤醒锁：`WakelockBlockHook` hook `PowerManagerService.acquireWakeLockInternal`(名单 wakelock_block)；JobScheduler：`JobBlockHook` 反射 hook `JobSchedulerService(+Stub)` 的 `*schedule*(JobInfo)`(名单 job_block，命中 `setResult(0)=RESULT_FAILURE`)；应用详情「高级AppOps」加「禁止系统 Job 调度」开关。红米实测：`job-schedule: <pkg>` 触发多个应用、名单内 `me.app.xp.ad.hammer` 重启后 `blocked job-schedule … setResult=true`。Service 名级由 IFW 组件禁用覆盖 |
-| 按 App 权限拦截（剪贴板/相机/录音/定位） | ✅/🟡 | **部分真实现（AppOps，无需Xposed）**：应用详情「隐私」→禁止读剪贴板(READ_CLIPBOARD)/相机(CAMERA)/录音(RECORD_AUDIO)/定位(COARSE·FINE_LOCATION) 直接设 `cmd appops set … ignore`；红米实测 READ_CLIPBOARD→ignore、还原→allow。传感器/亮度 AppOps 无对应项，仍需 hook |
+| 按 App 权限拦截（剪贴板/相机/录音/定位/联系人/短信/通话） | ✅/🟡 | **部分真实现（AppOps，无需Xposed）**：应用详情「隐私」→禁止读剪贴板(READ_CLIPBOARD)/相机(CAMERA)/录音(RECORD_AUDIO)/定位(COARSE·FINE_LOCATION)/读联系人(READ_CONTACTS)/读短信(READ_SMS)/读通话记录(READ_CALL_LOG)/拨打电话(CALL_PHONE) 直接设 `cmd appops set … ignore`；红米实测 READ_CLIPBOARD→ignore、还原→allow；2026-12-19 再扩展 4 项：123云盘掀开 4 开关→`cmd appops get` 四项均 ignore、关闭→default allow。传感器/亮度 AppOps 无对应项，仍需 hook |
 | 包查询拦截（隐藏已装应用） | ✅ | **system_server hook**：`PkgQueryBlockHook` hook PackageManagerService/ComputerEngine 的 getInstalledPackages/getInstalledApplications，按 `Binder.getCallingUid()`(AppGlobals 反射取包) 判定调用方，命中 `/data/system/thanox/pkg_query_block` 名单则返回空；应用详情「隐私」加开关写该名单。红米实测：com.android.shell 入名单→`pm list packages` 792→0、日志 `blocked pkg-query caller=com.android.shell method=getInstalledPackages`；移除→792 |
 
 ## 自动化 / 场景
@@ -123,7 +123,7 @@
 | 条目 | 为何不做等价 |
 |---|---|
 | 关闭传感器 | 需 Xposed 传感器访问 hook |
-| 按 App 权限拦截（剪贴板/相机/录音/定位） | 剪贴板/相机/录音/定位已用 AppOps 真拦截；包查询已用 system_server hook 实现；仅传感器/亮度仍需 hook |
+| 按 App 权限拦截（剪贴板/相机/录音/定位） | 剪贴板/相机/录音/定位/联系人/短信/通话记录/拨打电话已用 AppOps 真拦截；包查询已用 system_server hook 实现；仅传感器/亮度仍需 hook |
 | 按触发源的精细自启拦截 | 需 hook 启动来源细分 |
 | 唤醒锁/JobScheduler/Service 名级拦截 | 唤醒锁(acquire 级)与 JobScheduler(schedule 级)已 hook 实现；仅 Service 名级若需按具体服务名再细分仍需处理(已由 IFW 组件禁用覆盖) |
 | 推送代收 / 深度 hook 能力 | 专有/需 Xposed（README 排除微信代收）；隐私伪装(设备标识)已通过 com.android.phone 作用域 hook 实现(IMEI/MEID) |
