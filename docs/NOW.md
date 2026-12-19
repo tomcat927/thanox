@@ -12,7 +12,7 @@ Last updated: 2026-12-20
 ## 目标与状态
 逐项复刻官方 Thanox Pro（包名 `com.tomcat927.thanox.pro`，对照只读 clone 在 `C:\Users\admin\AppData\Local\Temp\opencode\thanox-op\ref\Thanox`），持续对齐官方页面/动作/设置项，红米真机取证后提交并更新 parity。
 用户口径：**「继续复刻任务，不要再询问下一步」**。
-当前状态：**进行中**；`main=e708374`（docs 更新待提交），工作区干净；无功能性阻塞。
+当前状态：**进行中**；`main=4e44b57`，工作区干净；无功能性阻塞。
 
 ## 最近完成（2026-12-20）
 - `e708374`：**自启详细记录页**对齐官方 `DetailedStartRecordsActivity`——`StartRecords.kt`(读取/清空 `start_log`)、`StartRecordsScreen.kt`(允许/阻止双 chip 多选筛选 + 方法/来源/时间 + 点条目详情弹窗 + 清空 + 目标应用过滤)、`ProcStartObserver` 落盘 `开始记录`（`时间|allow/block|pkg|method|starter`，同应用同方式 60s 去重、200KB 滚动；自启豁免放行记 allow、拦截记 block、应用锁/后台限制也记 block）；「尽力省电」真暂停记录（写 `start_log_off`，hook 据此跳过）；入口=后台启动页顶栏「查看详细记录」、应用行「查看该应用启动记录」、应用详情「自启详细记录」、设置「功能入口」。
@@ -20,13 +20,8 @@ Last updated: 2026-12-20
 - `9cd0fcd`：`WakeLockScreen` 对齐官方 `WakeLockBlockerScreen`——总开关(`wakelock_enabled`)+实验性警告+应用集下拉(三方/系统/全部)+「只看持有中」+按应用展开真实 tag 列表(逐条勾选/「持有中」徽标/全部拦截·全部放行)；`WakeLocks.kt` 解析 `dumpsys power`(持有中) + `dumpsys batterystats`「All partial wake locks」(历史，`pm list packages -U` uid→包名)；`HookEntry.WakelockBlockHook` 支持 `pkg#tag` tag 级精确拦截 + 总开关；`OfficialImport`/`Backup` 保留 `pkg-tag` 细粒度。
   - 真机取证（Redmi Note 7 `ad0061c`，Android 12/LineageOS + Magisk，当时 Redmi Note 12 Turbo 掉线）：微信 5 tag 展开；勾选 `MicroMsg.Alarm`→落盘 `com.tencent.mm#MicroMsg.Alarm`；全部拦截→落盘 `com.tencent.mm`+「整包拦截中」；全部放行→0 字节；只看持有中→`0 应用/0 锁` 提示；总开关 `0↔1` 落盘。截图 `wl_scr5.png`/`wl_scr6.png`/`wl_scr7.png`/`wl_scr8.png`。已清理 `/data/system/thanox` 并恢复源设备旋转。
 
-## 更早完成（2026-12-19，全部 CI success + 红米 A13 取证）
-- `8e93e27` / docs `795b98d`：`PermissionScreen` 增「时间线/按应用」视图切换+占比条、点应用行→时间线筛选、顶栏「清空」。Redmi 种子3条 perm_log：按应用 `123云盘 2 / 微信 1`→点行筛选2条→清空后 `perm_log`=0 字节（截图 `perm_byapp.png`/`perm_filtered.png`）。
-- `ad93920` / docs `80b2f86`：应用详情「隐私」补 4 个系统 AppOps 开关（`READ_CONTACTS`/`READ_SMS`/`READ_CALL_LOG`/`CALL_PHONE`），Redmi 123云盘 点亮→`cmd appops get` 四项 `ignore`，关闭→默认 `allow`（截图 `privacy_new_ops_on.png`）。
-- `2ecdec4` / docs `1174b1d`：通知记录「统计」视图应用行可点→切回时间线并筛选该应用（Redmi 点 Clash 200 行→时间线 chip 高亮，截图 `stat_to_timeline2.png`）。
-- `61ecec8` / docs `01cb30c`：设置·通用「反馈」改为弹窗（复制 GitHub Issues / 运行日志(Stats) / 诊断信息），Redmi 截图 `feedback_dialog.png`。
-- `8a32bff` / docs `8b5973f`：应用详情 ⋮ 菜单补「系统应用信息」「卸载应用」，Redmi 跳系统 `InstalledAppDetails`（截图 `sys_appinfo.png`）。
-- 更早已完成项见 `docs/progress-log.md` 与 `docs/thanox-feature-parity.md`（含通知记录全套细节、组件管理多选/批量、显示当前活动悬浮层、网络统计、深色模式全站、情景 DSL facts、各 Xposed hook 等）。
+## 更早完成（2026-12-19，见 progress-log 细节）
+`PermissionScreen` 时间线/按应用切换+筛选+清空(`8e93e27`)；应用详情补 4 个 AppOps 开关(`ad93920`)；通知记录统计行可点跳筛选(`2ecdec4`)；设置反馈弹窗(`61ecec8`)；应用详情 ⋮ 系统应用信息/卸载(`8a32bff`)。
 
 ## 进行中 / 阻塞
 - 无代码半成品；所有已提交功能均已红米验证并还原设备。
