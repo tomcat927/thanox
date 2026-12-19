@@ -60,6 +60,7 @@ fun LaunchAllowListScreen(callerPkg: String, callerLabel: String, onBack: () -> 
     var showPicker by remember { mutableStateOf(false) }
     var apps by remember { mutableStateOf<List<AppEntry>>(emptyList()) }
     var query by remember { mutableStateOf("") }
+    var sysSet by remember { mutableStateOf<Set<String>>(emptySet()) }
     val labels = remember { HashMap<String, String>() }
 
     fun labelOf(pkg: String): String {
@@ -94,6 +95,7 @@ fun LaunchAllowListScreen(callerPkg: String, callerLabel: String, onBack: () -> 
                 query = ""
                 scope.launch {
                     apps = withContext(Dispatchers.IO) { AppOps.listLaunchable(ctx) }
+                    sysSet = withContext(Dispatchers.IO) { AppOps.systemProtected(ctx) }
                     showPicker = true
                 }
             }) { Text("＋", fontSize = 20.sp) }
@@ -128,9 +130,9 @@ fun LaunchAllowListScreen(callerPkg: String, callerLabel: String, onBack: () -> 
     }
 
     if (showPicker) {
-        val shown = remember(apps, query) {
+        val shown = remember(apps, query, sysSet) {
             apps.filter { a ->
-                a.pkg != callerPkg && !a.system &&
+                a.pkg != callerPkg && !a.system && !sysSet.contains(a.pkg) &&
                     (query.isBlank() || a.label.contains(query, true) || a.pkg.contains(query, true))
             }
         }
