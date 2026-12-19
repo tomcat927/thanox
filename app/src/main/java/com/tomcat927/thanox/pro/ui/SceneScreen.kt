@@ -45,7 +45,9 @@ import com.tomcat927.thanox.pro.core.Prefs
 import com.tomcat927.thanox.pro.core.Profile
 import com.tomcat927.thanox.pro.core.Profiles
 import com.tomcat927.thanox.pro.core.AppSets
+import com.tomcat927.thanox.pro.core.SceneFacts
 import com.tomcat927.thanox.pro.core.Stats
+import androidx.compose.ui.platform.LocalContext
 
 private fun triggerLabel(t: String, fg: String): String = when (t) {
     "screen_off" -> "灭屏"
@@ -92,6 +94,7 @@ private fun actionLabel(a: String, n: Int): String = when (a) {
 /** Thanox 式「情景模式」：总开关 + 场景卡片(名称/作者/#v1/描述/开关/移除) + ＋新建。 */
 @Composable
 fun SceneScreen(onBack: () -> Unit) {
+    val ctx = LocalContext.current
     var scenes by remember { mutableStateOf<List<Profile>>(emptyList()) }
     var master by remember { mutableStateOf(Prefs.getBool(Prefs.KEY_SCENES_MASTER, true)) }
     var showAdd by remember { mutableStateOf(false) }
@@ -103,6 +106,7 @@ fun SceneScreen(onBack: () -> Unit) {
     var selActs by remember { mutableStateOf(setOf("cleanall")) }
     var newCond by remember { mutableStateOf("") }
     var newPkgs by remember { mutableStateOf("") }
+    var testMsg by remember { mutableStateOf("") }
 
     fun reload() { scenes = Profiles.load() }
     androidx.compose.runtime.LaunchedEffect(Unit) { reload() }
@@ -206,10 +210,24 @@ fun SceneScreen(onBack: () -> Unit) {
                         TriggerChip("亮屏", newCond == "screenOn") { newCond = "screenOn" }
                         TriggerChip("灭屏", newCond == "!screenOn") { newCond = "!screenOn" }
                     }
-                    OutlinedTextField(value = newCond, onValueChange = { newCond = it },
+                    OutlinedTextField(value = newCond, onValueChange = { newCond = it; testMsg = "" },
                         label = { Text("条件表达式（可空；支持 && || !）", fontSize = 11.sp) },
-                        placeholder = { Text("如 charging && screenOn / lowBattery / wifi / bluetooth", fontSize = 11.sp) },
+                        placeholder = { Text("如 charging && screenOn / mobileData / headset / screenLocked", fontSize = 11.sp) },
                         singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+                        TriggerChip("移动数据", newCond == "mobileData") { newCond = "mobileData"; testMsg = "" }
+                        TriggerChip("耳机", newCond == "headset") { newCond = "headset"; testMsg = "" }
+                        TriggerChip("锁屏", newCond == "screenLocked") { newCond = "screenLocked"; testMsg = "" }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+                        TriggerChip("飞行", newCond == "airplane") { newCond = "airplane"; testMsg = "" }
+                        TriggerChip("WiFi", newCond == "wifi") { newCond = "wifi"; testMsg = "" }
+                        TriggerChip("省电", newCond == "powerSave") { newCond = "powerSave"; testMsg = "" }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+                        TextButton(onClick = { testMsg = if (SceneFacts.eval(ctx, newCond)) "✅ 当前满足" else "❌ 当前不满足" }) { Text("测试当前条件", fontSize = 13.sp) }
+                        if (testMsg.isNotBlank()) Text(testMsg, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 8.dp))
+                    }
                     Spacer(Modifier.size(8.dp))
                     Text("目标应用集（可空：仅清理后台）", fontSize = 12.sp, color = Color(0xFF9AA0B4))
                     val sets = remember(showAdd) { AppSets.load() }

@@ -303,40 +303,8 @@ class CleanupService : Service() {
     }
 
     // ---- 场景 ----
-    /** 条件表达式求值（DSL 子集）：支持 `||` `&&` `!` 与 fact charging/screenOn；空=无条件。 */
-    private fun fact(name: String): Boolean = when (name.trim()) {
-        "charging", "charged", "ac" -> getSystemService(android.os.BatteryManager::class.java)?.isCharging == true
-        "screenOn", "screen", "interactive" -> getSystemService(android.os.PowerManager::class.java)?.isInteractive == true
-        "lowBattery", "batteryLow", "lowbat" -> {
-            val bi = try {
-                registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
-            } catch (_: Throwable) { null }
-            val lvl = bi?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: -1
-            val scale = bi?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100) ?: 100
-            val pct = if (lvl >= 0 && scale > 0) lvl * 100 / scale else -1
-            pct in 0..20
-        }
-        "airplane", "airplanemode", "flight" -> try {
-            android.provider.Settings.Global.getInt(contentResolver, "airplane_mode_on", 0) == 1
-        } catch (_: Throwable) { false }
-        "wifi", "wifiOn", "wifiEnabled" -> try {
-            android.provider.Settings.Global.getInt(contentResolver, "wifi_on", 0) == 1
-        } catch (_: Throwable) { false }
-        "bluetooth", "bluetoothOn", "bt" -> try {
-            android.provider.Settings.Global.getInt(contentResolver, "bluetooth_on", 0) == 1
-        } catch (_: Throwable) { false }
-        else -> true
-    }
-
-    private fun conditionMet(c: String): Boolean = try {
-        val e = c.trim()
-        if (e.isEmpty()) true
-        else e.split("||").any { group ->
-            val terms = group.split("&&").map { it.trim() }.filter { it.isNotEmpty() }
-            if (terms.isEmpty()) true
-            else terms.all { t -> if (t.startsWith("!")) !fact(t.substring(1)) else fact(t) }
-        }
-    } catch (_: Throwable) { true }
+    /** 条件表达式求值（DSL 子集，委托 SceneFacts）：空=无条件。 */
+    private fun conditionMet(c: String): Boolean = SceneFacts.eval(this, c)
 
     private fun runProfiles(trigger: String) {
         if (!Prefs.getBool(Prefs.KEY_SCENES_MASTER, true)) return
