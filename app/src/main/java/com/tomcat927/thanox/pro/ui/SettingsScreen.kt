@@ -195,6 +195,7 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
     var darkOpen by remember { mutableStateOf(false) }
     var showCurAct by remember { mutableStateOf(Prefs.getBool("show_current_activity", false)) }
     var showNetStats by remember { mutableStateOf(false) }
+    var showFeedback by remember { mutableStateOf(false) }
     var showHistory by remember { mutableStateOf(false) }
     var showGuide by remember { mutableStateOf(false) }
     var toast by remember { mutableStateOf("") }
@@ -294,8 +295,7 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                 NavItem(Icons.Filled.SettingsBackupRestore, "恢复工具", "恢复应用组件/后台规则设置") { settingsSub = "recovery" }
                 Row(
                     Modifier.fillMaxWidth().clickable {
-                        copyToClipboard(ctx, "https://github.com/tomcat927/thanox/issues")
-                        toast = "已复制反馈地址到剪贴板"
+                        showFeedback = true
                     }.padding(vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -714,6 +714,37 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
 
     if (showNetStats) {
         NetStatsDialog(onClose = { showNetStats = false })
+    }
+
+    if (showFeedback) {
+        AlertDialog(
+            onDismissRequest = { showFeedback = false },
+            title = { Text("反馈") },
+            text = {
+                Column {
+                    Text("反馈建议请附运行日志/诊断信息以便定位问题。",
+                        fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 6.dp))
+                    TextButton(onClick = {
+                        copyToClipboard(ctx, "https://github.com/tomcat927/thanox/issues")
+                        toast = "已复制 Issues 地址"; showFeedback = false
+                    }) { Text("复制 GitHub Issues 地址") }
+                    TextButton(onClick = {
+                        val fmt = java.text.SimpleDateFormat("MM-dd HH:mm:ss", java.util.Locale.getDefault())
+                        val t = com.tomcat927.thanox.pro.core.Stats.recent()
+                            .joinToString("\n") { fmt.format(java.util.Date(it.first)) + "  " + it.second }
+                            .ifBlank { "(无运行记录)" }
+                        copyToClipboard(ctx, t); toast = "已复制运行日志"; showFeedback = false
+                    }) { Text("复制运行日志") }
+                    TextButton(onClick = {
+                        val diag = "Thanox Pro v0.12.0 (12) · com.tomcat927.thanox.pro\n" +
+                            "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} · Android ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT})"
+                        copyToClipboard(ctx, diag); toast = "已复制诊断信息"; showFeedback = false
+                    }) { Text("复制诊断信息") }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showFeedback = false }) { Text("关闭") } }
+        )
     }
 
     if (showHistory) {
