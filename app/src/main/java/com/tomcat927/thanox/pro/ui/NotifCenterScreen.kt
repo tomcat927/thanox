@@ -6,6 +6,8 @@ import android.content.Intent
 import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -50,6 +52,7 @@ import com.tomcat927.thanox.pro.core.NotifLog
  * 通知记录（对齐官方通知记录器）：通过 NotificationListenerService 采集全部应用通知，
  * 按应用筛选/计数，支持搜索与清空。数据仅本地保存最近 200 条，不 hook 应用本体。
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun NotifCenterScreen(onBack: () -> Unit) {
     val ctx = LocalContext.current
@@ -60,6 +63,7 @@ fun NotifCenterScreen(onBack: () -> Unit) {
     var labels by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var detail by remember { mutableStateOf<NotifLog.NEntry?>(null) }
     var byStats by remember { mutableStateOf(false) }
+    var pendingDel by remember { mutableStateOf<NotifLog.NEntry?>(null) }
 
     LaunchedEffect(refreshed) {
         entries = NotifLog.entries(200)
@@ -182,7 +186,7 @@ fun NotifCenterScreen(onBack: () -> Unit) {
                             modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp))
                     }
                     items(list) { e ->
-                        Row(Modifier.fillMaxWidth().clickable { detail = e }.padding(horizontal = 18.dp, vertical = 6.dp), verticalAlignment = Alignment.Top) {
+                        Row(Modifier.fillMaxWidth().combinedClickable(onClick = { detail = e }, onLongClick = { pendingDel = e }).padding(horizontal = 18.dp, vertical = 6.dp), verticalAlignment = Alignment.Top) {
                             Column(Modifier.weight(1f)) {
                                 Text("${df.format(java.util.Date(e.timeMs))}  ·  ${labelOf(e.pkg)}",
                                     fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
@@ -219,6 +223,19 @@ fun NotifCenterScreen(onBack: () -> Unit) {
                 }) { Text("复制") }
             },
             dismissButton = { TextButton(onClick = { detail = null }) { Text("关闭") } }
+        )
+    }
+
+    val pd = pendingDel
+    if (pd != null) {
+        AlertDialog(
+            onDismissRequest = { pendingDel = null },
+            title = { Text("删除该条记录") },
+            text = { Text("${labelOf(pd.pkg)}: ${pd.title}") },
+            confirmButton = {
+                TextButton(onClick = { NotifLog.remove(pd); pendingDel = null; refreshed++ }) { Text("删除") }
+            },
+            dismissButton = { TextButton(onClick = { pendingDel = null }) { Text("取消") } }
         )
     }
 }

@@ -26,6 +26,26 @@ object NotifLog {
         try { Prefs.putStr(Prefs.KEY_WECHAT_LOG, "[]") } catch (_: Throwable) { }
     }
 
+    /** 删除匹配的一条记录（按 t+pkg+title+text，仅删第一条匹配）。 */
+    fun remove(target: NEntry) {
+        try {
+            val arr = JSONArray(Prefs.getStr(Prefs.KEY_WECHAT_LOG, "[]"))
+            val out = JSONArray()
+            var removed = false
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val same = !removed &&
+                    o.optLong("t", 0L) == target.timeMs &&
+                    o.optString("pkg") == target.pkg &&
+                    o.optString("title") == target.title &&
+                    o.optString("text") == target.text
+                if (same) { removed = true; continue }
+                out.put(o)
+            }
+            Prefs.putStr(Prefs.KEY_WECHAT_LOG, out.toString())
+        } catch (_: Throwable) { }
+    }
+
     /** 返回格式化行（最新在前）："HH:mm  [pkg] title: text"。 */
     fun recent(limit: Int = 100): List<String> {
         return entries(limit).map { e ->
