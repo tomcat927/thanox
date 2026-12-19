@@ -171,6 +171,24 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
                             Stats.log("详情强停 $pkg"); status = "已强停"; refresh()
                         }
                     })
+                    DropdownMenuItem(text = { Text("系统应用信息") }, onClick = {
+                        showMenu = false
+                        try {
+                            ctx.startActivity(
+                                android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    android.net.Uri.parse("package:$pkg")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                        } catch (_: Throwable) {}
+                    })
+                    DropdownMenuItem(text = { Text("卸载应用") }, onClick = {
+                        showMenu = false
+                        try {
+                            ctx.startActivity(
+                                android.content.Intent(android.content.Intent.ACTION_DELETE,
+                                    android.net.Uri.parse("package:$pkg")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                        } catch (_: Throwable) { status = "无法发起卸载" }
+                    })
                 }
             }
         }
