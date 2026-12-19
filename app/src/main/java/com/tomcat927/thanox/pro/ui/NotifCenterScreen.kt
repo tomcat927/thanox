@@ -88,6 +88,23 @@ fun NotifCenterScreen(onBack: () -> Unit) {
             Text("通知记录", fontSize = 20.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 6.dp))
             Spacer(Modifier.weight(1f))
             TextButton(onClick = { refreshed++ }) { Text("刷新") }
+            TextButton(onClick = {
+                val fmt = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault())
+                val sb = StringBuilder()
+                for (e in entries) {
+                    sb.append(fmt.format(java.util.Date(e.timeMs))).append("  [").append(labelOf(e.pkg)).append("]  ")
+                        .append(e.title).append(": ").append(e.text).append("\n")
+                }
+                val text = sb.toString().ifBlank { "(无通知记录)" }
+                try {
+                    val cm = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    cm.setPrimaryClip(ClipData.newPlainText("thanox_notif", text))
+                } catch (_: Throwable) {}
+                try {
+                    val i = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+                    ctx.startActivity(Intent.createChooser(i, "导出/分享通知记录").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                } catch (_: Throwable) {}
+            }) { Text("导出") }
             TextButton(onClick = { NotifLog.clear(); refreshed++ }) { Text("清空") }
         }
 
