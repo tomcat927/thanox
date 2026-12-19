@@ -25,11 +25,11 @@ Last updated: 2026-12-20
 `PermissionScreen` 时间线/筛选/清空(`8e93e27`)；应用详情 4 个 AppOps 开关(`ad93920`)；通知记录统计行可点(`2ecdec4`)；设置反馈弹窗(`61ecec8`)；详情 ⋮ 信息/卸载(`8a32bff`)。
 
 ## 进行中 / 阻塞
-- 无代码半成品；所有已提交功能均已红米验证并还原设备。
-- **native `sensorservice` 拦截**：评估为纯 Java LSPosed 不可行（需 Zygisk/native inline hook，属独立工程），已存档 `docs/sensorservice-feasibility.md`；不要直接做深 hook（防 bootloop）。
-- **情景 DSL**：仍是固定事件枚举 + 自研表达式子集（`&&`/`||`/`!` + facts，`core/SceneFacts.kt`），非官方完整 JS 引擎；parity 标 🟡。
-- **红米 LSPosed 模块状态**：重装后新条目 `mid=7445 enabled=0`、scope 为空 → hook 类功能默认未激活；未获授权不要改动启用/作用域。
-- **微信代收/卡片模糊**：用户确认无需复刻、不计入范围；移花接木/乖巧/DOL/应用稳定性维护按「需 Xposed」禁用标注。
+- 无代码半成品；已提交功能均红米验证并还原设备。
+- **native `sensorservice` 拦截**：纯 Java LSPosed 不可行（需 Zygisk/native hook），存档 `docs/sensorservice-feasibility.md`；不要做深 hook（防 bootloop）。
+- **情景 DSL**：固定事件枚举 + 自研表达式子集（`core/SceneFacts.kt`），非官方 JS 引擎；parity 🟡。
+- **红米 LSPosed 模块状态**：重装后 `mid=7445 enabled=0`、scope 为空 → hook 类功能默认未激活；未获授权不要改启用/作用域。
+- **微信代收/卡片模糊**：用户确认无需复刻；移花接木/乖巧/DOL/应用稳定性维护按「需 Xposed」禁用标注。
 
 ## 下一步（按顺序）
 1. 从 `docs/thanox-feature-parity.md` 未对齐/🟡 项挑下一项（官方 Activity 列表参考：`CheatRecordViewerActivity` 隐匿记录、`CheatFieldSettingsActivity` 伪装字段设置、`BuildPropActivity`、`LaunchOtherAppDenyActivity/AllowListActivity` 等）→ 改代码 + push → CI → 红米取证 → 更新文档/parity。
