@@ -1,5 +1,7 @@
 package com.tomcat927.thanox.pro.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.foundation.background
@@ -20,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -54,6 +57,7 @@ fun NotifCenterScreen(onBack: () -> Unit) {
     var sel by remember { mutableStateOf("全部") }
     var query by remember { mutableStateOf("") }
     var labels by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var detail by remember { mutableStateOf<NotifLog.NEntry?>(null) }
 
     LaunchedEffect(refreshed) {
         entries = NotifLog.entries(200)
@@ -122,7 +126,7 @@ fun NotifCenterScreen(onBack: () -> Unit) {
         } else {
             LazyColumn(Modifier.fillMaxWidth().weight(1f).padding(top = 6.dp)) {
                 items(shown) { e ->
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp), verticalAlignment = Alignment.Top) {
+                    Row(Modifier.fillMaxWidth().clickable { detail = e }.padding(horizontal = 18.dp, vertical = 6.dp), verticalAlignment = Alignment.Top) {
                         Column(Modifier.weight(1f)) {
                             Text("${df.format(java.util.Date(e.timeMs))}  ·  ${labelOf(e.pkg)}",
                                 fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
@@ -133,6 +137,32 @@ fun NotifCenterScreen(onBack: () -> Unit) {
                 }
             }
         }
+    }
+
+    val d = detail
+    if (d != null) {
+        val df2 = remember { java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault()) }
+        AlertDialog(
+            onDismissRequest = { detail = null },
+            title = { Text("通知详情") },
+            text = {
+                Column {
+                    Text(df2.format(java.util.Date(d.timeMs)), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("${labelOf(d.pkg)}  (${d.pkg})", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(vertical = 4.dp))
+                    Text(d.title, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Text(d.text, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val cm = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    cm.setPrimaryClip(ClipData.newPlainText("notif", "${d.title}: ${d.text}"))
+                    detail = null
+                }) { Text("复制") }
+            },
+            dismissButton = { TextButton(onClick = { detail = null }) { Text("关闭") } }
+        )
     }
 }
 
