@@ -194,6 +194,7 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
     var showPkg by remember { mutableStateOf(Prefs.getBool("app_list_show_pkg", false)) }
     var darkOpen by remember { mutableStateOf(false) }
     var showCurAct by remember { mutableStateOf(Prefs.getBool("show_current_activity", false)) }
+    var showNetStats by remember { mutableStateOf(false) }
     var showHistory by remember { mutableStateOf(false) }
     var showGuide by remember { mutableStateOf(false) }
     var toast by remember { mutableStateOf("") }
@@ -372,6 +373,13 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                 Text("在屏幕顶部悬浮显示系统当前顶层 Activity（pkg/activity）。需悬浮窗权限，读取依赖 root/Shizuku。官方为 system_server 级悬浮，本版为应用悬浮窗降级。",
                     fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = 8.dp))
+                Row(
+                    Modifier.fillMaxWidth().clickable { showNetStats = true }.padding(vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("网络统计", fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+                    Text("›", fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
 
@@ -689,6 +697,10 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
         )
     }
 
+    if (showNetStats) {
+        NetStatsDialog(onClose = { showNetStats = false })
+    }
+
     if (showHistory) {
         AlertDialog(
             onDismissRequest = { showHistory = false },
@@ -708,4 +720,42 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
             dismissButton = { TextButton(onClick = { showHistory = false }) { Text("关闭") } }
         )
     }
+}
+
+private fun fmtBytes(b: Long): String {
+    if (b < 0) return "不可用"
+    val mb = b / 1024.0 / 1024.0
+    val gb = mb / 1024.0
+    return when {
+        gb >= 1 -> String.format(java.util.Locale.US, "%.2f GB", gb)
+        mb >= 1 -> String.format(java.util.Locale.US, "%.1f MB", mb)
+        else -> String.format(java.util.Locale.US, "%.0f KB", b / 1024.0)
+    }
+}
+
+/** 开发者工具「网络统计」(降级)：TrafficStats 设备级/移动网络累计收发；可刷新。官方为按应用实时跟踪。 */
+@Composable
+private fun NetStatsDialog(onClose: () -> Unit) {
+    var tick by remember { mutableStateOf(0) }
+    val rx = remember(tick) { android.net.TrafficStats.getTotalRxBytes() }
+    val tx = remember(tick) { android.net.TrafficStats.getTotalTxBytes() }
+    val mrx = remember(tick) { android.net.TrafficStats.getMobileRxBytes() }
+    val mtx = remember(tick) { android.net.TrafficStats.getMobileTxBytes() }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("网络统计") },
+        text = {
+            Column {
+                Text("总接收：${fmtBytes(rx)}", fontSize = 14.sp)
+                Text("总发送：${fmtBytes(tx)}", fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
+                Text("移动接收：${fmtBytes(mrx)}", fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
+                Text("移动发送：${fmtBytes(mtx)}", fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
+                Text("（自开机累计，设备级；官方为按应用实时流量跟踪的降级实现）",
+                    fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 10.dp))
+            }
+        },
+        confirmButton = { TextButton(onClick = { tick++ }) { Text("刷新") } },
+        dismissButton = { TextButton(onClick = onClose) { Text("关闭") } }
+    )
 }
