@@ -90,7 +90,7 @@ fun LaunchRulesScreen(onBack: () -> Unit) {
                         android.net.Uri.parse("https://tornaco.github.io/Thanox-Docs/zh/guide/launch_other_app.html"))
                         .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
                 } catch (_: Throwable) { }
-            }) { Text("Wiki", fontSize = 14.sp) }
+            }) { Text("指南", fontSize = 14.sp) }
             TextButton(onClick = { input = ""; error = ""; showAdd = true }) { Text("＋", fontSize = 20.sp) }
         }
 
@@ -120,57 +120,30 @@ fun LaunchRulesScreen(onBack: () -> Unit) {
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
         }
 
-        if (rules.isEmpty()) {
-            Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                Text(
-                    "暂无规则。点右上「＋」添加，例如：\n" +
-                        "ALLOW com.tencent.mm com.tencent.qq\n" +
-                        "DENY * com.tencent.mm",
-                    fontSize = 13.sp, color = Color(0xFF9AA0B4)
-                )
-            }
-            return@Column
-        }
-
-        Text("${rules.size} 条规则", fontSize = 12.sp, color = Color(0xFF9AA0B4),
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
+        if (rules.isEmpty()) return@Column
 
         LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
             items(rules) { r ->
-                Card(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        val (chipText, chipBg, chipFg) = when (r.mode) {
-                            LaunchRules.Mode.ALLOW -> Triple("ALLOW", Color(0xFFE3F2E5), Color(0xFF2E7D32))
-                            LaunchRules.Mode.ASK -> Triple("ASK", Color(0xFFFFF3DC), Color(0xFFB26A00))
-                            LaunchRules.Mode.DENY -> Triple("DENY", Color(0xFFFFE6E6), Color(0xFFC62828))
-                        }
-                        Text(
-                            chipText, fontSize = 10.sp, color = chipFg,
-                            modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(chipBg)
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        Text(
-                            "${r.caller} → ${r.target}",
-                            fontSize = 14.sp, fontFamily = FontFamily.Monospace,
-                            maxLines = 2, overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Text(
-                            "删除", fontSize = 13.sp, color = Color(0xFFC62828),
-                            modifier = Modifier.clickable {
-                                scope.launch {
-                                    withContext(Dispatchers.IO) { LaunchRules.remove(r) }
-                                    reload()
-                                    status = "已删除规则"
-                                }
-                            }.padding(8.dp)
-                        )
-                    }
+                    Text(
+                        r.text,
+                        fontSize = 14.sp, fontFamily = FontFamily.Monospace,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        "🗑", fontSize = 16.sp, color = Color(0xFFC62828),
+                        modifier = Modifier.clickable {
+                            scope.launch {
+                                withContext(Dispatchers.IO) { LaunchRules.remove(r) }
+                                reload()
+                                status = "已删除规则"
+                            }
+                        }.padding(8.dp)
+                    )
                 }
             }
         }

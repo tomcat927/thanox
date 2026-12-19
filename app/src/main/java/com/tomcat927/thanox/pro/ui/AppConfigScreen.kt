@@ -342,7 +342,7 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
         ) { showOpenAppDialog = true }
         if (openAppSetting == LaunchRules.SETTING_ALLOW_LISTED) {
             NavRow(
-                "允许列表（$allowListCount 个目标）",
+                "部分允许（$allowListCount 个目标）",
                 "只允许该应用启动白名单内的目标应用（对齐官方 AllowList）"
             ) { showAllowList = true }
         }
@@ -583,7 +583,7 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
         val options = listOf(
             LaunchRules.SETTING_ALLOW to "允许（默认，不限制）",
             LaunchRules.SETTING_ASK to "询问（本版无浮窗 → 阻止并记录，需 Xposed）",
-            LaunchRules.SETTING_ALLOW_LISTED to "允许列表（只放行白名单目标，其余按询问处理）",
+            LaunchRules.SETTING_ALLOW_LISTED to "部分允许（只放行白名单目标，其余按询问处理）",
             LaunchRules.SETTING_IGNORE to "拒绝（阻止该应用启动任何其他应用）"
         )
         AlertDialog(

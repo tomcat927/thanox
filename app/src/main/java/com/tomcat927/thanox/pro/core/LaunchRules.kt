@@ -11,7 +11,7 @@ package com.tomcat927.thanox.pro.core
  *     只有明确配置过的单应用设置能覆盖 ALLOW；DENY 始终优先。
  *
  * 二、单应用设置（`openapp_modes`，每行 `caller|int`，对齐 LaunchOtherAppPkgSetting）：
- *   - ALLOW=0（允许，默认，不落盘）、ASK=1（询问）、ALLOW_LISTED=2（允许列表）、IGNORE=-1（忽略=阻止）
+ *   - ALLOW=0（允许，默认，不落盘）、ASK=1（询问）、ALLOW_LISTED=2（部分允许）、IGNORE=-1（拒绝=阻止）
  *
  * 三、单应用允许列表（`openapp_allowlist`，每行 `caller|target`）：
  *   - ALLOW_LISTED 模式下只放行白名单目标，其余目标按 ASK 处理。
@@ -161,15 +161,15 @@ object LaunchRules {
     fun settingLabel(setting: Int): String = when (setting) {
         SETTING_IGNORE -> "拒绝（阻止）"
         SETTING_ASK -> "询问（阻止并记录）"
-        SETTING_ALLOW_LISTED -> "允许列表"
+        SETTING_ALLOW_LISTED -> "部分允许"
         else -> "允许"
     }
 
-    /** 列表里显示的短标签（对齐官方 launch_other_app_options_*：允许/询问/拒绝/允许列表）。 */
+    /** 列表里显示的短标签（对齐官方 launch_other_app_options_*：允许/询问/拒绝/部分允许）。 */
     fun shortLabel(setting: Int): String = when (setting) {
         SETTING_IGNORE -> "拒绝"
         SETTING_ASK -> "询问"
-        SETTING_ALLOW_LISTED -> "允许列表"
+        SETTING_ALLOW_LISTED -> "部分允许"
         else -> "允许"
     }
 
@@ -178,7 +178,8 @@ object LaunchRules {
     private const val FILE_ENABLED = "/data/system/thanox/openapp_enabled"
 
     /** 总开关：关闭时 hook 完全不介入（官方 switchBarConfig.isChecked）。 */
-    fun enabled(): Boolean = Prefs.getBool(KEY_ENABLED, false)
+    fun enabled(): Boolean = Prefs.getBool(KEY_ENABLED, false) ||
+        try { java.io.File(FILE_ENABLED).exists() } catch (_: Throwable) { false }
 
     fun setEnabled(on: Boolean) {
         Prefs.putBool(KEY_ENABLED, on)

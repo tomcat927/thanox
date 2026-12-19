@@ -59,6 +59,8 @@ fun OpenOtherAppScreen(onBack: () -> Unit) {
     var modes by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
     var enabled by remember { mutableStateOf(false) }
     var dialogPkg by remember { mutableStateOf<String?>(null) }
+    var allowCaller by remember { mutableStateOf<String?>(null) }
+    var allowLabel by remember { mutableStateOf("") }
     var showRules by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -79,6 +81,11 @@ fun OpenOtherAppScreen(onBack: () -> Unit) {
 
     if (showRules) {
         LaunchRulesScreen(onBack = { showRules = false })
+        return
+    }
+    val ac = allowCaller
+    if (ac != null) {
+        LaunchAllowListScreen(ac, allowLabel, onBack = { allowCaller = null })
         return
     }
 
@@ -120,8 +127,29 @@ fun OpenOtherAppScreen(onBack: () -> Unit) {
                     }
                 )
             }
-            Text("点右侧状态切换「允许 / 询问 / 允许列表 / 拒绝」。询问与拒绝在无浮窗时=阻止并记录（需 Xposed 模块生效）。",
+            Text("点右侧状态切换「允许 / 询问 / 部分允许 / 拒绝」。询问与拒绝在无浮窗时=阻止并记录（需 Xposed 模块生效）。",
                 fontSize = 12.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
+            // 批量操作（对齐官方 module_ops_mode_allow_all / ask_all / ignore_all）
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = {
+                    scope.launch {
+                        withContext(Dispatchers.IO) { LaunchRules.setSettingBatch(shown.map { it.pkg }, LaunchRules.SETTING_ALLOW) }
+                        modes = withContext(Dispatchers.IO) { LaunchRules.modes() }
+                    }
+                }) { Text("全部 始终允许", fontSize = 13.sp) }
+                TextButton(onClick = {
+                    scope.launch {
+                        withContext(Dispatchers.IO) { LaunchRules.setSettingBatch(shown.map { it.pkg }, LaunchRules.SETTING_ASK); LaunchRules.syncAskFile() }
+                        modes = withContext(Dispatchers.IO) { LaunchRules.modes() }
+                    }
+                }) { Text("全部 询问", fontSize = 13.sp) }
+                TextButton(onClick = {
+                    scope.launch {
+                        withContext(Dispatchers.IO) { LaunchRules.setSettingBatch(shown.map { it.pkg }, LaunchRules.SETTING_IGNORE); LaunchRules.syncAskFile() }
+                        modes = withContext(Dispatchers.IO) { LaunchRules.modes() }
+                    }
+                }) { Text("全部 拒绝", fontSize = 13.sp) }
+            }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(onClick = { typeFilter = "三方" }) {
@@ -171,10 +199,10 @@ fun OpenOtherAppScreen(onBack: () -> Unit) {
     if (dp != null) {
         val cur = modes[dp] ?: LaunchRules.SETTING_ALLOW
         val options = listOf(
-            LaunchRules.SETTING_ALLOW to "允许（默认）",
-            LaunchRules.SETTING_ASK to "询问（无浮窗 → 阻止并记录）",
-            LaunchRules.SETTING_ALLOW_LISTED to "允许列表（只放行白名单目标）",
-            LaunchRules.SETTING_IGNORE to "拒绝（阻止该应用启动其他应用）"
+            LaunchRules.SETTING_ALLOW to "允许",
+            LaunchRules.SETTING_ASK to "询问",
+            LaunchRules.SETTING_IGNORE to "拒绝",
+            LaunchRules.SETTING_ALLOW_LISTED to "部分允许"
         )
         AlertDialog(
             onDismissRequest = { dialogPkg = null },
@@ -187,18 +215,38 @@ fun OpenOtherAppScreen(onBack: () -> Unit) {
                         Row(
                             Modifier.fillMaxWidth().clickable {
                                 dialogPkg = null
+                                if (v == LaunchRules.SETTING_ALLOW_LISTED) {
+                                    allowLabel = apps.firstOrNull { it.pkg == dp }?.label ?: dp
+                                }
                                 scope.launch {
                                     withContext(Dispatchers.IO) {
                                         LaunchRules.setSetting(dp, v)
                                         LaunchRules.syncAskFile()
                                     }
                                     modes = withContext(Dispatchers.IO) { LaunchRules.modes() }
+                                    if (v == LaunchRules.SETTING_ALLOW_LISTED) allowCaller = dp
                                 }
                             }.padding(vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             RadioButton(selected = cur == v, onClick = null)
                             Spacer(Modifier.size(8.dp))
+                            Text(
+                                when (v) {
+                                    LaunchRules.SETTING_ALLOW -> "✓"
+                                    LaunchRules.SETTING_ASK -> "?"
+                                    LaunchRules.SETTING_IGNORE -> "⊘"
+                                    else -> "✓"
+                                },
+                                fontSize = 14.sp,
+                                color = when (v) {
+                                    LaunchRules.SETTING_ALLOW -> Color(0xFF2E7D32)
+                                    LaunchRules.SETTING_ASK -> Color(0xFFB26A00)
+                                    LaunchRules.SETTING_IGNORE -> Color(0xFFC62828)
+                                    else -> Color(0xFF7CC47F)
+                                }
+                            )
+                            Spacer(Modifier.size(6.dp))
                             Text(title, fontSize = 14.sp)
                         }
                     }
