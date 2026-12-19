@@ -156,7 +156,7 @@ fun NotifCenterScreen(onBack: () -> Unit) {
                 items(stat) { s ->
                     val p = s.key
                     val c = s.value
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp)) {
+                    Column(Modifier.fillMaxWidth().clickable { sel = p; byStats = false }.padding(horizontal = 18.dp, vertical = 8.dp)) {
                         Text("${labelOf(p)}    $c", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
                         Spacer(Modifier.height(4.dp))
                         Box(Modifier.fillMaxWidth().height(6.dp)
