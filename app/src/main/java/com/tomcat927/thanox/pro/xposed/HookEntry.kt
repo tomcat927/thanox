@@ -294,16 +294,30 @@ object ProcStartObserver {
 object WakelockBlockHook {
     private val cnt = java.util.concurrent.atomic.AtomicInteger(0)
     @Volatile private var lastRead = 0L
-    @Volatile private var set: Set<String> = emptySet()
+    @Volatile private var set: Set<String> = emptySet()      // 包级：整包拦截
+    @Volatile private var tags: Set<String> = emptySet()     // tag 级：pkg#tag
+    @Volatile private var enabled = true
 
     private fun refresh() {
         val now = SystemClock.elapsedRealtime()
         if (now - lastRead > 3000) {
             lastRead = now
-            set = try {
+            try {
+                val ef = java.io.File("/data/system/thanox/wakelock_enabled")
+                enabled = !(ef.exists() && ef.canRead() && ef.readText().trim() == "0")
+            } catch (_: Throwable) {
+                enabled = true
+            }
+            try {
                 val f = java.io.File("/data/system/thanox/wakelock_block")
-                if (f.exists() && f.canRead()) f.readLines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.toSet() else emptySet()
-            } catch (_: Throwable) { emptySet() }
+                val lines = if (f.exists() && f.canRead()) f.readLines().map { it.trim() }
+                    .filter { it.isNotEmpty() && !it.startsWith("#") } else emptyList()
+                // 兼容：pkg（整包）/ pkg#tag（精确）/ 官方导入 pkg-tag（视为整包）
+                set = lines.filter { !it.contains("#") }.map { it.substringBefore("-") }.toHashSet()
+                tags = lines.filter { it.contains("#") }.toHashSet()
+            } catch (_: Throwable) {
+                set = emptySet(); tags = emptySet()
+            }
         }
     }
 
@@ -312,15 +326,17 @@ object WakelockBlockHook {
             override fun beforeHookedMethod(param: MethodHookParam) {
                 try {
                     refresh()
+                    if (!enabled) return
                     val pkgRe = Regex("^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z0-9_]+)+$")
                     var pkg = param.args.filterIsInstance<String>()
                         .firstOrNull { pkgRe.matches(it) && !it.contains("*") }
                     val tag = runCatching { param.args.getOrNull(2) as? String }.getOrNull() ?: ""
                     val n = cnt.incrementAndGet()
+                    val blocked = pkg != null && (set.contains(pkg) || tags.contains("$pkg#$tag"))
                     if (n <= 30 && pkg != null) {
-                        XposedBridge.log("[Thanox] wake-check: pkg=$pkg tag=$tag block=${set.contains(pkg)}")
+                        XposedBridge.log("[Thanox] wake-check: pkg=$pkg tag=$tag block=$blocked enabled=$enabled")
                     }
-                    if (pkg != null && set.contains(pkg)) {
+                    if (pkg != null && blocked) {
                         var ok = false
                         runCatching { param.setResult(null); ok = true }
                         XposedBridge.log("[Thanox] blocked wakelock: $pkg tag=$tag setResult=$ok")

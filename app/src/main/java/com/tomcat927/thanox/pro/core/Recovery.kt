@@ -34,10 +34,11 @@ object Recovery {
             n++
         }
 
-        // 3) 清空本应用写入的拦截/隐藏名单（恢复组件/后台限制）
+        // 3) 清空本应用写入的拦截/隐藏名单（恢复组件/后台限制）；唤醒锁总开关同步复位
         for (f in listFiles) {
             runCatching { Shell.runSu(": > /data/system/thanox/$f 2>/dev/null; chmod 644 /data/system/thanox/$f 2>/dev/null") }
         }
+        runCatching { Shell.runSu("mkdir -p /data/system/thanox; echo 1 > /data/system/thanox/wakelock_enabled; chmod 644 /data/system/thanox/wakelock_enabled") }
         return n
     }
 }

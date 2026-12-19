@@ -60,11 +60,16 @@ object OfficialImport {
         val start = pkgs(file("start_blocking_pkgs.xml")) - prot
         if (start.isNotEmpty()) { Rules.setBootBlocked(start); sb.append("自启拦截 ${start.size}；") }
 
+        // 官方「blocked_wakelocks」条目形如 `pkg-tag`（含 tag）或 `pkg`；保留 tag 细粒度
         val wl = file("blocked_wakelocks.xml").mapNotNull {
             val p = it.substringBefore("-")
-            if (pkgRe.matches(p)) p else null
+            if (!pkgRe.matches(p)) return@mapNotNull null
+            if (it.contains("-")) "$p#${it.substringAfter("-")}" else p
         }.toSet() - prot
-        if (wl.isNotEmpty()) { Rules.setFileList("/data/system/thanox/wakelock_block", wl); sb.append("唤醒锁 ${wl.size}；") }
+        if (wl.isNotEmpty()) {
+            Rules.setFileList("/data/system/thanox/wakelock_block", wl)
+            sb.append("唤醒锁 ${wl.size}；")
+        }
 
         val perm = pkgs(file("op_reminding_pkgs.xml")) - prot
         if (perm.isNotEmpty()) { Rules.setFileList("/data/system/thanox/perm_notify", perm); sb.append("权限提醒 ${perm.size}；") }
@@ -103,6 +108,7 @@ object OfficialImport {
             Features.setEnabled("后台启动", b("PREF_START_BLOCKER_ENABLED", true))
             Features.setEnabled("后台运行限制", b("PREF_BG_RESTRICT_ENABLED", true))
             Features.setEnabled("唤醒锁拦截", b("PREF_WAKELOCK_BLOCKER_ENABLED", true))
+            WakeLocks.setEnabled(b("PREF_WAKELOCK_BLOCKER_ENABLED", true))
             sb.append("设置同步；")
         }
 
