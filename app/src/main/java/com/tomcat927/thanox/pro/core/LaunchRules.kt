@@ -147,15 +147,20 @@ object LaunchRules {
         if (setting != SETTING_ALLOW_LISTED) allowListClear(caller)
     }
 
-    /** 批量设置（对齐官方「全部允许/全部询问/全部拒绝」批量操作）。 */
+    /** 批量设置（对齐官方「全部 始终允许/全部 询问/全部 拒绝」批量操作）。 */
     fun setSettingBatch(callers: Collection<String>, setting: Int) {
         if (callers.isEmpty()) return
         val m = modes().toMutableMap()
         for (c in callers) {
             if (setting == SETTING_ALLOW) m.remove(c) else m[c] = setting
-            if (setting != SETTING_ALLOW_LISTED) allowListClear(c)
         }
         writeLines(FILE_MODES, m.map { (c, v) -> "$c|$v" })
+        if (setting != SETTING_ALLOW_LISTED) {
+            val all = allowLists().toMutableMap()
+            var changed = false
+            for (c in callers) if (all.remove(c) != null) changed = true
+            if (changed) saveAllowLists(all)
+        }
     }
 
     fun settingLabel(setting: Int): String = when (setting) {
