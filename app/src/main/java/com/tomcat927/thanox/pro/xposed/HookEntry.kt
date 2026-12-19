@@ -945,6 +945,14 @@ object SensorBlockHook {
                             param.setResult(false)
                             XposedBridge.log("[Thanox] blocked sensor: $pkg method=$name")
                         }
+                        name == "requestTriggerSensor" -> {
+                            param.setResult(false)
+                            XposedBridge.log("[Thanox] blocked sensor: $pkg method=$name")
+                        }
+                        name == "createSensorEventQueue" || name == "createDirectChannel" -> {
+                            param.setResult(null)
+                            XposedBridge.log("[Thanox] blocked sensor: $pkg method=$name")
+                        }
                         name == "getDefaultSensor" -> {
                             param.setResult(null)
                             XposedBridge.log("[Thanox] blocked sensor: $pkg method=$name")
@@ -959,11 +967,19 @@ object SensorBlockHook {
             }
         }
         try {
-            val sm = XposedHelpers.findClass("android.hardware.SystemSensorManager", cl)
-            for (m in arrayOf("registerListenerImpl", "registerListener", "getDefaultSensor", "getSensorList", "getFullSensorList")) {
-                XposedBridge.hookAllMethods(sm, m, cb)
+            var installedAny = false
+            for (clsName in arrayOf("android.hardware.SystemSensorManager", "android.hardware.SensorManager")) {
+                val sm = runCatching { XposedHelpers.findClass(clsName, cl) }.getOrNull() ?: continue
+                for (m in arrayOf(
+                    "registerListenerImpl", "registerListener",
+                    "requestTriggerSensor", "createSensorEventQueue", "createDirectChannel",
+                    "getDefaultSensor", "getSensorList", "getFullSensorList"
+                )) {
+                    runCatching { XposedBridge.hookAllMethods(sm, m, cb) }
+                }
+                installedAny = true
             }
-            XposedBridge.log("[Thanox] SensorBlockHook installed for $pkg")
+            XposedBridge.log("[Thanox] SensorBlockHook installed for $pkg (any=$installedAny)")
         } catch (t: Throwable) {
             XposedBridge.log(t)
         }
