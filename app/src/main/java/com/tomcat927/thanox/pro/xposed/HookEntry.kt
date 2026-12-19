@@ -45,23 +45,78 @@ class HookEntry : IXposedHookLoadPackage {
 }
 
 /**
- * 打开其他应用「询问/允许」：名单(/data/system/thanox/openapp_ask)内的应用发起跨应用 Activity 启动时拦截并记录。
- * 名单为空 = no-op（默认，避免误拦/开机风险）。说明：本版无浮窗“询问”UI，询问=直接阻止并记录（降级）。
+ * 打开其他应用：跨应用 Activity 启动控制（对齐官方 ActivityStackSupervisor 的
+ * `addLaunchOtherAppRule` / `setLaunchOtherAppSetting`）。
+ *
+ * 判定顺序（与 App 侧 core/LaunchRules 保持一致）：
+ *  1. 规则文件 `/data/system/thanox/openapp_rules`（`MODE 启动者 目标`，`*` 通配）：
+ *     DENY 优先 → ASK → ALLOW；同优先级越具体越优先。
+ *  2. 级联查询模式（`/data/system/thanox/openapp_rules_cascade` 存在）+ ALLOW 命中时，
+ *     再查单应用「询问」名单 `/data/system/thanox/openapp_ask`，命中则降级为 ASK。
+ *  3. 无规则命中时，单应用「询问」名单命中 → ASK。
+ * ASK 在本版按「阻止并记录」呈现（无系统级悬浮询问窗，README 已声明该降级）。
+ * 名单/规则为空 = no-op（默认放行，避免误拦/开机风险）。
  */
 object OpenAppAskHook {
     @Volatile private var lastRead = 0L
     @Volatile private var askSet: Set<String> = emptySet()
+    @Volatile private var rules: List<Rule> = emptyList()
+    @Volatile private var cascade = false
     private val pkgRe = Regex("^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z0-9_]+)+$")
+
+    private const val MODE_ALLOW = 0
+    private const val MODE_ASK = 1
+    private const val MODE_DENY = -1
+
+    /** 解析后的一行规则（hook 侧轻量版，避免依赖 App 代码）。 */
+    private class Rule(val mode: Int, val caller: String, val target: String) {
+        val specificity: Int
+            get() = (if (caller == "*") 0 else 1) + (if (target == "*") 0 else 1)
+        fun matches(c: String, t: String) =
+            (caller == "*" || caller == c) && (target == "*" || target == t)
+    }
+
+    private fun readLines(path: String): List<String> = try {
+        val f = java.io.File(path)
+        if (f.exists() && f.canRead()) f.readLines() else emptyList()
+    } catch (_: Throwable) { emptyList() }
 
     private fun refresh() {
         val now = SystemClock.elapsedRealtime()
         if (now - lastRead > 3000) {
             lastRead = now
-            askSet = try {
-                val f = java.io.File("/data/system/thanox/openapp_ask")
-                if (f.exists() && f.canRead()) f.readLines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.toSet() else emptySet()
-            } catch (_: Throwable) { emptySet() }
+            askSet = readLines("/data/system/thanox/openapp_ask")
+                .map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.toSet()
+            rules = readLines("/data/system/thanox/openapp_rules").mapNotNull { line ->
+                val p = line.trim().split(Regex("\\s+"))
+                if (p.size < 3) return@mapNotNull null
+                val mode = when (p[0].uppercase()) {
+                    "ALLOW" -> MODE_ALLOW
+                    "ASK" -> MODE_ASK
+                    "DENY" -> MODE_DENY
+                    else -> return@mapNotNull null
+                }
+                Rule(mode, p[1], p[2])
+            }
+            cascade = java.io.File("/data/system/thanox/openapp_rules_cascade").exists()
         }
+    }
+
+    /** 返回命中模式；null = 放行。 */
+    private fun decide(caller: String, target: String): Int? {
+        val hits = rules.filter { it.matches(caller, target) }
+        val deny = hits.filter { it.mode == MODE_DENY }.maxByOrNull { it.specificity }
+        if (deny != null) return MODE_DENY
+        val ask = hits.filter { it.mode == MODE_ASK }.maxByOrNull { it.specificity }
+        val allow = hits.filter { it.mode == MODE_ALLOW }.maxByOrNull { it.specificity }
+        val perApp = askSet.contains(caller)
+        if (allow != null) {
+            if (cascade && perApp) return MODE_ASK
+            if (ask != null && ask.specificity >= allow.specificity) return MODE_ASK
+            return MODE_ALLOW
+        }
+        if (ask != null) return MODE_ASK
+        return if (perApp) MODE_ASK else null
     }
 
     private fun targetOf(intent: android.content.Intent): String? = try {
@@ -73,15 +128,18 @@ object OpenAppAskHook {
             override fun beforeHookedMethod(param: MethodHookParam) {
                 try {
                     refresh()
-                    if (askSet.isEmpty()) return
+                    if (askSet.isEmpty() && rules.isEmpty()) return
                     val intent = param.args.filterIsInstance<android.content.Intent>().firstOrNull() ?: return
                     val target = targetOf(intent) ?: return
                     val caller = param.args.filterIsInstance<String>()
                         .firstOrNull { pkgRe.matches(it) && it != target && it != "android" } ?: return
-                    if (askSet.contains(caller) && target != caller) {
-                        param.setResult(null)
-                        XposedBridge.log("[Thanox] blocked openapp-ask: $caller -> $target")
-                    }
+                    if (target == caller) return
+                    val mode = decide(caller, target) ?: return
+                    if (mode == MODE_ALLOW) return
+                    // ASK 无浮窗可弹 → 与 DENY 一样同步阻止，并记录
+                    param.setResult(null)
+                    val tag = if (mode == MODE_DENY) "deny" else "ask"
+                    XposedBridge.log("[Thanox] blocked openapp-$tag: $caller -> $target")
                 } catch (_: Throwable) {
                 }
             }

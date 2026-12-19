@@ -53,6 +53,7 @@ fun OpenOtherAppScreen(onBack: () -> Unit) {
     var showSearch by remember { mutableStateOf(false) }
     var typeFilter by remember { mutableStateOf("三方") }
     var ask by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var showRules by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(showSearch) {
@@ -76,6 +77,11 @@ fun OpenOtherAppScreen(onBack: () -> Unit) {
         }
     }
 
+    if (showRules) {
+        LaunchRulesScreen(onBack = { showRules = false })
+        return
+    }
+
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = { if (showSearch) { showSearch = false; query = "" } else onBack() }) { Text("←", fontSize = 22.sp) }
@@ -90,6 +96,7 @@ fun OpenOtherAppScreen(onBack: () -> Unit) {
                 Text("打开其他应用", fontSize = 20.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 6.dp))
                 Spacer(Modifier.weight(1f))
                 TextButton(onClick = { showSearch = true }) { Text("🔍", fontSize = 18.sp) }
+                TextButton(onClick = { showRules = true }) { Text("规则", fontSize = 14.sp) }
             }
         }
         if (!showSearch) {
