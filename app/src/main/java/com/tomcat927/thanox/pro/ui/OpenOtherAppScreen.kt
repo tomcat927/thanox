@@ -159,7 +159,9 @@ fun OpenOtherAppScreen(onBack: () -> Unit) {
             title = { Text(apps.firstOrNull { it.pkg == dp }?.label ?: dp) },
             text = {
                 Column {
-                    options.forEach { (v, title) ->
+                    options.forEach { option ->
+                        val v: Int = option.first
+                        val title: String = option.second
                         Row(
                             Modifier.fillMaxWidth().clickable {
                                 dialogPkg = null

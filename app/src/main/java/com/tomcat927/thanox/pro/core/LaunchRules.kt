@@ -168,6 +168,16 @@ object LaunchRules {
         f.lineSequence().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.toSet()
     } catch (_: Throwable) { emptySet() }
 
+    /**
+     * 把当前「询问」名单同步到 `/data/system/thanox/openapp_ask`。
+     * 该文件是早期格式（每行一个包名），hook 侧仍作为兼容来源读取；
+     * 权威数据是 [FILE_MODES]，此函数保证两处一致。
+     */
+    fun syncAskFile() {
+        val asks = modes().filterValues { it == SETTING_ASK }.keys + Prefs.ask()
+        writeLines(FILE_ASK_LEGACY, asks.toList())
+    }
+
     // ---------------- 单应用允许列表 ----------------
 
     fun allowLists(): Map<String, Set<String>> =

@@ -591,7 +591,9 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
             title = { Text("打开其他应用") },
             text = {
                 Column {
-                    options.forEach { (value, title) ->
+                    options.forEach { option ->
+                        val value: Int = option.first
+                        val title: String = option.second
                         Row(
                             Modifier.fillMaxWidth().clickable {
                                 showOpenAppDialog = false
