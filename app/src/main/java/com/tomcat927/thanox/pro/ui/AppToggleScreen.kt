@@ -88,6 +88,7 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
     var showRecords by remember { mutableStateOf(false) }
     var recordPkg by remember { mutableStateOf<String?>(null) }
     var showCleanSettings by remember { mutableStateOf(false) }
+    var showChart by remember { mutableStateOf(false) }
     var typeFilter by remember { mutableStateOf(if (mode == "protect") "全部" else "三方") }
     var sortBy by remember { mutableStateOf("默认") }
     val focusRequester = remember { FocusRequester() }
@@ -151,6 +152,18 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
         return
     }
 
+    // 图表：点扇区/图例→该应用详细记录；点中心→全部记录（对齐官方 ComposeStartChartActivity）
+    if (showChart) {
+        StartChartScreen(
+            onBack = { showChart = false },
+            onDetail = { pkg ->
+                showChart = false
+                recordPkg = pkg
+                showRecords = true
+            })
+        return
+    }
+
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         // 顶栏（搜索态：搜索框直接在顶栏内，对齐官方 AioAppList）
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -174,6 +187,7 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
                     TextButton(onClick = { onOpenSettings() }) { Text("⚙ 设置", fontSize = 14.sp) }
                 }
                 if (mode == "boot") {
+                    TextButton(onClick = { showChart = true }) { Text("📊", fontSize = 16.sp) }
                     TextButton(onClick = { showRecords = true }) { Text("查看详细记录", fontSize = 14.sp) }
                 }
                 if (mode == "clean") {

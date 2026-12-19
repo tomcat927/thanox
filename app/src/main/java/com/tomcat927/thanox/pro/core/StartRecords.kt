@@ -65,4 +65,36 @@ object StartRecords {
     fun clear() {
         Shell.exec(": > $FILE_LOG; chmod 644 $FILE_LOG")
     }
+
+    /** 按分类统计各应用启动次数（对齐官方 StartChartViewModel：允许/阻止/合并，排除 android 与 systemui）。 */
+    fun counts(allow: Boolean, blocked: Boolean): List<Pair<String, Int>> {
+        if (!allow && !blocked) return emptyList()
+        val map = HashMap<String, Int>()
+        for (r in all(limit = 5000)) {
+            if (r.pkg == "android" || r.pkg == "com.android.systemui") continue
+            if (r.allowed && !allow) continue
+            if (!r.allowed && !blocked) continue
+            map[r.pkg] = (map[r.pkg] ?: 0) + 1
+        }
+        return map.entries.sortedByDescending { it.value }.map { it.key to it.value }
+    }
+
+    /**
+     * 只清空某一分类（对齐官方 resetStartRecordsAllowed/Blocked）：
+     * keepResults 为要保留的 result 集合（"allow"/"block"），其余行删除。
+     */
+    fun clearOf(keepResults: Set<String>) {
+        if (keepResults.isEmpty()) { clear(); return }
+        val out = try { Shell.exec("cat $FILE_LOG 2>/dev/null") } catch (_: Throwable) { "" }
+        val kept = out.lineSequence().map { it.trim() }
+            .filter { it.isNotEmpty() && it.count { c -> c == '|' } >= 4 }
+            .filter { it.split("|")[1] in keepResults }
+            .toList()
+        if (kept.isEmpty()) { clear(); return }
+        val text = kept.joinToString("\n") + "\n"
+        val b64 = android.util.Base64.encodeToString(
+            text.toByteArray(Charsets.UTF_8), android.util.Base64.NO_WRAP
+        )
+        Shell.exec("echo '$b64' | base64 -d > $FILE_LOG; chmod 644 $FILE_LOG")
+    }
 }
