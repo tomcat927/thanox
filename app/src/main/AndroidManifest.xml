@@ -46,6 +46,10 @@
         </service>
 
         <service
+            android:name=".core.CurrentActivityOverlayService"
+            android:exported="false" />
+
+        <service
             android:name=".core.WeChatCollectorService"
             android:exported="true"
             android:label="Thanox 微信代收"

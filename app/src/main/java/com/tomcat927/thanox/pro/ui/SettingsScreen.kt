@@ -193,6 +193,7 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
     var showVer by remember { mutableStateOf(Prefs.getBool("app_list_show_version", false)) }
     var showPkg by remember { mutableStateOf(Prefs.getBool("app_list_show_pkg", false)) }
     var darkOpen by remember { mutableStateOf(false) }
+    var showCurAct by remember { mutableStateOf(Prefs.getBool("show_current_activity", false)) }
     var showHistory by remember { mutableStateOf(false) }
     var showGuide by remember { mutableStateOf(false) }
     var toast by remember { mutableStateOf("") }
@@ -344,6 +345,33 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                 SwitchRow("动态取色 (Material You)", ThemeMode.dynamicColor, enabled = dynSupported) { v ->
                     ThemeMode.setDynamic(v); Stats.log("界面 动态取色 -> $v")
                 }
+            }
+        }
+
+        // ===== 开发者工具 =====
+        SectionHeader("开发者工具")
+        Card {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)) {
+                SwitchRow("显示当前活动", showCurAct) { v ->
+                    showCurAct = v
+                    Prefs.putBool("show_current_activity", v)
+                    if (v) {
+                        if (!android.provider.Settings.canDrawOverlays(ctx)) {
+                            try {
+                                com.tomcat927.thanox.pro.core.Shell.execPriv(
+                                    "appops set ${ctx.packageName} SYSTEM_ALERT_WINDOW allow"
+                                )
+                            } catch (_: Throwable) {}
+                        }
+                        com.tomcat927.thanox.pro.core.CurrentActivityOverlayService.start(ctx)
+                    } else {
+                        com.tomcat927.thanox.pro.core.CurrentActivityOverlayService.stop(ctx)
+                    }
+                    Stats.log("开发者工具 显示当前活动 -> $v")
+                }
+                Text("在屏幕顶部悬浮显示系统当前顶层 Activity（pkg/activity）。需悬浮窗权限，读取依赖 root/Shizuku。官方为 system_server 级悬浮，本版为应用悬浮窗降级。",
+                    fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 8.dp))
             }
         }
 

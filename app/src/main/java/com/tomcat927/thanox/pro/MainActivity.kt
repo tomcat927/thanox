@@ -41,6 +41,9 @@ class MainActivity : ComponentActivity() {
                 )
             } catch (_: Throwable) {}
         }
+        if (Prefs.getBool(com.tomcat927.thanox.pro.core.CurrentActivityOverlayService.PREF_KEY, false)) {
+            com.tomcat927.thanox.pro.core.CurrentActivityOverlayService.start(this)
+        }
         if (intent?.getBooleanExtra("install_update", false) == true) {
             val f = UpdateDownloadManager.canonicalApk(this)
             if (f.exists()) UpdateManager.installUpdate(this, f)
