@@ -113,7 +113,7 @@
 | 设置·通用(功能开关/尽力省电/应用稳定性维护/全局白名单/恢复工具/反馈) | SettingsScreen | ✅ | 除「应用稳定性维护」(Xposed，README 口径禁用+标注)外全部实现；全局白名单真开关；与官方逐行核对(2026-12-13)一致 |
 | 设置·策略(启用自动配置/显示通知/模板设置/配置模板) | SettingsScreen | ✅(最小可用) | 启用自动配置=真开关(KEY_AUTO_CONFIG)；显示通知=真开关；模板设置/配置模板=选择 5 预设(无限制/后台白名单/后台限制/强力限制/冻结)；新装 App 经 CleanupService 运行时收 PACKAGE_ADDED→`Rules.applyTemplate` 套白名单/任务清理/冻结/后台限制+可选通知；真机验证：policy=allow_bg 时装 dev.izumi.appopsnext→allow_pkgs 含该包+RUN_IN_BACKGROUND=allow+日志「自动配置模板」(2026-12-13)；官方为完整模板规则编辑器，本版为预设策略最小可用 |
 | 设置·开发者(显示当前活动/流量详情/新版权限管理/TestNewHome/导出日志) | SettingsScreen | ✅ | 显示当前活动(弹窗)/流量详情(跳系统)/导出日志(SAF) 实现；新版权限管理·TestNewHome 为官方开发者项(README 口径禁用+标注)；与官方逐行核对(2026-12-13)一致 |
-| 设置·关于(应用信息/群组/开放源代码许可) | SettingsScreen | ✅ | 应用信息+**群组(新增,跳 GitHub Discussions)**+许可弹窗+GitHub 仓库；真机控件树核对「群组」行出现(2026-12-13) |
+| 设置·关于(应用信息/群组/开放源代码许可) | SettingsScreen | ✅ | 应用信息+**群组(新增,跳 GitHub Discussions)**+许可弹窗+GitHub 仓库；真机控件树核对「群组」行出现(2026-12-13)；**再补「反馈建议(跳 GitHub Issues)」「复制诊断信息(版本/包名/机型/Android)」**(2026-12-19 红米渲染核对；官方 RSS/Telegram/Email 作者专属渠道，复刻版以 GitHub Issues+诊断信息 等价替代) |
 | 权限管理(PermNotify) | PermissionScreen | ✅ | 记录开关+日志 |
 | 通知亮屏(按应用)/记录器 | AppToggleScreen(notifwake)/**NotifCenterScreen(通知记录)** | ✅ | 通知亮屏名单写文件；**记录器升级为「通知记录」页**：读 NotifLog(全量通知)按应用筛选/计数/搜索/清空(`NotifLog.clear`)，红米 UI 取证(全部3/微信1/QQ1/Shell1、筛选、清空)；原 logger 白名单页弃用。**真实通知采集端到端已打通**(红米: framework 重启+PM就绪后 allow→监听 live 连接→真实通知被记录并在页面按应用筛选展示)。注:反复 force-stop 会致 NMS 僵尸绑定,复现需先 disallow 再重启 framework、待 PM 就绪后 allow；**细节：点击条目→全文弹窗(时间/应用/标题/全文)+复制**(红米实测 200 条、首条详情弹窗)；**按时间分组**(今天/昨天/日期 标题+条数，红米实测「今天 · 200 条」)；**按应用统计视图**(时间线/统计切换，按应用计数+占比条，红米实测 Clash197/AdHammer2/android1)；**导出/分享**(全部记录拼文本→复制剪贴板+系统分享选择器，红米实测分享面板弹出+文本预览) |
 | 微信代收/卡片模糊 | 说明页/降级监听 | 排除 | README 排除（用户确认） |
