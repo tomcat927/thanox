@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -58,6 +59,7 @@ fun NotifCenterScreen(onBack: () -> Unit) {
     var query by remember { mutableStateOf("") }
     var labels by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var detail by remember { mutableStateOf<NotifLog.NEntry?>(null) }
+    var byStats by remember { mutableStateOf(false) }
 
     LaunchedEffect(refreshed) {
         entries = NotifLog.entries(200)
@@ -118,7 +120,33 @@ fun NotifCenterScreen(onBack: () -> Unit) {
             }
         }
 
-        if (shown.isEmpty()) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            SrcChip("时间线", !byStats) { byStats = false }
+            SrcChip("统计", byStats) { byStats = true }
+        }
+
+        if (byStats) {
+            val stat = entries.groupingBy { it.pkg }.eachCount().entries.sortedByDescending { it.value }
+            val maxCount = (stat.firstOrNull()?.value ?: 1).coerceAtLeast(1)
+            LazyColumn(Modifier.fillMaxWidth().weight(1f).padding(top = 6.dp)) {
+                items(stat) { s ->
+                    val p = s.key
+                    val c = s.value
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp)) {
+                        Text("${labelOf(p)}    $c", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
+                        Spacer(Modifier.height(4.dp))
+                        Box(Modifier.fillMaxWidth().height(6.dp)
+                            .clip(RoundedCornerShape(3.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
+                            Box(Modifier.fillMaxWidth((c.toFloat() / maxCount)).height(6.dp)
+                                .clip(RoundedCornerShape(3.dp)).background(MaterialTheme.colorScheme.primary))
+                        }
+                    }
+                }
+            }
+        } else if (shown.isEmpty()) {
             Text(
                 if (entries.isEmpty()) "暂无记录。请先「开启通知使用权」，之后各应用通知会出现在这里。" else "无匹配记录。",
                 fontSize = 12.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(16.dp)
