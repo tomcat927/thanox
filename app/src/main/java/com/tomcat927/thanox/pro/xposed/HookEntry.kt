@@ -759,6 +759,40 @@ object JobBlockHook {
 }
 
 /**
+ * 隐私伪装记录（对齐官方 PrivacyCheatRecord / CheatRecordViewerActivity）：
+ * 在 system_server / com.android.phone / providers.settings 进程里把每次伪装命中追加到
+ * `/data/system/thanox/cheat_log`，行格式 `epochMillis|pkg|op|fakeValue`。
+ * 文件由 App 预先创建为 666（见 core/PrivacyRecords.ensure），此处只追加；记录关闭时跳过。
+ */
+object CheatLog {
+    private const val FILE = "/data/system/thanox/cheat_log"
+    private const val FILE_OFF = "/data/system/thanox/cheat_log_off"
+    private val recent = java.util.HashMap<String, Long>()
+
+    @Synchronized
+    fun write(pkg: String, op: String, value: String) {
+        try {
+            if (java.io.File(FILE_OFF).exists()) return
+            val f = java.io.File(FILE)
+            if (!f.exists()) return          // App 未创建/放权 → 不冒险创建 600 文件
+            // 同应用同字段 5s 内只记一条，避免高频查询刷爆日志
+            val key = "$pkg|$op"
+            val now = SystemClock.elapsedRealtime()
+            val last = recent[key] ?: 0L
+            if (now - last < 5_000L) return
+            if (recent.size > 500) recent.clear()
+            recent[key] = now
+            f.appendText("${System.currentTimeMillis()}|${pkg.replace("|", "/")}|$op|${value.replace("|", "/")}\n")
+            if (f.length() > 200_000L) {
+                val keep = f.readLines().takeLast(400)
+                f.writeText(keep.joinToString("\n") + "\n")
+            }
+        } catch (_: Throwable) {
+        }
+    }
+}
+
+/**
  * 设备标识伪装（隐私）：在 com.android.phone 进程 hook 设备标识查询方法，对名单(/data/local/tmp/thanox_device_spoof)内调用方返回伪造值。
  * 需模块作用域包含 com.android.phone。名单放 /data/local/tmp（world-readable，phone 进程可读）。
  */
@@ -805,7 +839,16 @@ object DeviceSpoofHook {
                     if (n <= 30) XposedBridge.log("[Thanox] device-id call: $pkg method=${param.method?.name}")
                     if (set.contains(pkg)) {
                         param.setResult(FAKE)
-                        XposedBridge.log("[Thanox] spoofed device-id: $pkg method=${param.method?.name} -> $FAKE")
+                        val mn = param.method?.name ?: ""
+                        val op = when {
+                            mn.contains("Meid", true) -> "MEID"
+                            mn.contains("Imei", true) -> "IMEI"
+                            mn.contains("SubscriberId", true) -> "IMSI"
+                            mn.contains("SimSerial", true) -> "SIM 序列号"
+                            else -> "设备 ID"
+                        }
+                        CheatLog.write(pkg, op, FAKE)
+                        XposedBridge.log("[Thanox] spoofed device-id: $pkg method=$mn -> $FAKE")
                     }
                 } catch (_: Throwable) {
                 }
@@ -879,6 +922,7 @@ object AndroidIdSpoofHook {
                     val callers = callerPkgs()
                     if (callers.isEmpty() || callers.none { set.contains(it) }) return
                     bundle.putString("value", FAKE)
+                    CheatLog.write(callers.first { set.contains(it) }, "Android ID", FAKE)
                     if (dbg.incrementAndGet() <= 20) {
                         XposedBridge.log("[Thanox] spoofed android_id: ${callers.joinToString("/")} -> $FAKE")
                     }
@@ -947,6 +991,7 @@ object SerialSpoofHook {
                     if (n <= 20 && pkg != null) XposedBridge.log("[Thanox] serial call: $pkg method=${param.method?.name}")
                     if (set.isNotEmpty() && pkg != null && set.contains(pkg)) {
                         param.setResult(FAKE)
+                        CheatLog.write(pkg, "序列号", FAKE)
                         XposedBridge.log("[Thanox] spoofed serial: $pkg -> $FAKE")
                     }
                 } catch (_: Throwable) {

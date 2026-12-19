@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import com.tomcat927.thanox.pro.core.AppOps
 import com.tomcat927.thanox.pro.core.Freeze
 import com.tomcat927.thanox.pro.core.Prefs
+import com.tomcat927.thanox.pro.core.PrivacyRecords
 import com.tomcat927.thanox.pro.core.Rules
 import com.tomcat927.thanox.pro.core.Shell
 import com.tomcat927.thanox.pro.core.Stats
@@ -75,6 +76,7 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
     var confirmDisable by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
     var showStartRecords by remember { mutableStateOf(false) }
+    var showCheatRecords by remember { mutableStateOf(false) }
     var showInfo by remember { mutableStateOf(false) }
     var mgmt by remember { mutableStateOf<String?>(null) }
     var clipBlock by remember { mutableStateOf(false) }
@@ -88,6 +90,8 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
     var pkgQueryBlock by remember { mutableStateOf(false) }
     var jobBlock by remember { mutableStateOf(false) }
     var deviceSpoof by remember { mutableStateOf(false) }
+    var androidIdSpoof by remember { mutableStateOf(false) }
+    var serialSpoof by remember { mutableStateOf(false) }
     var sensorBlock by remember { mutableStateOf(false) }
 
     val versionStr = remember(pkg) {
@@ -147,6 +151,14 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
             jobBlock = try { Shell.exec("grep -qxF '$pkg' /data/system/thanox/job_block 2>/dev/null && echo 1 || echo 0").contains("1") } catch (_: Throwable) { false }
             deviceSpoof = try { val c = Shell.exec("settings get global thanox_device_spoof").trim(); c != "null" && c.split(',').map { it.trim() }.contains(pkg) } catch (_: Throwable) { false }
             sensorBlock = try { val c = Shell.exec("settings get global thanox_sensor_block").trim(); c != "null" && c.split(',').map { it.trim() }.contains(pkg) } catch (_: Throwable) { false }
+            androidIdSpoof = try {
+                val c = Shell.exec("getprop thanox.androidid_spoof").trim()
+                c.isNotBlank() && c.split(',').map { it.trim() }.contains(pkg)
+            } catch (_: Throwable) { false }
+            serialSpoof = try {
+                val c = Shell.exec("getprop thanox.serial_spoof").trim()
+                c.isNotBlank() && c.split(',').map { it.trim() }.contains(pkg)
+            } catch (_: Throwable) { false }
         }
     }
     LaunchedEffect(pkg) { refresh() }
@@ -158,6 +170,11 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
 
     if (showStartRecords) {
         StartRecordsScreen(onBack = { showStartRecords = false }, targetPkg = pkg, targetLabel = label)
+        return
+    }
+
+    if (showCheatRecords) {
+        CheatRecordsScreen(onBack = { showCheatRecords = false })
         return
     }
 
@@ -382,6 +399,7 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
         Item("伪装设备标识（IMEI/IMSI）", "对该应用伪造 IMEI/IMSI（hook com.android.phone；需 Xposed 且模块作用域含 com.android.phone）", deviceSpoof) { v ->
             scope.launch {
                 withContext(Dispatchers.IO) {
+                    PrivacyRecords.ensure()
                     val cur = Shell.exec("settings get global thanox_device_spoof").trim()
                     val s = if (cur == "null" || cur.isBlank()) linkedSetOf()
                         else cur.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toCollection(linkedSetOf())
@@ -393,6 +411,33 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
                 deviceSpoof = v; Stats.log("详情 设备伪装 $pkg -> $v"); status = "设备伪装 -> $v"
             }
         }
+        Item("伪装 Android ID", "对该应用伪造 ANDROID_ID（hook SettingsProvider；需 Xposed 且作用域含 com.android.providers.settings）", androidIdSpoof) { v ->
+            scope.launch {
+                withContext(Dispatchers.IO) {
+                    PrivacyRecords.ensure()
+                    val cur = Shell.exec("getprop thanox.androidid_spoof").trim()
+                    val s = cur.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toCollection(linkedSetOf())
+                    if (v) s.add(pkg) else s.remove(pkg)
+                    val nv = s.joinToString(",")
+                    if (nv.isBlank()) Shell.exec("setprop thanox.androidid_spoof ''") else Shell.exec("setprop thanox.androidid_spoof $nv")
+                }
+                androidIdSpoof = v; Stats.log("详情 Android ID 伪装 $pkg -> $v"); status = "Android ID 伪装 -> $v"
+            }
+        }
+        Item("伪装设备序列号", "对该应用伪造 getSerial 序列号（hook DeviceIdentifiersPolicyService；需 Xposed 且作用域含 android）", serialSpoof) { v ->
+            scope.launch {
+                withContext(Dispatchers.IO) {
+                    PrivacyRecords.ensure()
+                    val cur = Shell.exec("getprop thanox.serial_spoof").trim()
+                    val s = cur.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toCollection(linkedSetOf())
+                    if (v) s.add(pkg) else s.remove(pkg)
+                    val nv = s.joinToString(",")
+                    if (nv.isBlank()) Shell.exec("setprop thanox.serial_spoof ''") else Shell.exec("setprop thanox.serial_spoof $nv")
+                }
+                serialSpoof = v; Stats.log("详情 序列号伪装 $pkg -> $v"); status = "序列号伪装 -> $v"
+            }
+        }
+        NavRow("隐私记录", "查看伪装字段被读取的记录（Android ID / IMEI / 序列号）") { showCheatRecords = true }
         DisabledInfo("权限管理", "记录/查看该应用的权限使用（见 设置·隐私→权限管理）")
         DisabledInfo("最近任务", "最近任务卡片管理（需 Xposed/Recents）")
         Item("关闭传感器", "阻止该应用注册/查询传感器（需 Xposed，且模块作用域含该应用）", sensorBlock) { v ->
