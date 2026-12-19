@@ -120,8 +120,9 @@ fun StartChartScreen(onBack: () -> Unit, onDetail: (String?) -> Unit) {
                     val cat = category
                     withContext(Dispatchers.IO) {
                         when (cat) {
-                            "允许" -> StartRecords.clearOf(setOf("allow"))
-                            "阻止" -> StartRecords.clearOf(setOf("block"))
+                            // 清空「当前分类」的记录：保留另一类（对齐官方 resetStartRecordsAllowed/Blocked）
+                            "允许" -> StartRecords.clearOf(setOf("block"))
+                            "阻止" -> StartRecords.clearOf(setOf("allow"))
                             else -> StartRecords.clear()
                         }
                     }
