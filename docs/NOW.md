@@ -12,11 +12,12 @@ Last updated: 2026-12-20
 ## 目标与状态
 逐项复刻官方 Thanox Pro（包名 `com.tomcat927.thanox.pro`，对照只读 clone 在 `C:\Users\admin\AppData\Local\Temp\opencode\thanox-op\ref\Thanox`），持续对齐官方页面/动作/设置项，红米真机取证后提交并更新 parity。
 用户口径：**「继续复刻任务，不要再询问下一步」**。
-当前状态：**进行中**；`main=550deb8`，工作区干净；无功能性阻塞。
+当前状态：**进行中**；`main=16cae1b`，工作区干净；无功能性阻塞。
 
 ## 最近完成（2026-12-20）
-- `b699fc6`：**任务清理设置页**对齐官方 `CleanTaskRemovalSettingsActivity`——`TaskClean.kt`(三开关 + notifApps/audioApps/vpnApps 检测)、`TaskCleanSettingsScreen.kt`(策略三开关+实时命中数)；`CleanupService` 划卡强停按 `TaskClean.skipped()` 跳过；入口=任务清理页顶栏「⚙ 设置」+设置「功能入口」。真机取证（Redmi Note 12 Turbo `bd6e7d6b`）：显示「3 个应用在通知栏」「1 个 VPN 应用」，三开关落盘 `clean_skip_notif/audio/vpn=true` 后还原 false。截图 `tc1.png`~`tc7.png`。
-- `e708374`：**自启详细记录页**对齐官方 `DetailedStartRecordsActivity`——`StartRecords.kt`(读取/清空 `start_log`)、`StartRecordsScreen.kt`(允许/阻止双 chip 多选筛选 + 方法/来源/时间 + 点条目详情弹窗 + 清空 + 目标应用过滤)、`ProcStartObserver` 落盘 `开始记录`（`时间|allow/block|pkg|method|starter`，同应用同方式 60s 去重、200KB 滚动；自启豁免放行记 allow、拦截记 block、应用锁/后台限制也记 block）；「尽力省电」真暂停记录（写 `start_log_off`，hook 据此跳过）；入口=后台启动页顶栏「查看详细记录」、应用行「查看该应用启动记录」、应用详情「自启详细记录」、设置功能入口。
+- `601efa0` + `16cae1b`(修清空分类反向)：**启动记录图表页**对齐官方 `ComposeStartChartActivity`——`StartChartScreen` 允许/阻止/合并三分类环形图(Canvas 手绘、中心总次数、点扇区命中该应用记录、点中心进全部记录)、图例(应用名+次数可点)、按分类清空(`StartRecords.clearOf` 保留另一类)、排除 android/systemui、最多 24 段；`StartRecords.counts()` 统计；入口=后台启动页顶栏 📊。真机取证（bd6e7d6b）：合并 15 次(微信5/123云盘4/支付宝3/钉钉3)、允许 6、阻止 9；点扇区→123云盘 4 条、点中心→全部 10 条；允许分类清空后 `allow=0/block=10`。截图 `sc13.png`~`sc18.png`。
+- `b699fc6`：**任务清理设置页**对齐官方 `CleanTaskRemovalSettingsActivity`——`TaskClean.kt`(三开关 + notifApps/audioApps/vpnApps 检测)、`TaskCleanSettingsScreen.kt`(策略三开关+实时命中数)；`CleanupService` 划卡强停按 `TaskClean.skipped()` 跳过；入口=任务清理页顶栏「⚙ 设置」+设置「功能入口」。真机取证：显示「3 个应用在通知栏」「1 个 VPN 应用」，三开关落盘 `clean_skip_notif/audio/vpn=true`。
+- `e708374`：**自启详细记录页**对齐官方 `DetailedStartRecordsActivity`——`StartRecords.kt`(读取/清空 `start_log`)、`StartRecordsScreen.kt`(允许/阻止双 chip 多选筛选 + 方法/来源/时间 + 点条目详情弹窗 + 清空 + 目标应用过滤)、`ProcStartObserver` 落盘 `start_log`（`时间|allow/block|pkg|method|starter`，60s 去重、200KB 滚动）；「尽力省电」真暂停记录（写 `start_log_off`）；入口=后台启动页顶栏、应用行、应用详情、设置。
   - 真机取证（Redmi Note 12 Turbo `bd6e7d6b` 重新上线）：页面空态提示「暂无记录」；写入 5 条样例后刷新 → 5 条记录（微信/钉钉，允许绿/阻止红、方法、来源、时间）；关「允许」→ 3 条阻止、关「阻止」→「请至少勾选」提示；只勾「允许」→ 2 条；点微信条目→详情弹窗（结果/时间/方法/来源/包名/记录文件）。截图 `sr5.png`/`sr8.png`/`sr9.png`/`sr10.png`/`sr11.png`/`sr13.png`。已删测试 `start_log` 并恢复 `user_rotation 1`。
 - `9cd0fcd`：`WakeLockScreen` 对齐官方 `WakeLockBlockerScreen`——总开关(`wakelock_enabled`)+实验性警告+应用集下拉(三方/系统/全部)+「只看持有中」+按应用展开真实 tag 列表(逐条勾选/「持有中」徽标/全部拦截·全部放行)；`WakeLocks.kt` 解析 `dumpsys power`(持有中) + `dumpsys batterystats` 历史；`HookEntry.WakelockBlockHook` 支持 `pkg#tag` tag 级拦截 + 总开关。真机取证见截图 `wl_scr5~8.png`（Redmi Note 7 `ad0061c`）。
 
