@@ -62,6 +62,7 @@ fun AppsScreen(onBack: () -> Unit = {}) {
     var detailLabel by remember { mutableStateOf("") }
     var showSets by remember { mutableStateOf(false) }
     var showFreeze by remember { mutableStateOf(false) }
+    var showFreezeSettings by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(searchMode) {
@@ -78,7 +79,11 @@ fun AppsScreen(onBack: () -> Unit = {}) {
     }
 
     if (showFreeze) {
-        AppToggleScreen("智能冻结", "freeze", onBack = { showFreeze = false })
+        AppToggleScreen("智能冻结", "freeze", onBack = { showFreeze = false }, onOpenSettings = { showFreeze = false; showFreezeSettings = true })
+        return
+    }
+    if (showFreezeSettings) {
+        FreezeSettingsScreen(onBack = { showFreezeSettings = false })
         return
     }
 

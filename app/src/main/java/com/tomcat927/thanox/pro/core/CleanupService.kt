@@ -43,6 +43,7 @@ class CleanupService : Service() {
     private val main = Handler(Looper.getMainLooper())
     private var pending: Runnable? = null
     private var pendingKill: Runnable? = null
+    private var pendingFreeze: Runnable? = null
     private var scope: CoroutineScope? = null
 
     // 第三方应用集合缓存（全局划卡即停用，60s 刷新一次）
@@ -125,6 +126,7 @@ class CleanupService : Service() {
         try { unregisterReceiver(pkgAddedReceiver) } catch (_: Throwable) {}
         cancelPending()
         cancelPendingKill()
+        cancelPendingFreeze()
         scope?.cancel()
         scope = null
         Stats.log("守护服务已停止")
@@ -136,6 +138,20 @@ class CleanupService : Service() {
         runProfiles("screen_off")
         // 应用锁·锁屏后重新验证：清除所有免锁宽限时间戳
         if (Prefs.getBool(Prefs.KEY_APPLOCK_RELOCK_SCREEN, true)) Prefs.clearApplockUnlocks()
+        // 锁屏后整理（官方 SmartFreezeSettings「锁屏后整理/延时」）：灭屏 N 分钟后冻结冻名单
+        if (Prefs.getBool(Prefs.KEY_FREEZE_SCREEN_OFF, false)) {
+            val list = Prefs.freeze()
+            if (list.isNotEmpty()) {
+                val minutes = Prefs.getInt(Prefs.KEY_FREEZE_SCREEN_OFF_DELAY, 3).coerceIn(0, 60)
+                cancelPendingFreeze()
+                val r = Runnable {
+                    scope?.launch { Freeze.freezeList() }
+                }
+                pendingFreeze = r
+                main.postDelayed(r, minutes * 60_000L)
+                Stats.log("息屏：${minutes} 分钟后整理冻结 ${list.size} 个")
+            }
+        }
         // 锁屏后停止指定名单（秒级 force-stop；应用再次打开会正常重启，等同 Hail su_stop 的临时效果）
         if (Prefs.getBool(Prefs.KEY_LOCK_KILL_ENABLED, false)) {
             val list = Prefs.lockKill()
@@ -173,6 +189,7 @@ class CleanupService : Service() {
         if (pending != null) Stats.log("亮屏：取消锁屏清理计时")
         cancelPending()
         cancelPendingKill()
+        cancelPendingFreeze()
     }
 
     private fun cancelPending() {
@@ -183,6 +200,11 @@ class CleanupService : Service() {
     private fun cancelPendingKill() {
         pendingKill?.let { main.removeCallbacks(it) }
         pendingKill = null
+    }
+
+    private fun cancelPendingFreeze() {
+        pendingFreeze?.let { main.removeCallbacks(it) }
+        pendingFreeze = null
     }
 
     // ---- 划卡即停 / 前台场景轮询 ----
@@ -197,11 +219,14 @@ class CleanupService : Service() {
             var lastExemptSig = ""
             while (isActive) {
                 try {
-                    if (Prefs.getBool(Prefs.KEY_SWIPE_ENABLED, false)) {
+                    val swipeOn = Prefs.getBool(Prefs.KEY_SWIPE_ENABLED, false)
+                    val freezeOnRemove = Prefs.getBool(Prefs.KEY_FREEZE_TASK_REMOVED, false)
+                    // 「划卡即停」与官方「划卡冻结」都需要跟踪最近任务
+                    if (swipeOn || freezeOnRemove) {
                         val global = Prefs.getStr(Prefs.KEY_SWIPE_SCOPE, "watch") == "global"
                         // 全局模式连续缺席 2 轮才动手（dumpsys 偶发抖动不致误杀）；名单模式沿用立即生效
-                        val threshold = if (global) 2 else 1
-                        val watch = if (global) emptySet() else Prefs.taskClean()
+                        val threshold = if (global && swipeOn) 2 else 1
+                        val watch = if (global || !swipeOn) emptySet() else Prefs.taskClean()
                         val allow = if (global) Prefs.allow() else emptySet()
                         val protect = if (global) Prefs.protect() else emptySet()
                         val third = if (global) thirdPartyCached() else emptySet()
@@ -211,19 +236,31 @@ class CleanupService : Service() {
                         missing.keys.retainAll(knownRecents - cur)
                         for (p in knownRecents - cur) missing[p] = (missing[p] ?: 0) + 1
 
-                        // 达到阈值即视为「从最近任务划掉」，按范围规则强停
-                        val victims = ArrayList<String>()
-                        for ((p, cnt) in missing) {
-                            if (cnt < threshold || p == packageName) continue
-                            val eligible = if (global) {
-                                third.contains(p) && !allow.contains(p) && !protect.contains(p)
-                            } else watch.contains(p)
-                            if (eligible) victims.add(p)
+                        // 达到阈值即视为「从最近任务划掉」，按范围规则强停（仅划卡即停开启时）
+                        if (swipeOn) {
+                            val victims = ArrayList<String>()
+                            for ((p, cnt) in missing) {
+                                if (cnt < threshold || p == packageName) continue
+                                val eligible = if (global) {
+                                    third.contains(p) && !allow.contains(p) && !protect.contains(p)
+                                } else watch.contains(p)
+                                if (eligible) victims.add(p)
+                            }
+                            for (p in victims) {
+                                Shell.exec("am force-stop $p")
+                                Stats.log(if (global) "划卡清理(全局)：$p" else "划卡清理：$p")
+                                missing.remove(p)
+                            }
                         }
-                        for (p in victims) {
-                            Shell.exec("am force-stop $p")
-                            Stats.log(if (global) "划卡清理(全局)：$p" else "划卡清理：$p")
-                            missing.remove(p)
+                        // 划卡冻结（官方 smart_freeze_on_task_removed）：冻名单内应用被划掉 → 立即冻结
+                        if (freezeOnRemove) {
+                            val fz = Prefs.freeze()
+                            for ((p, cnt) in missing.toList()) {
+                                if (cnt < threshold || p == packageName || !fz.contains(p)) continue
+                                if (Freeze.method() == Freeze.METHOD_SUSPEND) Shell.exec("pm suspend --user 0 $p") else Shell.exec("pm disable-user --user 0 $p")
+                                Stats.log("划卡冻结：$p（${Freeze.methodLabel()}）")
+                                missing.remove(p)
+                            }
                         }
                         knownRecents = cur + missing.keys
                     } else {
@@ -336,7 +373,7 @@ class CleanupService : Service() {
                     Stats.log("场景[${p.name}] 允许后台 ${p.pkgs.size} 个")
                 }
                 "task_clean" -> { val t = Prefs.taskClean(); t.addAll(p.pkgs); Prefs.setTaskClean(t); Stats.log("场景[${p.name}] 任务清理 ${p.pkgs.size} 个") }
-                "freeze" -> { for (x in p.pkgs) AppOps.suspendApp(x); Stats.log("场景[${p.name}] 冻结 ${p.pkgs.size} 个") }
+                "freeze" -> { for (x in p.pkgs) Freeze.freeze(x); Stats.log("场景[${p.name}] 冻结 ${p.pkgs.size} 个") }
                 "hide" -> {
                     if (p.pkgs.isNotEmpty()) {
                         val sb = StringBuilder("mkdir -p /data/system/thanox; touch /data/system/thanox/hide_apps; ")

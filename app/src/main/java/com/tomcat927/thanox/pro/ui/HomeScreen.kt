@@ -50,6 +50,8 @@ import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Icon
@@ -114,7 +116,9 @@ fun HomeScreen(onTab: (Int) -> Unit) {
     if (sub != null) {
         when (sub) {
             "run" -> AppToggleScreen("后台运行", "run", onBack = { sub = null }, onOpenSettings = { sub = null; onTab(2) })
-            "freeze" -> AppToggleScreen("智能冻结", "freeze", onBack = { sub = null })
+            "freeze" -> AppToggleScreen("智能冻结", "freeze", onBack = { sub = null }, onOpenSettings = { sub = "freezesettings" })
+            "freezesettings" -> FreezeSettingsScreen(onBack = { sub = "freeze" })
+            "boostsettings" -> OneKeyBoostSettingsScreen(onBack = { sub = null })
             "boot" -> AppToggleScreen("后台启动", "boot", onBack = { sub = null })
             "clean" -> AppToggleScreen("任务清理", "clean", onBack = { sub = null })
             "recent" -> RecentAppsScreen(onBack = { sub = null }, onViewAll = { sub = null; onTab(1) })
@@ -211,6 +215,23 @@ fun HomeScreen(onTab: (Int) -> Unit) {
 
         // 加速
         SectionCard("加速") {
+            var showBoostMenu by remember { mutableStateOf(false) }
+            Box {
+                // 官方：长按「一键加速」磁贴弹出菜单（含「设置」→ OneKeyBoostSettings）；此处用长按磁贴较难统一，先用标题行小菜单入口
+                TextButton(onClick = { showBoostMenu = true }, modifier = Modifier.padding(0.dp)) { Text("一键加速 ⋮", fontSize = 12.sp, color = Color(0xFF9AA0B4)) }
+                DropdownMenu(expanded = showBoostMenu, onDismissRequest = { showBoostMenu = false }) {
+                    DropdownMenuItem(text = { Text("设置") }, onClick = { showBoostMenu = false; sub = "boostsettings" })
+                    DropdownMenuItem(text = { Text("立即清理后台") }, onClick = {
+                        showBoostMenu = false
+                        scope.launch {
+                            val n = withContext(Dispatchers.IO) { Rules.cleanBackground() }
+                            Stats.log("首页 一键加速(菜单) 清理后台 $n 个")
+                            stats = withContext(Dispatchers.IO) { readStats(ctx) }
+                            status = "一键加速：清理后台 $n 个"
+                        }
+                    })
+                }
+            }
             val items = listOf(
                 Tile("一键加速", Icons.Filled.Android, Color(0xFFCDEBD3), Color(0xFF2E7D32)),
                 Tile("后台启动", Icons.Filled.Block, Color(0xFFF7D6D6), Color(0xFFC0392B)),

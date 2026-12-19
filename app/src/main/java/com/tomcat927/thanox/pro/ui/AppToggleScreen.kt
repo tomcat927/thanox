@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.sp
 import com.tomcat927.thanox.pro.core.AppEntry
 import com.tomcat927.thanox.pro.core.AppOps
 import com.tomcat927.thanox.pro.core.Features
+import com.tomcat927.thanox.pro.core.Freeze
 import com.tomcat927.thanox.pro.core.Prefs
 import com.tomcat927.thanox.pro.core.Rules
 import com.tomcat927.thanox.pro.core.Shell
@@ -64,8 +65,7 @@ import kotlinx.coroutines.withContext
  * mode = "run"(后台运行) 或 "freeze"(智能冻结)。
  */
 @Composable
-fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSettings: (() -> Unit)? = null) {
-    val ctx = LocalContext.current
+fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSettings: (() -> Unit)? = null) {    val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var apps by remember { mutableStateOf<List<AppEntry>>(emptyList()) }
     var query by remember { mutableStateOf("") }
@@ -156,6 +156,9 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
                 if (mode == "applock") {
                     TextButton(onClick = { pinInput = ""; showPin = true }) { Text("⚙ 设置", fontSize = 14.sp) }
                 }
+                if (mode == "freeze" && onOpenSettings != null) {
+                    TextButton(onClick = { onOpenSettings() }) { Text("⚙ 设置", fontSize = 14.sp) }
+                }
                 TextButton(onClick = { searchMode = true }) { Text("🔍", fontSize = 18.sp) }
             }
         }
@@ -245,7 +248,7 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
                                         AppOps.setOp(a.pkg, "RUN_ANY_IN_BACKGROUND", "default")
                                     }
                                 } else if (mode == "freeze") {
-                                    if (v) AppOps.suspendApp(a.pkg) else AppOps.unsuspendApp(a.pkg)
+                                    if (v) Freeze.freeze(a.pkg) else Freeze.unfreeze(a.pkg)
                                     val f = Prefs.freeze(); if (v) f.add(a.pkg) else f.remove(a.pkg); Prefs.setFreeze(f)
                                 } else if (mode == "clean") {
                                     val t = Prefs.taskClean(); if (v) t.add(a.pkg) else t.remove(a.pkg); Prefs.setTaskClean(t)

@@ -74,6 +74,7 @@ object Rules {
     /**
      * 一键加速：清理有进程的第三方后台应用，返回清理个数。
      * 保留：自身、白名单；按「后台运行策略」可保留：前台应用 / 有通知应用 / 最近任务里的应用。
+     * 若开启「一键加速时冻结」（官方 OneKeyBoostSettings），清理后同时冻结冻名单。
      */
     fun cleanBackground(): Int {
         val allow = try { Prefs.allow() } catch (_: Throwable) { mutableSetOf<String>() }
@@ -117,6 +118,8 @@ object Rules {
             n++
         }
         if (n > 0 && Prefs.getBool(Prefs.KEY_RUN_SHOW_NOTIF, false)) Notify.postClean(n)
+        // 一键加速时冻结（官方 OneKeyBoostSettings「冻结应用」）：清理后整理冻名单
+        if (Prefs.getBool(Prefs.KEY_FREEZE_BOOST, false)) Freeze.freezeList()
         return n
     }
 
@@ -132,7 +135,8 @@ object Rules {
         var n = 0
         for (p in running.intersect(third)) {
             if (p == fg || p == "com.tomcat927.thanox.pro" || allow.contains(p)) continue
-            Shell.exec("pm suspend $p")
+            if (Freeze.method() == Freeze.METHOD_SUSPEND) Shell.exec("pm suspend $p") else Shell.exec("pm disable-user --user 0 $p")
+            val f = Prefs.freeze(); f.add(p); Prefs.setFreeze(f)
             n++
         }
         return n

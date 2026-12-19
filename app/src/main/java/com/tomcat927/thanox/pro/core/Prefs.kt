@@ -37,6 +37,12 @@ object Prefs {
     const val KEY_WECHAT_LOG = "wechat_notif_log"    // 微信代收：监听到的通知记录
     const val KEY_FREEZE = "freeze_pkgs"             // 冻结名单（智能冻结列表回显）
     const val KEY_FREEZE_WARN_ACK = "freeze_warn_ack"  // 智能冻结：持久化警告是否已确认（首次进入提示一次）
+    const val KEY_FREEZE_METHOD = "freeze_method"      // 冻结方式："suspend"(默认) / "disable"
+    const val KEY_FREEZE_TIP = "freeze_tip_enabled"    // 冻结/解冻时显示提示（默认开）
+    const val KEY_FREEZE_BOOST = "freeze_on_one_key_boost" // 一键加速时同时冻结冻名单（官方 OneKeyBoostSettings）
+    const val KEY_FREEZE_SCREEN_OFF = "freeze_on_screen_off" // 锁屏后整理（灭屏后冻结冻名单）
+    const val KEY_FREEZE_SCREEN_OFF_DELAY = "freeze_screen_off_delay_min" // 锁屏后整理延时（分钟）
+    const val KEY_FREEZE_TASK_REMOVED = "freeze_on_task_removed" // 划卡冻结（从最近任务移除时冻结）
     const val KEY_SCENES_MASTER = "scenes_master_enabled"  // 情景模式总开关
     const val KEY_UPDATE_MANIFEST = "update_manifest_url"
     const val KEY_GLOBAL_WHITELIST = "global_whitelist_enabled"  // 全局白名单（危险设置项，默认开）

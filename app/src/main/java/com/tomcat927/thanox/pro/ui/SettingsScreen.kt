@@ -24,6 +24,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BatteryChargingFull
+import androidx.compose.material.icons.filled.AcUnit
+import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Bolt
@@ -269,6 +271,14 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
         RecoveryScreen(onBack = { settingsSub = null })
         return
     }
+    if (settingsSub == "freeze") {
+        FreezeSettingsScreen(onBack = { settingsSub = null })
+        return
+    }
+    if (settingsSub == "boost") {
+        OneKeyBoostSettingsScreen(onBack = { settingsSub = null })
+        return
+    }
 
     Column(
         modifier = Modifier.fillMaxSize().padding(12.dp).verticalScroll(rememberScrollState()),
@@ -293,6 +303,8 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                     gw = v; Prefs.putBool(Prefs.KEY_GLOBAL_WHITELIST, v); Stats.log("全局白名单 -> $v")
                 }
                 NavItem(Icons.Filled.SettingsBackupRestore, "恢复工具", "恢复应用组件/后台规则设置") { settingsSub = "recovery" }
+                NavItem(Icons.Filled.AcUnit, "智能冻结设置", "冻结方式 / 锁屏后整理 / 划卡冻结 / 显示提示") { settingsSub = "freeze" }
+                NavItem(Icons.Filled.Android, "一键加速设置", "清理时是否同时执行智能冻结") { settingsSub = "boost" }
                 Row(
                     Modifier.fillMaxWidth().clickable {
                         showFeedback = true

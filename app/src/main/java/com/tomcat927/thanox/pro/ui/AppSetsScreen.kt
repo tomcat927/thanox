@@ -198,7 +198,7 @@ fun AppSetsScreen(onBack: () -> Unit) {
                                         }) { Text("清理", fontSize = 13.sp) }
                                         TextButton(onClick = {
                                             scope.launch {
-                                                withContext(Dispatchers.IO) { for (p in g.pkgs) AppOps.suspendApp(p) }
+                                                withContext(Dispatchers.IO) { for (p in g.pkgs) com.tomcat927.thanox.pro.core.Freeze.freeze(p) }
                                                 Stats.log("应用集[${g.name}] 冻结 ${g.pkgs.size} 个"); status = "已冻结 ${g.pkgs.size} 个"
                                             }
                                         }) { Text("冻结", fontSize = 13.sp) }

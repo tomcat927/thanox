@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tomcat927.thanox.pro.core.AppOps
+import com.tomcat927.thanox.pro.core.Freeze
 import com.tomcat927.thanox.pro.core.Prefs
 import com.tomcat927.thanox.pro.core.Rules
 import com.tomcat927.thanox.pro.core.Shell
@@ -445,7 +446,7 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
         }
         Item("冻结", if (suspended) "已冻结（pm suspend）" else "应用已启用", suspended) { v ->
             scope.launch {
-                withContext(Dispatchers.IO) { if (v) AppOps.suspendApp(pkg) else AppOps.unsuspendApp(pkg) }
+                withContext(Dispatchers.IO) { if (v) Freeze.freeze(pkg) else Freeze.unfreeze(pkg) }
                 Stats.log("详情 冻结 ${pkg} -> $v"); status = "冻结 -> $v"; refresh()
             }
         }

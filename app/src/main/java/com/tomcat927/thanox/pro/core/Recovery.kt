@@ -19,6 +19,7 @@ object Recovery {
         val frozen = Prefs.freeze()
         for (p in frozen) {
             runCatching { AppOps.unsuspendApp(p) }
+            runCatching { AppOps.enableApp(p) }
             n++
         }
         Prefs.setFreeze(emptySet())
