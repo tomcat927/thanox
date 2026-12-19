@@ -223,6 +223,7 @@ fun SceneScreen(onBack: () -> Unit) {
                         TriggerChip("飞行", newCond == "airplane") { newCond = "airplane"; testMsg = "" }
                         TriggerChip("WiFi", newCond == "wifi") { newCond = "wifi"; testMsg = "" }
                         TriggerChip("省电", newCond == "powerSave") { newCond = "powerSave"; testMsg = "" }
+                        TriggerChip("NFC", newCond == "nfc") { newCond = "nfc"; testMsg = "" }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
                         TextButton(onClick = { testMsg = if (SceneFacts.eval(ctx, newCond)) "✅ 当前满足" else "❌ 当前不满足" }) { Text("测试当前条件", fontSize = 13.sp) }
