@@ -21,8 +21,8 @@ Last updated: 2026-12-20
 - `e708374`：**自启详细记录页**对齐官方 `DetailedStartRecordsActivity`——`StartRecords.kt`、`StartRecordsScreen.kt`(允许/阻止双 chip + 方法/来源/时间 + 点条目详情弹窗 + 清空 + 目标应用过滤)、`ProcStartObserver` 落盘 `start_log`(60s 去重、200KB 滚动)；尽力省电暂停（`start_log_off`）；入口=后台启动页顶栏/应用行/应用详情/设置。真机取证：5 条样例渲染、chip 筛选、详情弹窗（`sr5~13.png`）。
 - `9cd0fcd`：`WakeLockScreen` 对齐官方 `WakeLockBlockerScreen`——总开关(`wakelock_enabled`)+应用集下拉+「只看持有中」+按应用展开真实 tag(逐条勾选/全部拦截·放行)；`Wakelocks.kt` 解析 `dumpsys power`/`batterystats`；`WakelockBlockHook` 支持 `pkg#tag`；真机取证（Redmi Note 7 `ad0061c`，`wl_scr5~8.png`）。
 
-## 更早完成（2026-12-19，见 progress-log 细节）
-`PermissionScreen` 时间线/按应用切换+筛选+清空(`8e93e27`)；应用详情补 4 个 AppOps 开关(`ad93920`)；通知记录统计行可点跳筛选(`2ecdec4`)；设置反馈弹窗(`61ecec8`)；应用详情 ⋮ 系统应用信息/卸载(`8a32bff`)。
+## 更早完成（2026-12-19，细节见 progress-log）
+`PermissionScreen` 时间线/筛选/清空(`8e93e27`)；应用详情 4 个 AppOps 开关(`ad93920`)；通知记录统计行可点(`2ecdec4`)；设置反馈弹窗(`61ecec8`)；详情 ⋮ 信息/卸载(`8a32bff`)。
 
 ## 进行中 / 阻塞
 - 无代码半成品；所有已提交功能均已红米验证并还原设备。
