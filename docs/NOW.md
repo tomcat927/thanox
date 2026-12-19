@@ -15,12 +15,13 @@ Last updated: 2026-12-20
 当前状态：**进行中**；工作区干净；无功能性阻塞。
 
 ## 最近完成（2026-12-20）
-- `ad02706`：**打开其他应用「规则」页**对齐官方 `LaunchOtherAppRuleActivity`——`LaunchRules.kt`(`MODE 启动者 目标`、`*` 通配、DENY>ASK>ALLOW + 具体度取舍、级联查询模式、落盘 `openapp_rules`/`openapp_rules_cascade`)、`LaunchRulesScreen.kt`(级联开关+官方摘要、规则列表模式色标、＋新增与语法校验、删除)；`OpenAppAskHook` 改为按规则判定并兼容单应用询问名单（ASK 无浮窗按阻止记录）。真机取证（bd6e7d6b）：级联开关→文件 `1` 且摘要出现；界面新增→文件出现该行、删除→该行消失；root 写 3 条→列表 3 条色标正确。截图 `lr19/lr20/lr23.png`。测试数据已删、`user_rotation` 已恢复。
-- `7a57f98`：**隐私记录页**对齐官方 `CheatRecordViewerActivity`——`PrivacyRecords.kt`(cheat_log 读写 + `ensure()` 建 **666** 文件 + `setRecording` 写 `cheat_log_off`)、`CheatRecordsScreen.kt`(应用/字段徽标/伪值/相对时间/清空/空态，无总开关无筛选、行不可点)；三个伪装 hook 命中写 `CheatLog`；补齐应用详情「伪装 Android ID」「伪装设备序列号」真开关；尽力省电同时暂停隐私记录。真机取证：进页面 `cheat_log` 自动建为 `-rw-rw-rw-`；6 条种子渲染正确；清空→文件 0 字节；尽力省电开→`cheat_log_off`+`start_log_off` 出现，关→均消失。截图 `pr9~pr15.png`。
-- `601efa0` + `16cae1b`：**启动记录图表页**对齐官方 `ComposeStartChartActivity`——`StartChartScreen` 允许/阻止/合并环形图(Canvas、中心总次数、点扇区→该应用记录、点中心→全部)、图例可点、按分类清空(`clearOf`)、排除 android/systemui、最多 24 段；入口=后台启动页顶栏 📊。取证：合并 15(微信5/123云盘4/支付宝3/钉钉3)、允许 6、阻止 9；清空允许后 `allow=0/block=10`。截图 `sc13~sc18.png`。
-- `b699fc6`：**任务清理设置页**对齐官方 `CleanTaskRemovalSettingsActivity`——`TaskClean.kt`(三开关 + notif/audio/vpn 检测)、`TaskCleanSettingsScreen.kt`；`CleanupService` 划卡强停按 `TaskClean.skipped()` 跳过。取证：「3 个应用在通知栏」「1 个 VPN 应用」，三开关落盘 `clean_skip_*=true`（已还原）。
-- `e708374`：**自启详细记录页**对齐官方 `DetailedStartRecordsActivity`——`StartRecords.kt`、`StartRecordsScreen.kt`(允许/阻止双 chip + 方法/来源/时间 + 详情弹窗 + 清空 + 目标应用过滤)、`ProcStartObserver` 落盘 `start_log`(60s 去重、200KB 滚动)；尽力省电暂停（`start_log_off`）；入口=后台启动页顶栏/应用行/应用详情/设置。取证：5 条样例渲染、chip 筛选、详情弹窗（`sr5~13.png`）。
-- `9cd0fcd`：`WakeLockScreen` 对齐官方 `WakeLockBlockerScreen`——总开关+应用集下拉+「只看持有中」+按应用展开真实 tag(逐条勾选/全部拦截·放行)；`Wakelocks.kt` 解析 `dumpsys power`/`batterystats`；`WakelockBlockHook` 支持 `pkg#tag`；真机取证（`ad0061c`，`wl_scr5~8.png`）。
+- `6050ba5`~`95b8699`：**打开其他应用全套对齐官方**——四态（允许/询问/拒绝/部分允许，`launch_other_app_options_*` 文案+图标色）、总开关 `openapp_enabled`（hook 关闭态不介入）、批量「全部 始终允许/全部 询问/全部 拒绝」（单次落盘，修 217 包逐包 shell 卡顿）；`AllowListActivity` 对齐（顶栏 32dp 图标+应用名+＋、行 min 68dp/42dp 图标、整行点击移除、去多余说明/计数、过滤系统受保护应用）；`LaunchOtherAppRuleActivity` 对齐（顶栏「指南」、纯文本行+删除图标、去色标/计数/空态、级联开关读文件与 hook 同源）。真机取证（bd6e7d6b，`al16~al32.png`）：开关落盘 1/删、四态弹窗落盘 0/1/-1/2、部分允许→允许列表增/整行删/空、批量 217 包询问/拒绝/清零、规则页指南+显示+删除；测试文件已删、恢复 1/0、总开关关。
+- `ad02706`：**规则页**对齐官方——`LaunchRules.kt`（`MODE 启动者 目标`、`*` 通配、DENY>ASK>ALLOW 具体度优先、级联查询、落盘 `openapp_rules`/`openapp_rules_cascade`）、`LaunchRulesScreen.kt`、`OpenAppAskHook` 按规则判定；取证 `lr19/lr20/lr23.png`。
+- `7a57f98`：**隐私记录页**对齐 `CheatRecordViewerActivity`——`PrivacyRecords.kt`(cheat_log 读写/666/`setRecording`→`cheat_log_off`)、`CheatRecordsScreen.kt`(徽标/伪值/相对时间/清空)、伪装 hook 写日志、详情两伪装开关；取证 `pr9~pr15.png`。
+- `601efa0`+`16cae1b`：**启动记录图表页**对齐 `ComposeStartChartActivity`——环形图/图例/按分类清空(`clearOf`)/最多 24 段；取证 `sc13~sc18.png`。
+- `b699fc6`：**任务清理设置页**对齐 `CleanTaskRemovalSettingsActivity`——三开关+notif/audio/vpn 检测，`CleanupService` 按 `TaskClean.skipped()` 跳过。
+- `e708374`：**自启详细记录页**对齐 `DetailedStartRecordsActivity`——`StartRecords.kt/Screen`(双 chip/详情弹窗/清空/目标过滤)、`ProcStartObserver` 落盘 `start_log`；取证 `sr5~13.png`。
+- `9cd0fcd`：`WakeLockScreen` 对齐 `WakeLockBlockerScreen`——总开关+应用集+只看持有中+按应用展开 tag；取证（ad0061c）`wl_scr5~8.png`。
 
 ## 更早完成（2026-12-19，细节见 progress-log）
 `PermissionScreen` 时间线/筛选/清空(`8e93e27`)；应用详情 4 个 AppOps 开关(`ad93920`)；通知记录统计行可点(`2ecdec4`)；设置反馈弹窗(`61ecec8`)；详情 ⋮ 信息/卸载(`8a32bff`)。
@@ -33,7 +34,7 @@ Last updated: 2026-12-20
 - **微信代收/卡片模糊**：用户确认无需复刻；移花接木/乖巧/DOL/应用稳定性维护按「需 Xposed」禁用标注。
 
 ## 下一步（按顺序）
-1. 从 `docs/thanox-feature-parity.md` 未对齐/🟡 项挑下一项（候选：`CheatFieldSettingsActivity`、`BuildPropActivity`、`LaunchOtherAppDenyActivity/AllowListActivity` 等）→ 改代码 + push → CI → 真机取证 → 更新文档/parity。
+1. 从 `docs/thanox-feature-parity.md` 未对齐/🟡 项挑下一项（候选：`CheatFieldSettingsActivity`、`BuildPropActivity` 等）→ 改代码 + push → CI → 真机取证 → 更新文档/parity。
 2. 改动前先 `grep`/读现有文件，避免同名覆盖（教训：曾误覆盖 `LogsScreen.kt`）。
 3. 文档更新后 `git add <仅本任务路径>` → `git diff --cached --check` → commit → push（`git ls-remote origin refs/heads/main` 与本地 HEAD 一致）。
 

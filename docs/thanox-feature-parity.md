@@ -25,7 +25,7 @@
 | 隐私提醒 / 关闭传感器 | ✅/❌ | 隐私提醒✅：PermNotifyHook 记录敏感权限(perm_notify)；关闭传感器需 Xposed 不做（磁贴提示不支持） |
 | 移花接木 / 乖巧模式 | ❌（不做等价） | 需 Xposed/专有，说明页标注不支持，不做假开关；README 列不做等价（不计入分母） |
 | 经典双开 | ❌（不做等价） | 官方为系统级 InfiniteZ 分身(专有系统服务)；本版降级为说明页+「打开系统应用双开设置」+官方实验性警告，不自建克隆；README 列不做等价（不计入分母） |
-| 打开其他应用 | ❌（不做等价） | 官方核心=跨应用启动控制，询问时**弹系统级悬浮「询问」窗**；system_server hook 只能同步拦截，无法同步弹浮窗，本版为「询问=阻止」降级(行内可切 允许/询问 + OpenAppAskHook 拦截并记录，需 LSPosed 重载)；页面本身=应用选择器(搜索+三方/所有 chips，可拉起应用)；**「规则」页已对齐官方 `LaunchOtherAppRuleActivity`**（2026-12-20）：`LaunchRules` 实现官方规则语法 `MODE 启动者 目标`（ALLOW/DENY/ASK，`*` 通配）、优先级 DENY > ASK > ALLOW 且越具体优先、级联查询模式（cascade：ALLOW 命中时再查单应用设置，只有明确配置的单应用设置可覆盖 ALLOW）、规则落盘 `/data/system/thanox/openapp_rules`（644，hook 可读）与 `openapp_rules_cascade`；`LaunchRulesScreen` 提供级联开关+官方同款摘要、规则列表（模式色标/等宽包名/删除）、「＋」输入框与语法校验；`OpenAppAskHook` 从「只读询问名单」升级为按规则判定并兼容单应用询问名单；真机验证（bd6e7d6b）：级联开关→`openapp_rules_cascade` 内容 `1` 且页面出现摘要，界面新增规则→文件出现该行、删除→该行消失，root 写入 3 条后列表显示 3 条且模式色标正确（截图 `lr19.png`/`lr20.png`/`lr23.png`）；README 仍列不做完整等价（不计入分母），差的是悬浮询问窗 |
+| 打开其他应用 | ❌（不做等价） | 官方核心=跨应用启动控制，询问时**弹系统级悬浮「询问」窗**；system_server hook 只能同步拦截，无法同步弹浮窗，本版为「询问=阻止并记录」降级(行内四态 + OpenAppAskHook 拦截并记录，需 LSPosed 重载)；**四态+总开关+批量+部分允许已对齐官方 `AioAppListActivity.launchOtherConfig`/`AllowListActivity`/`LaunchOtherAppRuleActivity`**（2026-12-20）：`OpenOtherAppScreen` 顶栏=官方总开关（`openapp_enabled`/`isLaunchOtherAppBlockerEnabled`，关闭时 hook 不介入）、批量「全部 始终允许 / 全部 询问 / 全部 拒绝」（单次落盘）、每应用四态「允许 / 询问 / 拒绝 / 部分允许」（官方 `launch_other_app_options_*` 文案与图标色）；选「部分允许」进入官方同款允许列表页（顶栏 32dp 图标+应用名+＋、行高 min 68dp/42dp 图标、整行点击移除、无多余说明/计数），落盘 `/data/system/thanox/openapp_allowlist`；规则页对齐 `LaunchOtherAppRuleActivity`（级联查询模式+官方摘要、纯文本规则行+删除图标、顶栏「指南」、＋输入与语法校验，落盘 `openapp_rules`/`openapp_rules_cascade`）；`LaunchRules` 实现 `MODE 启动者 目标`（ALLOW/DENY/ASK，`*` 通配）、DENY>ASK>ALLOW 且越具体优先、级联查询；真机验证（bd6e7d6b，95b8699）：总开关→`openapp_enabled` 1/删、四选项弹窗文案/图标正确并落盘 `modes`（允许=0/询问=1/拒绝=-1/部分允许=2）、批量全部询问/全部拒绝/全部始终允许（217 包即时生效并清空）、允许列表增/整行删/空态、规则页指南按钮+规则显示/删除图标；截图 `al16~al32.png`；README 仍列不做完整等价（不计入分母），差的是悬浮询问窗 |
 | 后台保护 | ✅ | 独立 protect 名单(protect_pkgs，与后台运行/白名单 allow_pkgs 分离)；`Rules.cleanBackground` 跳过保护名单；页面对齐官方：无「使用」主开关卡、筛选默认 全部(对齐官方，已控件树验证)、行内开关（真机验证勾选写 protect_pkgs，已还原）；逐行对照官方=全部/默认 chips + 行(仅名称+开关)、无副标题/无使用卡，本版一致 |
 | 情景模式 | ✅ | 独立页(对齐官方 RuleListActivity：顶栏 返回+「新建」+「更多 ⋮」菜单〔全部启用/全部停用〕)；总开关 + 场景卡(名称/作者/#v1/描述/开关/移除) + ＋新建（多触发：灭屏/充电/蓝牙连接/蓝牙断开；目标可选应用集或**输入目标包名(逗号分隔)**；动作可多选：清理后台/允许后台/任务清理/冻结/隐藏/后台限制/禁止自启/应用锁/唤醒锁拦截/权限提醒/通知亮屏/后台保护）；CleanupService 真实执行（多动作循环）；真机验证 灭屏触发→allow_pkgs+hide_apps 双写；新建支持「前台App」触发(写入 foregroundPkg，已真机验证)；**唤醒锁拦截动作真机验证**(目标包名 com.mxtech.videoplayer.pro→wakelock_block 4→5 行、备份还原)；**权限提醒动作**(perm_notify 644→645、还原)；**冻结动作**(场景冻结目标→`suspended=true`、`pm unsuspend`→false 还原)；**隐藏动作**(hide_apps 0→1 含目标包、备份还原)；**允许后台/任务清理动作**(exempt_pkgs 含目标、Preps allow/task_clean 含目标，UI 关闭后均还原)；卡片版本号显示 `v1`、作者行显示 `Thanox`、移除按钮文案 `移除`(均对齐官方，原为 #v1/👤 Thanox/🗑移除，控件树验证) |
 | 通知中心：通知亮屏/记录器/微信代收 | ✅ | 通知亮屏→真开关(notif_wake，支持按应用)；**记录器→按应用列表页(对齐官方:使用卡+筛选+应用开关)，开启的应用前台切换时写运行记录「记录器：pkg 前台」(logger_pkgs)**（原为跳运行记录页，语义不符已改）；**微信代收 = 无需复刻（用户确认不在复刻范围）** |
@@ -89,7 +89,7 @@
 | 移花接木 | Xposed hook | 不支持 | 说明页标注需 Xposed |
 | 乖巧模式 | Xposed hook | 不支持 | 说明页标注需 Xposed |
 | 经典双开 | InfiniteZ 系统分身（专有） | 降级入口 | 跳系统双开设置 + 官方实验性警告 |
-| 打开其他应用（询问/允许控制） | Xposed 跨应用启动控制 | 降级启动器 | 搜索+三方/所有 chips；控制语义需 hook |
+| 打开其他应用（询问/允许控制） | Xposed 跨应用启动控制 | 四态+总开关+批量+规则+部分允许列表(降级询问=阻止记录) | 需 hook 生效 |
 | 应用稳定性维护 | Xposed | 禁用+标注 | 官方措辞说明，不做假开关 |
 | 开发者·新版权限管理 / Test New home screen | 官方开发者项 | 禁用+标注 | 本版不提供 |
 | 自动化 / 运行记录 / 后台运行限制 | 官方无同名页（拆在 后台运行/任务清理/Profile；日志=导出） | 本版扩展 | 自动化(后台运行策略)/运行记录(查看+导出)/后台运行限制(bg_restrict) |
@@ -109,7 +109,7 @@
 | RuleListActivity（情景模式/Profile） | SceneScreen | ✅ | ＋新建/⋮(全部启停)/前台App触发/卡片 v1 |
 | AioAppList·后台保护 | AppToggleScreen(protect) | ✅ | 独立 protect_pkgs、无使用卡、默认全部、清理跳过 |
 | InverseZActivity（经典双开） | DualAppScreen | 降级 | 跳系统双开+官方实验性警告（InfiniteZ 需专有） |
-| AioAppList·打开其他应用 | OpenOtherAppScreen | 降级 | 启动器+三方/所有 chips（询问/允许控制需 Xposed） |
+| AioAppList·打开其他应用 | OpenOtherAppScreen | 已对齐四态/总开关/批量(降级询问=阻止) | 规则页、部分允许列表页(AllowListActivity)已对齐 |
 | RecoveryUtilsActivity（恢复工具） | RecoveryScreen | ✅ | 恢复应用组件设置(已恢复2项) |
 | 设置·通用(功能开关/尽力省电/应用稳定性维护/全局白名单/恢复工具/反馈) | SettingsScreen | ✅ | 除「应用稳定性维护」(Xposed，README 口径禁用+标注)外全部实现；全局白名单真开关；与官方逐行核对(2026-12-13)一致；**「反馈」升级为弹窗**(复制 Issues/运行日志/诊断信息，2026-12-19 红米取证) |
 | 设置·策略(启用自动配置/显示通知/模板设置/配置模板) | SettingsScreen | ✅(最小可用) | 启用自动配置=真开关(KEY_AUTO_CONFIG)；显示通知=真开关；模板设置/配置模板=选择 5 预设(无限制/后台白名单/后台限制/强力限制/冻结)；新装 App 经 CleanupService 运行时收 PACKAGE_ADDED→`Rules.applyTemplate` 套白名单/任务清理/冻结/后台限制+可选通知；真机验证：policy=allow_bg 时装 dev.izumi.appopsnext→allow_pkgs 含该包+RUN_IN_BACKGROUND=allow+日志「自动配置模板」(2026-12-13)；官方为完整模板规则编辑器，本版为预设策略最小可用 |

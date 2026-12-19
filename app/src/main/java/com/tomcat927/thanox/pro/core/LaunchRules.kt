@@ -100,7 +100,9 @@ object LaunchRules {
     private fun Rule.sameAs(o: Rule) =
         mode == o.mode && caller == o.caller && target == o.target
 
-    fun cascade(): Boolean = Prefs.getBool(KEY_CASCADE, false)
+    fun cascade(): Boolean = try {
+        java.io.File(FILE_CASCADE).exists()
+    } catch (_: Throwable) { Prefs.getBool(KEY_CASCADE, false) }
 
     fun setCascade(enabled: Boolean) {
         Prefs.putBool(KEY_CASCADE, enabled)
@@ -183,8 +185,9 @@ object LaunchRules {
     private const val FILE_ENABLED = "/data/system/thanox/openapp_enabled"
 
     /** 总开关：关闭时 hook 完全不介入（官方 switchBarConfig.isChecked）。 */
-    fun enabled(): Boolean = Prefs.getBool(KEY_ENABLED, false) ||
-        try { java.io.File(FILE_ENABLED).exists() } catch (_: Throwable) { false }
+    fun enabled(): Boolean = try {
+        java.io.File(FILE_ENABLED).exists()
+    } catch (_: Throwable) { Prefs.getBool(KEY_ENABLED, false) }
 
     fun setEnabled(on: Boolean) {
         Prefs.putBool(KEY_ENABLED, on)
