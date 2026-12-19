@@ -1,0 +1,68 @@
+package com.tomcat927.thanox.pro.core
+
+/**
+ * 后台启动记录（对齐官方 DetailedStartRecordsActivity / StartRecord）：
+ *  - 记录来源：Xposed `ProcStartObserver` 在 `ProcessList.startProcessLocked` 处写入 `/data/system/thanox/start_log`
+ *  - 行格式：`MM-dd HH:mm:ss|allow|pkg|method|starter`（method = broadcast/service/content provider/activity…）
+ *  - allow = 名单内应用被豁免放行（前台/全局白名单）；block = 被自启拦截、后台限制或应用锁拦下
+ *  - 「尽力省电」开启时写 `/data/system/thanox/start_log_off`，hook 侧据此停止记录
+ */
+object StartRecords {
+
+    private const val FILE_LOG = "/data/system/thanox/start_log"
+    private const val FILE_OFF = "/data/system/thanox/start_log_off"
+
+    /** 一条记录；result = "allow" / "block"。 */
+    data class Rec(
+        val time: String,
+        val result: String,
+        val pkg: String,
+        val method: String,
+        val starter: String,
+    ) {
+        val allowed: Boolean get() = result == "allow"
+    }
+
+    /** 尽力省电：暂停/恢复后台启动记录（对齐官方「尽力省电」摘要里的「暂停后台启动记录」）。 */
+    fun setRecording(enabled: Boolean) {
+        if (enabled) {
+            Shell.exec("rm -f $FILE_OFF")
+        } else {
+            Shell.exec("mkdir -p /data/system/thanox; echo 1 > $FILE_OFF; chmod 644 $FILE_OFF")
+        }
+    }
+
+    fun isRecording(): Boolean = try {
+        val out = Shell.exec("ls $FILE_OFF 2>/dev/null").trim()
+        !out.contains("start_log_off")
+    } catch (_: Throwable) { true }
+
+    /** 读取全部记录（新→旧）；pkg 非空时只看该应用。 */
+    fun all(pkg: String? = null, limit: Int = 1000): List<Rec> {
+        val out = try { Shell.exec("cat $FILE_LOG 2>/dev/null") } catch (_: Throwable) { "" }
+        if (out.isBlank()) return emptyList()
+        return out.lineSequence()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && it.contains("|") }
+            .mapNotNull { line ->
+                val p = line.split("|")
+                if (p.size < 5) return@mapNotNull null
+                Rec(p[0], p[1], p[2], p[3], p[4])
+            }
+            .filter { pkg == null || it.pkg == pkg }
+            .toList()
+            .asReversed()
+            .take(limit)
+    }
+
+    /** 统计：各应用被拦截次数（用于列表徽标）。 */
+    fun blockedCount(pkgs: Collection<String>): Map<String, Int> {
+        val set = pkgs.toHashSet()
+        return all(limit = 2000).filter { !it.allowed && set.contains(it.pkg) }
+            .groupingBy { it.pkg }.eachCount()
+    }
+
+    fun clear() {
+        Shell.exec(": > $FILE_LOG; chmod 644 $FILE_LOG")
+    }
+}

@@ -206,6 +206,49 @@ object ProcStartObserver {
         }
     }
 
+    /**
+     * 追加一条启动记录到 /data/system/thanox/start_log（对齐官方 StartRecord：允许/阻止 + 方法 + 来源）。
+     * 行格式：`MM-dd HH:mm:ss|allow|pkg|method|starter`；文件超 200KB 时只留最近 500 行。
+     * 尽力省电开启（/data/system/thanox/start_log_off 存在）时不写入。
+     */
+    private val recentRec = java.util.HashMap<String, Long>()
+
+    private fun record(result: String, pkg: String, method: String, starter: String) {
+        try {
+            if (java.io.File("/data/system/thanox/start_log_off").exists()) return
+            // 同一应用同一方式 60 秒内只留一条，避免高频进程启动把日志刷爆
+            val key = "$pkg|$method|$result"
+            val now = SystemClock.elapsedRealtime()
+            synchronized(recentRec) {
+                val last = recentRec[key] ?: 0L
+                if (now - last < 60_000L) return
+                if (recentRec.size > 400) recentRec.clear()
+                recentRec[key] = now
+            }
+            val f = java.io.File("/data/system/thanox/start_log")
+            val ts = java.text.SimpleDateFormat("MM-dd HH:mm:ss", java.util.Locale.getDefault())
+                .format(java.util.Date())
+            f.appendText("$ts|$result|$pkg|$method|${starter.replace("|", "/")}\n")
+            if (f.length() > 200_000L) {
+                val keep = f.readLines().takeLast(500)
+                f.writeText(keep.joinToString("\n") + "\n")
+            }
+        } catch (_: Throwable) {
+        }
+    }
+
+    /** 后台启动来源的发起方包名（HostingRecord 的 defining 信息），取不到返回空。 */
+    private fun starterOf(param: XC_MethodHook.MethodHookParam): String {
+        for (a in param.args) {
+            if (a == null || !a.javaClass.name.endsWith("HostingRecord")) continue
+            val byMethod = runCatching { XposedHelpers.callMethod(a, "getDefiningProcessName") as? String }.getOrNull()
+            if (!byMethod.isNullOrBlank()) return byMethod
+            val byField = runCatching { XposedHelpers.getObjectField(a, "mDefiningProcessName") as? String }.getOrNull()
+            if (!byField.isNullOrBlank()) return byField
+        }
+        return ""
+    }
+
     /** 兼容两种重载：从 ApplicationInfo 或 ProcessRecord.info 取包名；从 HostingRecord.getType 取来源。 */
     private fun dataOf(param: XC_MethodHook.MethodHookParam): Pair<String?, String> {
         var pkg: String? = null
@@ -245,6 +288,7 @@ object ProcStartObserver {
                         var ok = false
                         runCatching { param.setResult(null); ok = true }
                         XposedBridge.log("[Thanox] blocked applock: $pkg type=$type setResult=$ok")
+                        record("block", pkg, type, starterOf(param))
                         return
                     }
                     // 后台运行限制：名单内禁止后台来源(service/broadcast/content provider)启动
@@ -252,13 +296,19 @@ object ProcStartObserver {
                         var ok = false
                         runCatching { param.setResult(null); ok = true }
                         XposedBridge.log("[Thanox] blocked bg-restrict: $pkg type=$type setResult=$ok")
+                        record("block", pkg, type, starterOf(param))
                         return
                     }
                     // 自启拦截：仅后台来源
-                    if (autoSet.contains(pkg) && isBg && !exempt) {
-                        var ok = false
-                        runCatching { param.setResult(null); ok = true }
-                        XposedBridge.log("[Thanox] blocked autostart: $pkg type=$type setResult=$ok")
+                    if (autoSet.contains(pkg) && isBg) {
+                        if (exempt) {
+                            record("allow", pkg, type, starterOf(param))
+                        } else {
+                            var ok = false
+                            runCatching { param.setResult(null); ok = true }
+                            XposedBridge.log("[Thanox] blocked autostart: $pkg type=$type setResult=$ok")
+                            record("block", pkg, type, starterOf(param))
+                        }
                     }
                 } catch (_: Throwable) {
                 }

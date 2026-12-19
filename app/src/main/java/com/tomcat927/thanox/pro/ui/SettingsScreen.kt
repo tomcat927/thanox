@@ -72,6 +72,7 @@ import com.tomcat927.thanox.pro.core.Prefs
 import com.tomcat927.thanox.pro.core.Rules
 import com.tomcat927.thanox.pro.core.Shell
 import com.tomcat927.thanox.pro.core.ShizukuManager
+import com.tomcat927.thanox.pro.core.StartRecords
 import com.tomcat927.thanox.pro.core.Stats
 import com.tomcat927.thanox.pro.core.UpdateManager
 import com.tomcat927.thanox.pro.core.UpdateDownloadManager
@@ -279,6 +280,10 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
         OneKeyBoostSettingsScreen(onBack = { settingsSub = null })
         return
     }
+    if (settingsSub == "startrecords") {
+        StartRecordsScreen(onBack = { settingsSub = null })
+        return
+    }
 
     Column(
         modifier = Modifier.fillMaxSize().padding(12.dp).verticalScroll(rememberScrollState()),
@@ -296,6 +301,7 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                 NavItem(Icons.Filled.Tune, "功能开关", "集中管理各项功能开关") { settingsSub = "switches" }
                 SettingSwitch(Icons.Filled.BatteryChargingFull, "尽力省电", "暂停后台启动记录、权限访问记录、隐匿记录，以尽可能节省系统资源和电量", eco) { v ->
                     eco = v; Prefs.putBool(Prefs.KEY_ECO_SAVER, v)
+                    Thread { StartRecords.setRecording(!v) }.start()
                     if (!v) Stats.log("尽力省电已关闭")
                 }
                 SettingSwitch(Icons.Filled.Shield, "应用稳定性维护", "启动稳定性维护功能，可在一定程度上防止由于禁用/干扰应用的某些组件、行为导致的应用或系统崩溃（需 Xposed，本版不支持）", false, enabled = false) {}
@@ -481,6 +487,7 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                 NavItem(Icons.Filled.Bolt, "自动化", "锁屏清理 · 划卡即停 · 场景") { onNavigate(2) }
                 NavItem(Icons.Filled.History, "运行记录", "事件日志") { onNavigate(3) }
                 NavItem(Icons.Filled.Block, "后台运行限制", "禁止名单应用后台运行（Xposed）") { onNavigate(5) }
+                NavItem(Icons.Filled.History, "自启详细记录", "允许/阻止的后台启动记录") { settingsSub = "startrecords" }
                 NavItem(Icons.Filled.Lock, "应用锁解锁历史", "解锁/失败/拦截记录") { onNavigate(6) }
                 NavItem(Icons.Filled.Notifications, "通知亮屏(按应用)", "仅名单应用通知点亮屏幕") { onNavigate(7) }
             }

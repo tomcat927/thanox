@@ -74,6 +74,7 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
     var status by remember { mutableStateOf("") }
     var confirmDisable by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
+    var showStartRecords by remember { mutableStateOf(false) }
     var showInfo by remember { mutableStateOf(false) }
     var mgmt by remember { mutableStateOf<String?>(null) }
     var clipBlock by remember { mutableStateOf(false) }
@@ -155,6 +156,11 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
         return
     }
 
+    if (showStartRecords) {
+        StartRecordsScreen(onBack = { showStartRecords = false }, targetPkg = pkg, targetLabel = label)
+        return
+    }
+
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).verticalScroll(rememberScrollState())) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text("←", fontSize = 22.sp, color = MaterialTheme.colorScheme.onSurface) }
@@ -215,6 +221,10 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
 
         // Thanox 顺序：后台启动 → 后台运行 → 任务清理 → 隐匿 → 受监视的应用 → 通知亮屏
         Section("配置项")
+        NavRow(
+            "自启详细记录",
+            "查看该应用被允许/阻止的后台启动记录（方法、来源、时间）"
+        ) { showStartRecords = true }
         Item("后台启动", "关闭后禁止该应用后台自启（广播/服务/Provider，需 Xposed 模块生效）；默认允许", inBootAllow) { v ->
             scope.launch {
                 withContext(Dispatchers.IO) {

@@ -85,6 +85,8 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
     var relockSwitch by remember { mutableStateOf(Prefs.getBool(Prefs.KEY_APPLOCK_RELOCK_SWITCH, true)) }
     var verifyMode by remember { mutableStateOf(Prefs.getStr(Prefs.KEY_APPLOCK_VERIFY_MODE, "pin")) }
     var searchMode by remember { mutableStateOf(false) }
+    var showRecords by remember { mutableStateOf(false) }
+    var recordPkg by remember { mutableStateOf<String?>(null) }
     var typeFilter by remember { mutableStateOf(if (mode == "protect") "全部" else "三方") }
     var sortBy by remember { mutableStateOf("默认") }
     val focusRequester = remember { FocusRequester() }
@@ -137,6 +139,12 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
         }.sortedBy { if (sortBy == "包名") it.pkg else it.label.lowercase() }
     }
 
+    if (showRecords) {
+        StartRecordsScreen(onBack = { showRecords = false; recordPkg = null },
+            targetPkg = recordPkg, targetLabel = if (recordPkg != null) apps.firstOrNull { it.pkg == recordPkg }?.label ?: "" else "")
+        return
+    }
+
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         // 顶栏（搜索态：搜索框直接在顶栏内，对齐官方 AioAppList）
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -158,6 +166,9 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
                 }
                 if (mode == "freeze" && onOpenSettings != null) {
                     TextButton(onClick = { onOpenSettings() }) { Text("⚙ 设置", fontSize = 14.sp) }
+                }
+                if (mode == "boot") {
+                    TextButton(onClick = { showRecords = true }) { Text("查看详细记录", fontSize = 14.sp) }
                 }
                 TextButton(onClick = { searchMode = true }) { Text("🔍", fontSize = 18.sp) }
             }
@@ -228,8 +239,12 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
                         else Text(a.label.take(1), fontSize = 16.sp)
                     }
                     Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f).clickable(enabled = mode == "boot") {
+                        recordPkg = a.pkg
+                        showRecords = true
+                    }) {
                         Text(a.label, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (mode == "boot") Text("查看该应用启动记录", fontSize = 11.sp, color = Color(0xFF9AA0B4))
                     }
                     Switch(checked = on, enabled = master, onCheckedChange = { v ->
                         states = states + (a.pkg to v)
