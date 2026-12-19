@@ -12,7 +12,7 @@ Last updated: 2026-12-20
 ## 目标与状态
 逐项复刻官方 Thanox Pro（包名 `com.tomcat927.thanox.pro`，对照只读 clone 在 `C:\Users\admin\AppData\Local\Temp\opencode\thanox-op\ref\Thanox`），持续对齐官方页面/动作/设置项，红米真机取证后提交并更新 parity。
 用户口径：**「继续复刻任务，不要再询问下一步」**。
-当前状态：**进行中**；`main=b699fc6`，工作区干净；无功能性阻塞。
+当前状态：**进行中**；`main=550deb8`，工作区干净；无功能性阻塞。
 
 ## 最近完成（2026-12-20）
 - `b699fc6`：**任务清理设置页**对齐官方 `CleanTaskRemovalSettingsActivity`——`TaskClean.kt`(三开关 + notifApps/audioApps/vpnApps 检测)、`TaskCleanSettingsScreen.kt`(策略三开关+实时命中数)；`CleanupService` 划卡强停按 `TaskClean.skipped()` 跳过；入口=任务清理页顶栏「⚙ 设置」+设置「功能入口」。真机取证（Redmi Note 12 Turbo `bd6e7d6b`）：显示「3 个应用在通知栏」「1 个 VPN 应用」，三开关落盘 `clean_skip_notif/audio/vpn=true` 后还原 false。截图 `tc1.png`~`tc7.png`。
