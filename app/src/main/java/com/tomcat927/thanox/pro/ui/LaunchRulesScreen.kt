@@ -62,7 +62,10 @@ fun LaunchRulesScreen(onBack: () -> Unit) {
     var status by remember { mutableStateOf("") }
 
     suspend fun reload() {
-        val (r, c) = withContext(Dispatchers.IO) { LaunchRules.all() to LaunchRules.cascade() }
+        val (r, c) = withContext(Dispatchers.IO) {
+            LaunchRules.migrateLegacy()
+            LaunchRules.all() to LaunchRules.cascade()
+        }
         rules = r
         cascade = c
     }

@@ -59,14 +59,17 @@ class HookEntry : IXposedHookLoadPackage {
  */
 object OpenAppAskHook {
     @Volatile private var lastRead = 0L
-    @Volatile private var askSet: Set<String> = emptySet()
+    @Volatile private var legacyAsk: Set<String> = emptySet()
+    @Volatile private var modes: Map<String, Int> = emptyMap()
+    @Volatile private var allowLists: Map<String, Set<String>> = emptyMap()
     @Volatile private var rules: List<Rule> = emptyList()
     @Volatile private var cascade = false
     private val pkgRe = Regex("^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z0-9_]+)+$")
 
+    private const val MODE_IGNORE = -1
     private const val MODE_ALLOW = 0
     private const val MODE_ASK = 1
-    private const val MODE_DENY = -1
+    private const val MODE_ALLOW_LISTED = 2
 
     /** 解析后的一行规则（hook 侧轻量版，避免依赖 App 代码）。 */
     private class Rule(val mode: Int, val caller: String, val target: String) {
@@ -85,38 +88,71 @@ object OpenAppAskHook {
         val now = SystemClock.elapsedRealtime()
         if (now - lastRead > 3000) {
             lastRead = now
-            askSet = readLines("/data/system/thanox/openapp_ask")
+            // 旧版：openapp_ask 名单（仅 ASK）——保留兼容
+            legacyAsk = readLines("/data/system/thanox/openapp_ask")
                 .map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.toSet()
+            // 单应用设置（allow/ask/allow_listed/ignore）：openapp_modes 每行 `caller|int`
+            modes = readLines("/data/system/thanox/openapp_modes").mapNotNull { line ->
+                val p = line.trim().split("|")
+                if (p.size < 2 || p[0].isBlank()) return@mapNotNull null
+                val v = p[1].toIntOrNull() ?: when (p[1].uppercase()) {
+                    "ALLOW" -> MODE_ALLOW
+                    "ASK" -> MODE_ASK
+                    "ALLOW_LISTED" -> MODE_ALLOW_LISTED
+                    "IGNORE" -> MODE_IGNORE
+                    else -> return@mapNotNull null
+                }
+                p[0] to v
+            }.toMap()
             rules = readLines("/data/system/thanox/openapp_rules").mapNotNull { line ->
                 val p = line.trim().split(Regex("\\s+"))
                 if (p.size < 3) return@mapNotNull null
                 val mode = when (p[0].uppercase()) {
                     "ALLOW" -> MODE_ALLOW
                     "ASK" -> MODE_ASK
-                    "DENY" -> MODE_DENY
+                    "DENY" -> MODE_IGNORE
                     else -> return@mapNotNull null
                 }
                 Rule(mode, p[1], p[2])
             }
             cascade = java.io.File("/data/system/thanox/openapp_rules_cascade").exists()
+            allowLists = readLines("/data/system/thanox/openapp_allowlist").mapNotNull { line ->
+                val p = line.trim().split("|")
+                if (p.size < 2 || p[0].isBlank() || p[1].isBlank()) null else p[0] to p[1]
+            }.groupBy({ it.first }, { it.second }).mapValues { it.value.toSet() }
         }
+    }
+
+    /** 单应用设置结果；null = 未配置（默认允许）。 */
+    private fun perApp(caller: String, target: String): Int? {
+        val m = modes[caller]
+        if (m != null) return when (m) {
+            MODE_IGNORE -> MODE_IGNORE
+            MODE_ASK -> MODE_ASK
+            MODE_ALLOW_LISTED -> if (allowLists[caller]?.contains(target) == true) MODE_ALLOW else MODE_ASK
+            else -> null
+        }
+        val list = allowLists[caller]
+        if (list != null) return if (list.contains(target)) MODE_ALLOW else MODE_ASK
+        if (legacyAsk.contains(caller)) return MODE_ASK
+        return null
     }
 
     /** 返回命中模式；null = 放行。 */
     private fun decide(caller: String, target: String): Int? {
         val hits = rules.filter { it.matches(caller, target) }
-        val deny = hits.filter { it.mode == MODE_DENY }.maxByOrNull { it.specificity }
-        if (deny != null) return MODE_DENY
+        val deny = hits.filter { it.mode == MODE_IGNORE }.maxByOrNull { it.specificity }
+        if (deny != null) return MODE_IGNORE
         val ask = hits.filter { it.mode == MODE_ASK }.maxByOrNull { it.specificity }
         val allow = hits.filter { it.mode == MODE_ALLOW }.maxByOrNull { it.specificity }
-        val perApp = askSet.contains(caller)
+        val per = perApp(caller, target)
         if (allow != null) {
-            if (cascade && perApp) return MODE_ASK
+            if (cascade && per != null) return per
             if (ask != null && ask.specificity >= allow.specificity) return MODE_ASK
             return MODE_ALLOW
         }
         if (ask != null) return MODE_ASK
-        return if (perApp) MODE_ASK else null
+        return per
     }
 
     private fun targetOf(intent: android.content.Intent): String? = try {
@@ -128,7 +164,7 @@ object OpenAppAskHook {
             override fun beforeHookedMethod(param: MethodHookParam) {
                 try {
                     refresh()
-                    if (askSet.isEmpty() && rules.isEmpty()) return
+                    if (legacyAsk.isEmpty() && modes.isEmpty() && rules.isEmpty() && allowLists.isEmpty()) return
                     val intent = param.args.filterIsInstance<android.content.Intent>().firstOrNull() ?: return
                     val target = targetOf(intent) ?: return
                     val caller = param.args.filterIsInstance<String>()
@@ -136,9 +172,12 @@ object OpenAppAskHook {
                     if (target == caller) return
                     val mode = decide(caller, target) ?: return
                     if (mode == MODE_ALLOW) return
-                    // ASK 无浮窗可弹 → 与 DENY 一样同步阻止，并记录
+                    // ASK 无浮窗可弹 → 与 DENY/IGNORE 一样同步阻止，并记录
                     param.setResult(null)
-                    val tag = if (mode == MODE_DENY) "deny" else "ask"
+                    val tag = when (mode) {
+                        MODE_IGNORE -> "deny"
+                        else -> "ask"
+                    }
                     XposedBridge.log("[Thanox] blocked openapp-$tag: $caller -> $target")
                 } catch (_: Throwable) {
                 }

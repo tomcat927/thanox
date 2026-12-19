@@ -16,7 +16,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -24,6 +26,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,20 +42,22 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tomcat927.thanox.pro.core.AppEntry
 import com.tomcat927.thanox.pro.core.AppOps
-import com.tomcat927.thanox.pro.core.Prefs
-import com.tomcat927.thanox.pro.core.Shell
+import com.tomcat927.thanox.pro.core.LaunchRules
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** 拓展「打开其他应用」：应用选择器，点选即拉起该应用。 */
 @Composable
 fun OpenOtherAppScreen(onBack: () -> Unit) {
     val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
     var apps by remember { mutableStateOf<List<AppEntry>>(emptyList()) }
     var query by remember { mutableStateOf("") }
     var showSearch by remember { mutableStateOf(false) }
     var typeFilter by remember { mutableStateOf("三方") }
-    var ask by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var modes by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
+    var dialogPkg by remember { mutableStateOf<String?>(null) }
     var showRules by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -61,14 +66,7 @@ fun OpenOtherAppScreen(onBack: () -> Unit) {
     }
     LaunchedEffect(Unit) {
         apps = withContext(Dispatchers.IO) { AppOps.listLaunchable(ctx) }
-        ask = Prefs.ask().toSet()
-    }
-    fun syncAsk(s: Set<String>) {
-        Prefs.setAsk(s)
-        var cmd = "mkdir -p /data/system/thanox; : > /data/system/thanox/openapp_ask; "
-        for (p in s) cmd += "echo $p >> /data/system/thanox/openapp_ask; "
-        cmd += "chmod 644 /data/system/thanox/openapp_ask"
-        Shell.runSu(cmd)
+        modes = withContext(Dispatchers.IO) { LaunchRules.migrateLegacy(); LaunchRules.modes() }
     }
     val shown = remember(apps, query, typeFilter) {
         apps.filter { a ->
@@ -100,7 +98,7 @@ fun OpenOtherAppScreen(onBack: () -> Unit) {
             }
         }
         if (!showSearch) {
-            Text("跨应用启动控制：每行「允许/询问」。询问=该应用打开其他应用时被阻止并记录（无浮窗，需 Xposed 模块生效）。",
+            Text("跨应用启动控制：点右侧状态切换「允许 / 询问 / 允许列表 / 忽略」。询问与忽略在无浮窗时=阻止并记录（需 Xposed 模块生效）。",
                 fontSize = 12.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -130,19 +128,59 @@ fun OpenOtherAppScreen(onBack: () -> Unit) {
                     }
                     Spacer(Modifier.width(16.dp))
                     Text(a.label, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    val setting = modes[a.pkg] ?: LaunchRules.SETTING_ALLOW
                     Text(
-                        if (a.pkg in ask) "询问" else "允许",
+                        LaunchRules.shortLabel(setting),
                         fontSize = 13.sp,
-                        color = if (a.pkg in ask) Color(0xFFB26A00) else Color(0xFF2E7D32),
-                        modifier = Modifier.clickable {
-                            val s = Prefs.ask()
-                            if (a.pkg in s) s.remove(a.pkg) else s.add(a.pkg)
-                            syncAsk(s)
-                            ask = s.toSet()
-                        }.padding(8.dp)
+                        color = when (setting) {
+                            LaunchRules.SETTING_IGNORE -> Color(0xFFC62828)
+                            LaunchRules.SETTING_ASK -> Color(0xFFB26A00)
+                            LaunchRules.SETTING_ALLOW_LISTED -> Color(0xFF3D5AFE)
+                            else -> Color(0xFF2E7D32)
+                        },
+                        modifier = Modifier.clickable { dialogPkg = a.pkg }.padding(8.dp)
                     )
                 }
             }
         }
+    }
+
+    val dp = dialogPkg
+    if (dp != null) {
+        val cur = modes[dp] ?: LaunchRules.SETTING_ALLOW
+        val options = listOf(
+            LaunchRules.SETTING_ALLOW to "允许（默认）",
+            LaunchRules.SETTING_ASK to "询问（无浮窗 → 阻止并记录）",
+            LaunchRules.SETTING_ALLOW_LISTED to "允许列表（只放行白名单目标）",
+            LaunchRules.SETTING_IGNORE to "忽略（阻止该应用启动其他应用）"
+        )
+        AlertDialog(
+            onDismissRequest = { dialogPkg = null },
+            title = { Text(apps.firstOrNull { it.pkg == dp }?.label ?: dp) },
+            text = {
+                Column {
+                    options.forEach { (v, title) ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable {
+                                dialogPkg = null
+                                scope.launch {
+                                    withContext(Dispatchers.IO) {
+                                        LaunchRules.setSetting(dp, v)
+                                        LaunchRules.syncAskFile()
+                                    }
+                                    modes = withContext(Dispatchers.IO) { LaunchRules.modes() }
+                                }
+                            }.padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(selected = cur == v, onClick = null)
+                            Spacer(Modifier.size(8.dp))
+                            Text(title, fontSize = 14.sp)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { dialogPkg = null }) { Text("取消") } }
+        )
     }
 }

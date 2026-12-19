@@ -23,6 +23,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -43,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tomcat927.thanox.pro.core.AppOps
 import com.tomcat927.thanox.pro.core.Freeze
+import com.tomcat927.thanox.pro.core.LaunchRules
 import com.tomcat927.thanox.pro.core.Prefs
 import com.tomcat927.thanox.pro.core.PrivacyRecords
 import com.tomcat927.thanox.pro.core.Rules
@@ -71,7 +73,10 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
     var inHide by remember { mutableStateOf(false) }
     var inNotifWake by remember { mutableStateOf(false) }
     var inFreeze by remember { mutableStateOf(false) }
-    var inAsk by remember { mutableStateOf(false) }
+    var openAppSetting by remember { mutableStateOf(LaunchRules.SETTING_ALLOW) }
+    var allowListCount by remember { mutableStateOf(0) }
+    var showAllowList by remember { mutableStateOf(false) }
+    var showOpenAppDialog by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
     var confirmDisable by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
@@ -124,6 +129,7 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
 
     suspend fun refresh() {
         withContext(Dispatchers.IO) {
+            LaunchRules.migrateLegacy()
             bg = AppOps.readOp(pkg, "RUN_IN_BACKGROUND").contains("ignore")
             any = AppOps.readOp(pkg, "RUN_ANY_IN_BACKGROUND").contains("ignore")
             wake = AppOps.readOp(pkg, "WAKE_LOCK").contains("ignore")
@@ -135,7 +141,8 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
             inTaskClean = Prefs.taskClean().contains(pkg)
             inBootAllow = !Rules.bootBlocked().contains(pkg)
             inFreeze = Prefs.freeze().contains(pkg)
-            inAsk = Prefs.ask().contains(pkg)
+            openAppSetting = LaunchRules.settingOf(pkg)
+            allowListCount = LaunchRules.allowListOf(pkg).size
             inWatch = try { Shell.exec("grep -qxF '$pkg' /data/system/thanox/watch_apps 2>/dev/null && echo 1 || echo 0").contains("1") } catch (_: Throwable) { false }
             inHide = try { Shell.exec("grep -qxF '$pkg' /data/system/thanox/hide_apps 2>/dev/null && echo 1 || echo 0").contains("1") } catch (_: Throwable) { false }
             inNotifWake = try { Shell.exec("grep -qxF '$pkg' /data/system/thanox/notif_wake_apps 2>/dev/null && echo 1 || echo 0").contains("1") } catch (_: Throwable) { false }
@@ -175,6 +182,11 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
 
     if (showCheatRecords) {
         CheatRecordsScreen(onBack = { showCheatRecords = false })
+        return
+    }
+
+    if (showAllowList) {
+        LaunchAllowListScreen(pkg, label, onBack = { showAllowList = false; scope.launch { refresh() } })
         return
     }
 
@@ -317,19 +329,22 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
         }
         DisabledInfo("活检解冻（DOL）", "检测到应用启动请求后自动解冻该应用（需 Xposed，本版不支持）")
 
-        Item("打开其他应用", if (inAsk) "询问（该应用打开其他应用时被阻止并记录，需 Xposed）" else "允许", inAsk) { v ->
-            scope.launch {
-                withContext(Dispatchers.IO) {
-                    val s = Prefs.ask(); if (v) s.add(pkg) else s.remove(pkg); Prefs.setAsk(s)
-                    val cmd = StringBuilder("mkdir -p /data/system/thanox; : > /data/system/thanox/openapp_ask; ")
-                    for (p in s) cmd.append("echo ").append(p).append(" >> /data/system/thanox/openapp_ask; ")
-                    cmd.append("chmod 644 /data/system/thanox/openapp_ask")
-                    Shell.exec(cmd.toString())
+        NavRow(
+            "打开其他应用",
+            buildString {
+                append(LaunchRules.settingLabel(openAppSetting))
+                when (openAppSetting) {
+                    LaunchRules.SETTING_ALLOW_LISTED -> append("（$allowListCount 个允许目标）")
+                    LaunchRules.SETTING_ASK, LaunchRules.SETTING_IGNORE ->
+                        append("（本版无悬浮询问窗，按阻止并记录；需 Xposed）")
                 }
-                inAsk = v
-                Stats.log("详情 打开其他应用 ${pkg} -> ${if (v) "询问" else "允许"}")
-                status = "打开其他应用 -> ${if (v) "询问" else "允许"}"
             }
+        ) { showOpenAppDialog = true }
+        if (openAppSetting == LaunchRules.SETTING_ALLOW_LISTED) {
+            NavRow(
+                "允许列表（$allowListCount 个目标）",
+                "只允许该应用启动白名单内的目标应用（对齐官方 AllowList）"
+            ) { showAllowList = true }
         }
 
         Section("隐私")
@@ -561,6 +576,46 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
                 }) { Text("停用") }
             },
             dismissButton = { TextButton(onClick = { confirmDisable = false }) { Text("取消") } }
+        )
+    }
+
+    if (showOpenAppDialog) {
+        val options = listOf(
+            LaunchRules.SETTING_ALLOW to "允许（默认，不限制）",
+            LaunchRules.SETTING_ASK to "询问（本版无浮窗 → 阻止并记录，需 Xposed）",
+            LaunchRules.SETTING_ALLOW_LISTED to "允许列表（只放行白名单目标，其余按询问处理）",
+            LaunchRules.SETTING_IGNORE to "忽略（阻止该应用启动任何其他应用）"
+        )
+        AlertDialog(
+            onDismissRequest = { showOpenAppDialog = false },
+            title = { Text("打开其他应用") },
+            text = {
+                Column {
+                    options.forEach { (value, title) ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable {
+                                showOpenAppDialog = false
+                                scope.launch {
+                                    withContext(Dispatchers.IO) {
+                                        LaunchRules.setSetting(pkg, value)
+                                        LaunchRules.syncAskFile()
+                                    }
+                                    refresh()
+                                    Stats.log("详情 打开其他应用 $pkg -> ${LaunchRules.settingLabel(value)}")
+                                    status = "打开其他应用 -> ${LaunchRules.settingLabel(value)}"
+                                    if (value == LaunchRules.SETTING_ALLOW_LISTED) showAllowList = true
+                                }
+                            }.padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(selected = openAppSetting == value, onClick = null)
+                            Spacer(Modifier.size(8.dp))
+                            Text(title, fontSize = 14.sp)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showOpenAppDialog = false }) { Text("取消") } }
         )
     }
 
