@@ -584,7 +584,7 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
             LaunchRules.SETTING_ALLOW to "允许（默认，不限制）",
             LaunchRules.SETTING_ASK to "询问（本版无浮窗 → 阻止并记录，需 Xposed）",
             LaunchRules.SETTING_ALLOW_LISTED to "允许列表（只放行白名单目标，其余按询问处理）",
-            LaunchRules.SETTING_IGNORE to "忽略（阻止该应用启动任何其他应用）"
+            LaunchRules.SETTING_IGNORE to "拒绝（阻止该应用启动任何其他应用）"
         )
         AlertDialog(
             onDismissRequest = { showOpenAppDialog = false },

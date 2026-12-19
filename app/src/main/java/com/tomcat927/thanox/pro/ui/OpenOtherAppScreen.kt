@@ -57,6 +57,7 @@ fun OpenOtherAppScreen(onBack: () -> Unit) {
     var showSearch by remember { mutableStateOf(false) }
     var typeFilter by remember { mutableStateOf("三方") }
     var modes by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
+    var enabled by remember { mutableStateOf(false) }
     var dialogPkg by remember { mutableStateOf<String?>(null) }
     var showRules by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
@@ -67,6 +68,7 @@ fun OpenOtherAppScreen(onBack: () -> Unit) {
     LaunchedEffect(Unit) {
         apps = withContext(Dispatchers.IO) { AppOps.listLaunchable(ctx) }
         modes = withContext(Dispatchers.IO) { LaunchRules.migrateLegacy(); LaunchRules.modes() }
+        enabled = withContext(Dispatchers.IO) { LaunchRules.enabled() }
     }
     val shown = remember(apps, query, typeFilter) {
         apps.filter { a ->
@@ -98,7 +100,27 @@ fun OpenOtherAppScreen(onBack: () -> Unit) {
             }
         }
         if (!showSearch) {
-            Text("跨应用启动控制：点右侧状态切换「允许 / 询问 / 允许列表 / 忽略」。询问与忽略在无浮窗时=阻止并记录（需 Xposed 模块生效）。",
+            // 总开关（对齐官方 SwitchBarConfig：launch_other_app + isLaunchOtherAppBlockerEnabled）
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("打开其他应用", fontSize = 16.sp)
+                    Text(if (enabled) "已启用：按下方每应用设置拦截跨应用启动" else "未启用：不拦截任何跨应用启动",
+                        fontSize = 12.sp, color = Color(0xFF9AA0B4))
+                }
+                androidx.compose.material3.Switch(
+                    checked = enabled,
+                    onCheckedChange = { v ->
+                        enabled = v
+                        scope.launch {
+                            withContext(Dispatchers.IO) { LaunchRules.setEnabled(v) }
+                        }
+                    }
+                )
+            }
+            Text("点右侧状态切换「允许 / 询问 / 允许列表 / 拒绝」。询问与拒绝在无浮窗时=阻止并记录（需 Xposed 模块生效）。",
                 fontSize = 12.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -152,7 +174,7 @@ fun OpenOtherAppScreen(onBack: () -> Unit) {
             LaunchRules.SETTING_ALLOW to "允许（默认）",
             LaunchRules.SETTING_ASK to "询问（无浮窗 → 阻止并记录）",
             LaunchRules.SETTING_ALLOW_LISTED to "允许列表（只放行白名单目标）",
-            LaunchRules.SETTING_IGNORE to "忽略（阻止该应用启动其他应用）"
+            LaunchRules.SETTING_IGNORE to "拒绝（阻止该应用启动其他应用）"
         )
         AlertDialog(
             onDismissRequest = { dialogPkg = null },

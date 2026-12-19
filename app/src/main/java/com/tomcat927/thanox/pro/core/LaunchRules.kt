@@ -147,20 +147,49 @@ object LaunchRules {
         if (setting != SETTING_ALLOW_LISTED) allowListClear(caller)
     }
 
+    /** 批量设置（对齐官方「全部允许/全部询问/全部拒绝」批量操作）。 */
+    fun setSettingBatch(callers: Collection<String>, setting: Int) {
+        if (callers.isEmpty()) return
+        val m = modes().toMutableMap()
+        for (c in callers) {
+            if (setting == SETTING_ALLOW) m.remove(c) else m[c] = setting
+            if (setting != SETTING_ALLOW_LISTED) allowListClear(c)
+        }
+        writeLines(FILE_MODES, m.map { (c, v) -> "$c|$v" })
+    }
+
     fun settingLabel(setting: Int): String = when (setting) {
-        SETTING_IGNORE -> "忽略（阻止）"
+        SETTING_IGNORE -> "拒绝（阻止）"
         SETTING_ASK -> "询问（阻止并记录）"
         SETTING_ALLOW_LISTED -> "允许列表"
         else -> "允许"
     }
 
-    /** 列表里显示的短标签。 */
+    /** 列表里显示的短标签（对齐官方 launch_other_app_options_*：允许/询问/拒绝/允许列表）。 */
     fun shortLabel(setting: Int): String = when (setting) {
-        SETTING_IGNORE -> "忽略"
+        SETTING_IGNORE -> "拒绝"
         SETTING_ASK -> "询问"
         SETTING_ALLOW_LISTED -> "允许列表"
         else -> "允许"
     }
+
+    // ---------------- 总开关（对齐官方 isLaunchOtherAppBlockerEnabled） ----------------
+
+    private const val FILE_ENABLED = "/data/system/thanox/openapp_enabled"
+
+    /** 总开关：关闭时 hook 完全不介入（官方 switchBarConfig.isChecked）。 */
+    fun enabled(): Boolean = Prefs.getBool(KEY_ENABLED, false)
+
+    fun setEnabled(on: Boolean) {
+        Prefs.putBool(KEY_ENABLED, on)
+        if (on) {
+            Shell.exec("mkdir -p /data/system/thanox; echo 1 > $FILE_ENABLED; chmod 644 $FILE_ENABLED")
+        } else {
+            Shell.exec("rm -f $FILE_ENABLED")
+        }
+    }
+
+    const val KEY_ENABLED = "openapp_blocker_enabled"
 
     /** 兼容旧数据：早期只存 `openapp_ask` 名单，读取时视为 ASK。 */
     fun legacyAskSet(): Set<String> = try {

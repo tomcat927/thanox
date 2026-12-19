@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -54,6 +55,7 @@ import kotlinx.coroutines.withContext
 @Composable
 fun LaunchRulesScreen(onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     var rules by remember { mutableStateOf<List<LaunchRules.Rule>>(emptyList()) }
     var cascade by remember { mutableStateOf(false) }
     var showAdd by remember { mutableStateOf(false) }
@@ -81,6 +83,14 @@ fun LaunchRulesScreen(onBack: () -> Unit) {
             Text("规则", fontSize = 20.sp, fontWeight = FontWeight.Medium,
                 modifier = Modifier.padding(start = 6.dp))
             Spacer(Modifier.weight(1f))
+            TextButton(onClick = {
+                try {
+                    val ctx = context
+                    ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
+                        android.net.Uri.parse("https://tornaco.github.io/Thanox-Docs/zh/guide/launch_other_app.html"))
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                } catch (_: Throwable) { }
+            }) { Text("Wiki", fontSize = 14.sp) }
             TextButton(onClick = { input = ""; error = ""; showAdd = true }) { Text("＋", fontSize = 20.sp) }
         }
 

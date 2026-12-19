@@ -64,6 +64,7 @@ object OpenAppAskHook {
     @Volatile private var allowLists: Map<String, Set<String>> = emptyMap()
     @Volatile private var rules: List<Rule> = emptyList()
     @Volatile private var cascade = false
+    @Volatile private var enabled = false
     private val pkgRe = Regex("^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z0-9_]+)+$")
 
     private const val MODE_IGNORE = -1
@@ -116,6 +117,7 @@ object OpenAppAskHook {
                 Rule(mode, p[1], p[2])
             }
             cascade = java.io.File("/data/system/thanox/openapp_rules_cascade").exists()
+            enabled = java.io.File("/data/system/thanox/openapp_enabled").exists()
             allowLists = readLines("/data/system/thanox/openapp_allowlist").mapNotNull { line ->
                 val p = line.trim().split("|")
                 if (p.size < 2 || p[0].isBlank() || p[1].isBlank()) null else p[0] to p[1]
@@ -164,6 +166,7 @@ object OpenAppAskHook {
             override fun beforeHookedMethod(param: MethodHookParam) {
                 try {
                     refresh()
+                    if (!enabled) return
                     if (legacyAsk.isEmpty() && modes.isEmpty() && rules.isEmpty() && allowLists.isEmpty()) return
                     val intent = param.args.filterIsInstance<android.content.Intent>().firstOrNull() ?: return
                     val target = targetOf(intent) ?: return

@@ -149,8 +149,6 @@ fun LaunchAllowListScreen(callerPkg: String, callerLabel: String, onBack: () -> 
                             Text(t, fontSize = 11.sp, color = Color(0xFF9AA0B4),
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        Text("移除", fontSize = 12.sp, color = Color(0xFFC62828),
-                            modifier = Modifier.padding(start = 8.dp))
                     }
                 }
             }
