@@ -612,6 +612,21 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                         copyToClipboard(ctx, "https://github.com/tomcat927/thanox/discussions"); toast = "已复制群组地址"
                     }
                 }
+                NavItem(Icons.Filled.Flag, "反馈建议", "打开 GitHub Issues 提交问题 / 建议") {
+                    try {
+                        ctx.startActivity(
+                            Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/tomcat927/thanox/issues"))
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    } catch (_: Throwable) {
+                        copyToClipboard(ctx, "https://github.com/tomcat927/thanox/issues"); toast = "已复制 Issues 地址"
+                    }
+                }
+                NavItem(Icons.Filled.Info, "复制诊断信息", "版本 / 包名 / 机型 / Android 版本（反馈时附上）") {
+                    val diag = "Thanox Pro v0.12.0 (12) · com.tomcat927.thanox.pro\n" +
+                        "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} · Android ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT})"
+                    copyToClipboard(ctx, diag); toast = "已复制诊断信息"
+                }
                 NavItem(Icons.Filled.Info, "开放源代码许可", "第三方开源组件许可（Apache-2.0 等）") { showLicenses = true }
                 NavItem(Icons.Filled.Flag, "GitHub 仓库", "github.com/tomcat927/thanox") {
                     copyToClipboard(ctx, "https://github.com/tomcat927/thanox"); toast = "已复制仓库地址"
