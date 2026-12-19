@@ -12,7 +12,7 @@ Last updated: 2026-12-20
 ## 目标与状态
 逐项复刻官方 Thanox Pro（包名 `com.tomcat927.thanox.pro`，对照只读 clone 在 `C:\Users\admin\AppData\Local\Temp\opencode\thanox-op\ref\Thanox`），持续对齐官方页面/动作/设置项，红米真机取证后提交并更新 parity。
 用户口径：**「继续复刻任务，不要再询问下一步」**。
-当前状态：**进行中**；`main=16cae1b`，工作区干净；无功能性阻塞。
+当前状态：**进行中**；代码最新 `16cae1b`（文档随之更新），工作区干净；无功能性阻塞。
 
 ## 最近完成（2026-12-20）
 - `601efa0` + `16cae1b`(修清空分类反向)：**启动记录图表页**对齐官方 `ComposeStartChartActivity`——`StartChartScreen` 允许/阻止/合并三分类环形图(Canvas 手绘、中心总次数、点扇区命中该应用记录、点中心进全部记录)、图例(应用名+次数可点)、按分类清空(`StartRecords.clearOf` 保留另一类)、排除 android/systemui、最多 24 段；`StartRecords.counts()` 统计；入口=后台启动页顶栏 📊。真机取证（bd6e7d6b）：合并 15 次(微信5/123云盘4/支付宝3/钉钉3)、允许 6、阻止 9；点扇区→123云盘 4 条、点中心→全部 10 条；允许分类清空后 `allow=0/block=10`。截图 `sc13.png`~`sc18.png`。
