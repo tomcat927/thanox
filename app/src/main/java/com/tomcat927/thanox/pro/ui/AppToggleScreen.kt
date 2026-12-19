@@ -87,6 +87,7 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
     var searchMode by remember { mutableStateOf(false) }
     var showRecords by remember { mutableStateOf(false) }
     var recordPkg by remember { mutableStateOf<String?>(null) }
+    var showCleanSettings by remember { mutableStateOf(false) }
     var typeFilter by remember { mutableStateOf(if (mode == "protect") "全部" else "三方") }
     var sortBy by remember { mutableStateOf("默认") }
     val focusRequester = remember { FocusRequester() }
@@ -145,6 +146,11 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
         return
     }
 
+    if (showCleanSettings) {
+        TaskCleanSettingsScreen(onBack = { showCleanSettings = false })
+        return
+    }
+
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         // 顶栏（搜索态：搜索框直接在顶栏内，对齐官方 AioAppList）
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -169,6 +175,9 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
                 }
                 if (mode == "boot") {
                     TextButton(onClick = { showRecords = true }) { Text("查看详细记录", fontSize = 14.sp) }
+                }
+                if (mode == "clean") {
+                    TextButton(onClick = { showCleanSettings = true }) { Text("⚙ 设置", fontSize = 14.sp) }
                 }
                 TextButton(onClick = { searchMode = true }) { Text("🔍", fontSize = 18.sp) }
             }

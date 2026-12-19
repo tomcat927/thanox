@@ -238,13 +238,15 @@ class CleanupService : Service() {
 
                         // 达到阈值即视为「从最近任务划掉」，按范围规则强停（仅划卡即停开启时）
                         if (swipeOn) {
+                            // 任务清理设置（对齐官方）：跳过有通知 / 在播放音频 / VPN 应用
+                            val skipped = runCatching { TaskClean.skipped() }.getOrDefault(emptySet())
                             val victims = ArrayList<String>()
                             for ((p, cnt) in missing) {
                                 if (cnt < threshold || p == packageName) continue
                                 val eligible = if (global) {
                                     third.contains(p) && !allow.contains(p) && !protect.contains(p)
                                 } else watch.contains(p)
-                                if (eligible) victims.add(p)
+                                if (eligible && !skipped.contains(p)) victims.add(p)
                             }
                             for (p in victims) {
                                 Shell.exec("am force-stop $p")

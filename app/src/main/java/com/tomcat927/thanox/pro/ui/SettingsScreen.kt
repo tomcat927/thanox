@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.FormatListBulleted
 import androidx.compose.material.icons.filled.Handyman
@@ -284,6 +285,10 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
         StartRecordsScreen(onBack = { settingsSub = null })
         return
     }
+    if (settingsSub == "taskclean") {
+        TaskCleanSettingsScreen(onBack = { settingsSub = null })
+        return
+    }
 
     Column(
         modifier = Modifier.fillMaxSize().padding(12.dp).verticalScroll(rememberScrollState()),
@@ -488,6 +493,7 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                 NavItem(Icons.Filled.History, "运行记录", "事件日志") { onNavigate(3) }
                 NavItem(Icons.Filled.Block, "后台运行限制", "禁止名单应用后台运行（Xposed）") { onNavigate(5) }
                 NavItem(Icons.Filled.History, "自启详细记录", "允许/阻止的后台启动记录") { settingsSub = "startrecords" }
+                NavItem(Icons.Filled.Delete, "任务清理设置", "跳过有通知/在播放音频/VPN 的应用") { settingsSub = "taskclean" }
                 NavItem(Icons.Filled.Lock, "应用锁解锁历史", "解锁/失败/拦截记录") { onNavigate(6) }
                 NavItem(Icons.Filled.Notifications, "通知亮屏(按应用)", "仅名单应用通知点亮屏幕") { onNavigate(7) }
             }
