@@ -124,14 +124,26 @@ fun NotifCenterScreen(onBack: () -> Unit) {
                 fontSize = 12.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(16.dp)
             )
         } else {
+            val groups = remember(shown) {
+                val m = LinkedHashMap<String, MutableList<NotifLog.NEntry>>()
+                for (e in shown) m.getOrPut(dayLabel(e.timeMs)) { mutableListOf() }.add(e)
+                m
+            }
             LazyColumn(Modifier.fillMaxWidth().weight(1f).padding(top = 6.dp)) {
-                items(shown) { e ->
-                    Row(Modifier.fillMaxWidth().clickable { detail = e }.padding(horizontal = 18.dp, vertical = 6.dp), verticalAlignment = Alignment.Top) {
-                        Column(Modifier.weight(1f)) {
-                            Text("${df.format(java.util.Date(e.timeMs))}  ·  ${labelOf(e.pkg)}",
-                                fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
-                            Text("${e.title}: ${e.text}", fontSize = 13.sp,
-                                color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                groups.forEach { (label, list) ->
+                    item(key = "h_$label") {
+                        Text("$label · ${list.size} 条", fontSize = 12.sp, fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp))
+                    }
+                    items(list) { e ->
+                        Row(Modifier.fillMaxWidth().clickable { detail = e }.padding(horizontal = 18.dp, vertical = 6.dp), verticalAlignment = Alignment.Top) {
+                            Column(Modifier.weight(1f)) {
+                                Text("${df.format(java.util.Date(e.timeMs))}  ·  ${labelOf(e.pkg)}",
+                                    fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
+                                Text("${e.title}: ${e.text}", fontSize = 13.sp,
+                                    color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
                         }
                     }
                 }
@@ -163,6 +175,20 @@ fun NotifCenterScreen(onBack: () -> Unit) {
             },
             dismissButton = { TextButton(onClick = { detail = null }) { Text("关闭") } }
         )
+    }
+}
+
+private fun dayLabel(ms: Long): String {
+    val fmtDay = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.getDefault())
+    val cal = java.util.Calendar.getInstance()
+    val today = fmtDay.format(cal.time)
+    cal.add(java.util.Calendar.DAY_OF_YEAR, -1)
+    val yesterday = fmtDay.format(cal.time)
+    val k = fmtDay.format(java.util.Date(ms))
+    return when (k) {
+        today -> "今天"
+        yesterday -> "昨天"
+        else -> java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault()).format(java.util.Date(ms))
     }
 }
 
