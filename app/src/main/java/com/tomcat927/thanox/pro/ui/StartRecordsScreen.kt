@@ -200,7 +200,7 @@ fun StartRecordsScreen(
                         appendLine("方法：${methodLabel(r.method)}")
                         appendLine("来源：${r.starter.ifBlank { "未知" }}")
                         appendLine("包名：${r.pkg}")
-                        append("记录文件：/data/system/thanox/start_log")
+                        append("记录文件：/data/system/thanox_x/start_log")
                     },
                     fontSize = 13.sp
                 )

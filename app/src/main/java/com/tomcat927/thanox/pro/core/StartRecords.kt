@@ -2,15 +2,15 @@ package com.tomcat927.thanox.pro.core
 
 /**
  * 后台启动记录（对齐官方 DetailedStartRecordsActivity / StartRecord）：
- *  - 记录来源：Xposed `ProcStartObserver` 在 `ProcessList.startProcessLocked` 处写入 `/data/system/thanox/start_log`
+ *  - 记录来源：Xposed `ProcStartObserver` 在 `ProcessList.startProcessLocked` 处写入 `/data/system/thanox_x/start_log`
  *  - 行格式：`MM-dd HH:mm:ss|allow|pkg|method|starter`（method = broadcast/service/content provider/activity…）
  *  - allow = 名单内应用被豁免放行（前台/全局白名单）；block = 被自启拦截、后台限制或应用锁拦下
- *  - 「尽力省电」开启时写 `/data/system/thanox/start_log_off`，hook 侧据此停止记录
+ *  - 「尽力省电」开启时写 `/data/system/thanox_x/start_log_off`，hook 侧据此停止记录
  */
 object StartRecords {
 
-    private const val FILE_LOG = "/data/system/thanox/start_log"
-    private const val FILE_OFF = "/data/system/thanox/start_log_off"
+    private const val FILE_LOG = "/data/system/thanox_x/start_log"
+    private const val FILE_OFF = "/data/system/thanox_x/start_log_off"
 
     /** 一条记录；result = "allow" / "block"。 */
     data class Rec(
@@ -28,7 +28,7 @@ object StartRecords {
         if (enabled) {
             Shell.exec("rm -f $FILE_OFF")
         } else {
-            Shell.exec("mkdir -p /data/system/thanox; echo 1 > $FILE_OFF; chmod 644 $FILE_OFF")
+            Shell.exec("mkdir -p /data/system/thanox_x; echo 1 > $FILE_OFF; chmod 644 $FILE_OFF")
         }
     }
 

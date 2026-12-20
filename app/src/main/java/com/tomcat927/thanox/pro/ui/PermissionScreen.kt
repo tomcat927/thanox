@@ -42,7 +42,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * 权限管理（功能版）：通过 Xposed PermNotifyHook 记录的敏感权限使用日志（/data/system/thanox/perm_log）展示，
+ * 权限管理（功能版）：通过 Xposed PermNotifyHook 记录的敏感权限使用日志（/data/system/thanox_x/perm_log）展示，
  * 并提供“记录开关”（写 perm_notify="*" 开启记录）。
  * 支持 时间线 / 按应用统计 视图切换、按应用筛选、清空。
  */
@@ -60,12 +60,12 @@ fun PermissionScreen(onBack: () -> Unit) {
 
     suspend fun loadRecords() {
         rows = withContext(Dispatchers.IO) {
-            Shell.runSu("tail -n 200 /data/system/thanox/perm_log 2>/dev/null")
+            Shell.runSu("tail -n 200 /data/system/thanox_x/perm_log 2>/dev/null")
                 .lineSequence().map { it.trim() }.filter { it.isNotBlank() && !it.startsWith("(") }.toList().asReversed()
         }
     }
     suspend fun loadState() {
-        val v = withContext(Dispatchers.IO) { Shell.runSu("cat /data/system/thanox/perm_notify 2>/dev/null") }
+        val v = withContext(Dispatchers.IO) { Shell.runSu("cat /data/system/thanox_x/perm_notify 2>/dev/null") }
         recording = v.contains("*")
     }
     LaunchedEffect(Unit) { loadState(); loadRecords() }
@@ -85,7 +85,7 @@ fun PermissionScreen(onBack: () -> Unit) {
             TextButton(onClick = { scope.launch { loadRecords(); msg = "已刷新" } }) { Text("刷新", fontSize = 14.sp, color = OxColors.primary) }
             TextButton(onClick = {
                 scope.launch {
-                    withContext(Dispatchers.IO) { Shell.runSu(": > /data/system/thanox/perm_log; chmod 666 /data/system/thanox/perm_log") }
+                    withContext(Dispatchers.IO) { Shell.runSu(": > /data/system/thanox_x/perm_log; chmod 666 /data/system/thanox_x/perm_log") }
                     msg = "已清空记录"
                     filterPkg = null
                     loadRecords()
@@ -105,9 +105,9 @@ fun PermissionScreen(onBack: () -> Unit) {
                         scope.launch {
                             withContext(Dispatchers.IO) {
                                 if (v) {
-                                    Shell.runSu("mkdir -p /data/system/thanox; touch /data/system/thanox/perm_log; chmod 666 /data/system/thanox/perm_log; printf '*' > /data/system/thanox/perm_notify; chmod 644 /data/system/thanox/perm_notify")
+                                    Shell.runSu("mkdir -p /data/system/thanox_x; touch /data/system/thanox_x/perm_log; chmod 666 /data/system/thanox_x/perm_log; printf '*' > /data/system/thanox_x/perm_notify; chmod 644 /data/system/thanox_x/perm_notify")
                                 } else {
-                                    Shell.runSu(": > /data/system/thanox/perm_notify; chmod 644 /data/system/thanox/perm_notify")
+                                    Shell.runSu(": > /data/system/thanox_x/perm_notify; chmod 644 /data/system/thanox_x/perm_notify")
                                 }
                             }
                             msg = if (v) "已开启记录" else "已关闭记录"

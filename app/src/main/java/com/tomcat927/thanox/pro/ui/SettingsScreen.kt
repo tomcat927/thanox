@@ -262,11 +262,11 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                 "应用锁" to "${Prefs.applockLocal().size}",
                 "白名单(免清理)" to "${Prefs.allow().size}",
                 "任务清理" to "${Prefs.taskClean().size}",
-                "自启拦截" to "${c("/data/system/thanox/autostart_block")}",
-                "唤醒锁拦截" to "${c("/data/system/thanox/wakelock_block")}",
-                "后台运行限制" to "${c("/data/system/thanox/bg_restrict")}",
-                "隐匿" to "${c("/data/system/thanox/hide_apps")}",
-                "权限记录" to (if (runCatching { Shell.runSu("cat /data/system/thanox/perm_notify 2>/dev/null") }.getOrDefault("").contains("*")) "开" else "关")
+                "自启拦截" to "${c("/data/system/thanox_x/autostart_block")}",
+                "唤醒锁拦截" to "${c("/data/system/thanox_x/wakelock_block")}",
+                "后台运行限制" to "${c("/data/system/thanox_x/bg_restrict")}",
+                "隐匿" to "${c("/data/system/thanox_x/hide_apps")}",
+                "权限记录" to (if (runCatching { Shell.runSu("cat /data/system/thanox_x/perm_notify 2>/dev/null") }.getOrDefault("").contains("*")) "开" else "关")
             )
         }
     }

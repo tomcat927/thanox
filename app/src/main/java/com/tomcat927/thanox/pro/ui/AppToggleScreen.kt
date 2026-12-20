@@ -117,15 +117,15 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
                 "protect" -> Prefs.protect()
                 "logger" -> Prefs.logger()
                 "applock" -> Prefs.applockLocal()
-                "wakelock" -> Shell.exec("cat /data/system/thanox/wakelock_block 2>/dev/null")
+                "wakelock" -> Shell.exec("cat /data/system/thanox_x/wakelock_block 2>/dev/null")
                     .lineSequence().map { it.trim() }.filter { it.isNotBlank() && !it.startsWith("(") }.toHashSet()
-                "permnotify" -> Shell.exec("cat /data/system/thanox/perm_notify 2>/dev/null")
+                "permnotify" -> Shell.exec("cat /data/system/thanox_x/perm_notify 2>/dev/null")
                     .lineSequence().map { it.trim() }.filter { it.isNotBlank() && !it.startsWith("(") }.toHashSet()
-                "bgrestrict" -> Shell.exec("cat /data/system/thanox/bg_restrict 2>/dev/null")
+                "bgrestrict" -> Shell.exec("cat /data/system/thanox_x/bg_restrict 2>/dev/null")
                     .lineSequence().map { it.trim() }.filter { it.isNotBlank() && !it.startsWith("(") }.toHashSet()
-                "hideapps" -> Shell.exec("cat /data/system/thanox/hide_apps 2>/dev/null")
+                "hideapps" -> Shell.exec("cat /data/system/thanox_x/hide_apps 2>/dev/null")
                     .lineSequence().map { it.trim() }.filter { it.isNotBlank() && !it.startsWith("(") }.toHashSet()
-                "notifwake" -> Shell.exec("cat /data/system/thanox/notif_wake_apps 2>/dev/null")
+                "notifwake" -> Shell.exec("cat /data/system/thanox_x/notif_wake_apps 2>/dev/null")
                     .lineSequence().map { it.trim() }.filter { it.isNotBlank() && !it.startsWith("(") }.toHashSet()
                 else -> mutableSetOf<String>()
             }
@@ -239,7 +239,7 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
                     // 通知亮屏：主开关需同时写全局 notif_wake(NotifWakeHook.enabled 读取)，否则总开关不生效
                     if (mode == "notifwake") {
                         Thread {
-                            Shell.exec("mkdir -p /data/system/thanox; echo ${if (v) "1" else "0"} > /data/system/thanox/notif_wake; chmod 644 /data/system/thanox/notif_wake")
+                            Shell.exec("mkdir -p /data/system/thanox_x; echo ${if (v) "1" else "0"} > /data/system/thanox_x/notif_wake; chmod 644 /data/system/thanox_x/notif_wake")
                         }.start()
                     }
                     Stats.log("$title 总开关 -> $v")
@@ -309,41 +309,41 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
                                     val local = Prefs.applockLocal(); if (v) local.add(a.pkg) else local.remove(a.pkg); Prefs.setApplockLocal(local)
                                     val finalOn = states.filter { it.value }.keys
                                     val cmd = buildString {
-                                        append("mkdir -p /data/system/thanox; : > /data/system/thanox/applock_block; ")
-                                        for (p in finalOn) append("echo ").append(p).append(" >> /data/system/thanox/applock_block; ")
-                                        append("chmod 644 /data/system/thanox/applock_block")
+                                        append("mkdir -p /data/system/thanox_x; : > /data/system/thanox_x/applock_block; ")
+                                        for (p in finalOn) append("echo ").append(p).append(" >> /data/system/thanox_x/applock_block; ")
+                                        append("chmod 644 /data/system/thanox_x/applock_block")
                                     }
                                     Shell.exec(cmd)
                                 } else if (mode == "wakelock") {
                                     val finalOn = states.filter { it.value }.keys
                                     val cmd = buildString {
-                                        append("mkdir -p /data/system/thanox; : > /data/system/thanox/wakelock_block; ")
-                                        for (p in finalOn) append("echo ").append(p).append(" >> /data/system/thanox/wakelock_block; ")
-                                        append("chmod 644 /data/system/thanox/wakelock_block")
+                                        append("mkdir -p /data/system/thanox_x; : > /data/system/thanox_x/wakelock_block; ")
+                                        for (p in finalOn) append("echo ").append(p).append(" >> /data/system/thanox_x/wakelock_block; ")
+                                        append("chmod 644 /data/system/thanox_x/wakelock_block")
                                     }
                                     Shell.exec(cmd)
                                 } else if (mode == "permnotify") {
                                     val finalOn = states.filter { it.value }.keys
                                     val cmd = buildString {
-                                        append("mkdir -p /data/system/thanox; : > /data/system/thanox/perm_notify; ")
-                                        for (p in finalOn) append("echo ").append(p).append(" >> /data/system/thanox/perm_notify; ")
-                                        append("chmod 644 /data/system/thanox/perm_notify")
+                                        append("mkdir -p /data/system/thanox_x; : > /data/system/thanox_x/perm_notify; ")
+                                        for (p in finalOn) append("echo ").append(p).append(" >> /data/system/thanox_x/perm_notify; ")
+                                        append("chmod 644 /data/system/thanox_x/perm_notify")
                                     }
                                     Shell.exec(cmd)
                                 } else if (mode == "bgrestrict") {
                                     val finalOn = states.filter { it.value }.keys
                                     val cmd = buildString {
-                                        append("mkdir -p /data/system/thanox; : > /data/system/thanox/bg_restrict; ")
-                                        for (p in finalOn) append("echo ").append(p).append(" >> /data/system/thanox/bg_restrict; ")
-                                        append("chmod 644 /data/system/thanox/bg_restrict")
+                                        append("mkdir -p /data/system/thanox_x; : > /data/system/thanox_x/bg_restrict; ")
+                                        for (p in finalOn) append("echo ").append(p).append(" >> /data/system/thanox_x/bg_restrict; ")
+                                        append("chmod 644 /data/system/thanox_x/bg_restrict")
                                     }
                                     Shell.exec(cmd)
                                 } else if (mode == "hideapps") {
                                     val finalOn = states.filter { it.value }.keys
                                     val cmd = buildString {
-                                        append("mkdir -p /data/system/thanox; : > /data/system/thanox/hide_apps; ")
-                                        for (p in finalOn) append("echo ").append(p).append(" >> /data/system/thanox/hide_apps; ")
-                                        append("chmod 644 /data/system/thanox/hide_apps")
+                                        append("mkdir -p /data/system/thanox_x; : > /data/system/thanox_x/hide_apps; ")
+                                        for (p in finalOn) append("echo ").append(p).append(" >> /data/system/thanox_x/hide_apps; ")
+                                        append("chmod 644 /data/system/thanox_x/hide_apps")
                                     }
                                     Shell.exec(cmd)
                                 } else if (mode == "protect") {
@@ -353,9 +353,9 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
                                 } else if (mode == "notifwake") {
                                     val finalOn = states.filter { it.value }.keys
                                     val cmd = buildString {
-                                        append("mkdir -p /data/system/thanox; : > /data/system/thanox/notif_wake_apps; ")
-                                        for (p in finalOn) append("echo ").append(p).append(" >> /data/system/thanox/notif_wake_apps; ")
-                                        append("chmod 644 /data/system/thanox/notif_wake_apps")
+                                        append("mkdir -p /data/system/thanox_x; : > /data/system/thanox_x/notif_wake_apps; ")
+                                        for (p in finalOn) append("echo ").append(p).append(" >> /data/system/thanox_x/notif_wake_apps; ")
+                                        append("chmod 644 /data/system/thanox_x/notif_wake_apps")
                                     }
                                     Shell.exec(cmd)
                                 }

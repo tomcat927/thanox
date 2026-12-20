@@ -208,13 +208,13 @@ fun AppSetsScreen(onBack: () -> Unit) {
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         TextButton(onClick = {
                                             scope.launch {
-                                                withContext(Dispatchers.IO) { applyXposedList("/data/system/thanox/autostart_block", g.pkgs) }
+                                                withContext(Dispatchers.IO) { applyXposedList("/data/system/thanox_x/autostart_block", g.pkgs) }
                                                 Stats.log("应用集[${g.name}] 自启拦截 ${g.pkgs.size} 个"); status = "已加入自启拦截 ${g.pkgs.size} 个"
                                             }
                                         }) { Text("自启拦截", fontSize = 13.sp) }
                                         TextButton(onClick = {
                                             scope.launch {
-                                                withContext(Dispatchers.IO) { applyXposedList("/data/system/thanox/wakelock_block", g.pkgs) }
+                                                withContext(Dispatchers.IO) { applyXposedList("/data/system/thanox_x/wakelock_block", g.pkgs) }
                                                 Stats.log("应用集[${g.name}] 唤醒锁拦截 ${g.pkgs.size} 个"); status = "已加入唤醒锁拦截 ${g.pkgs.size} 个"
                                             }
                                         }) { Text("唤醒锁拦截", fontSize = 13.sp) }
@@ -222,13 +222,13 @@ fun AppSetsScreen(onBack: () -> Unit) {
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         TextButton(onClick = {
                                             scope.launch {
-                                                withContext(Dispatchers.IO) { applyXposedList("/data/system/thanox/bg_restrict", g.pkgs) }
+                                                withContext(Dispatchers.IO) { applyXposedList("/data/system/thanox_x/bg_restrict", g.pkgs) }
                                                 Stats.log("应用集[${g.name}] 后台限制 ${g.pkgs.size} 个"); status = "已加入后台限制 ${g.pkgs.size} 个"
                                             }
                                         }) { Text("后台限制", fontSize = 13.sp) }
                                         TextButton(onClick = {
                                             scope.launch {
-                                                withContext(Dispatchers.IO) { applyXposedList("/data/system/thanox/hide_apps", g.pkgs) }
+                                                withContext(Dispatchers.IO) { applyXposedList("/data/system/thanox_x/hide_apps", g.pkgs) }
                                                 Stats.log("应用集[${g.name}] 隐藏 ${g.pkgs.size} 个"); status = "已加入隐藏 ${g.pkgs.size} 个"
                                             }
                                         }) { Text("隐藏", fontSize = 13.sp) }
@@ -329,10 +329,10 @@ private fun appLabel(ctx: android.content.Context, pkg: String): String {
     } catch (_: Throwable) { pkg }
 }
 
-/** 把一组包名幂等地追加进 /data/system/thanox 下的某名单文件（root）。 */
+/** 把一组包名幂等地追加进 /data/system/thanox_x 下的某名单文件（root）。 */
 private fun applyXposedList(file: String, pkgs: Collection<String>) {
     if (pkgs.isEmpty()) return
-    val sb = StringBuilder("mkdir -p /data/system/thanox; touch ").append(file).append("; ")
+    val sb = StringBuilder("mkdir -p /data/system/thanox_x; touch ").append(file).append("; ")
     for (p in pkgs) {
         sb.append("grep -qxF '").append(p).append("' ").append(file).append(" || echo ").append(p).append(" >> ").append(file).append("; ")
     }

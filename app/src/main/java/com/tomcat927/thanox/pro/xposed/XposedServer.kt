@@ -12,7 +12,7 @@ import de.robv.android.xposed.XposedHelpers
  *  - app 在调用 ActivityManager.getMemoryInfo(m) 前，把请求魔数/序号/操作码
  *    写进 MemoryInfo 的阈值字段（app 侧不需要写任何共享文件）；
  *  - hook 在 system_server 里于 getMemoryInfo 执行前读取这些字段，执行 op，
- *    把结果写到 /data/system/thanox/xposed_out（首行为 seq）；
+ *    把结果写到 /data/system/thanox_x/xposed_out（首行为 seq）；
  *  - app 用 java.io.File 读回结果（appdomain 可读 system_data_file）。
  *
  * 当前 op：
@@ -21,7 +21,7 @@ import de.robv.android.xposed.XposedHelpers
  *  - ping：连通性探测，返回 ok。
  */
 object XposedServer {
-    private const val OUT = "/data/system/thanox/xposed_out"
+    private const val OUT = "/data/system/thanox_x/xposed_out"
     private val REQS = arrayOf(
         "/data/data/com.tomcat927.thanox.pro/files/xposed_req",
         "/data/user/0/com.tomcat927.thanox.pro/files/xposed_req",
@@ -76,6 +76,7 @@ object XposedServer {
 
     fun install(cl: ClassLoader) {
         clRef = cl
+        ensureDir()
         val cb = object : XC_MethodHook() {
             override fun beforeHookedMethod(param: MethodHookParam) {
                 try {
@@ -162,6 +163,34 @@ object XposedServer {
     }
 
     /** 后台线程轮询 app 的请求文件（本机 app 调用不进入 system_server，只能轮询取请求）。 */
+    /** 建立 system_server 可写的名单目录 thanox_x，并从旧 thanox 目录复制现有名单（一次性）。 */
+    private fun ensureDir() {
+        try {
+            val nd = java.io.File(TPDIR)
+            if (!nd.exists()) nd.mkdirs()
+            val old = java.io.File("/data/system/" + "thanox")
+            if (old.exists() && old.isDirectory) {
+                val files = old.listFiles() ?: emptyArray()
+                var n = 0
+                for (f in files) {
+                    try {
+                        if (!f.isFile) continue
+                        val t = java.io.File(nd, f.name)
+                        if (!t.exists()) {
+                            t.writeText(f.readText())
+                            n++
+                        }
+                    } catch (_: Throwable) { }
+                }
+                XposedBridge.log("[Thanox] XposedServer dir ready, copied=$n")
+            } else {
+                XposedBridge.log("[Thanox] XposedServer dir ready (no old)")
+            }
+        } catch (t: Throwable) {
+            XposedBridge.log(t)
+        }
+    }
+
     private fun startPoller() {
         try {
             Thread {
@@ -546,7 +575,7 @@ object XposedServer {
         }
     }
 
-    private const val TPDIR = "/data/system/thanox/"
+    private const val TPDIR = "/data/system/thanox_x/"
 
     private fun chmodExec(path: String, mode: String) {
         try {

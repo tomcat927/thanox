@@ -58,7 +58,7 @@ object Backup {
 
     /** 唤醒锁名单：保留 `pkg#tag` 细粒度，导出为官方 `pkg-tag` 形式。 */
     private fun wakeLockLines(): List<String> = try {
-        Shell.exec("cat /data/system/thanox/wakelock_block 2>/dev/null").lineSequence()
+        Shell.exec("cat /data/system/thanox_x/wakelock_block 2>/dev/null").lineSequence()
             .map { it.trim() }.filter { it.isNotBlank() }.mapNotNull { line ->
                 val pkg = if (line.contains("#")) line.substringBefore("#") else line.substringBefore("-")
                 if (!pkgRe.matches(pkg)) null
@@ -72,12 +72,12 @@ object Backup {
             fun add(name: String, content: String) {
                 z.putNextEntry(ZipEntry(name)); z.write(content.toByteArray(Charsets.UTF_8)); z.closeEntry()
             }
-            add("bg_restrict_pkgs.xml", setXml(filePkgs("/data/system/thanox/bg_restrict")))
-            add("start_blocking_pkgs.xml", setXml(filePkgs("/data/system/thanox/autostart_block")))
+            add("bg_restrict_pkgs.xml", setXml(filePkgs("/data/system/thanox_x/bg_restrict")))
+            add("start_blocking_pkgs.xml", setXml(filePkgs("/data/system/thanox_x/autostart_block")))
             add("clean_up_on_task_removed_pkgs.xml", setXml(Prefs.taskClean()))
             add("blocked_wakelocks.xml", setXml(wakeLockLines()))
-            add("op_reminding_pkgs.xml", setXml(filePkgs("/data/system/thanox/perm_notify")))
-            add("screen_on_notification_pkgs.xml", setXml(filePkgs("/data/system/thanox/notif_wake_apps")))
+            add("op_reminding_pkgs.xml", setXml(filePkgs("/data/system/thanox_x/perm_notify")))
+            add("screen_on_notification_pkgs.xml", setXml(filePkgs("/data/system/thanox_x/notif_wake_apps")))
             add("smart_freeze_pkgs.xml", setXml(Prefs.freeze()))
             add("app_lock_pkgs.xml", setXml(Prefs.applockLocal()))
         }

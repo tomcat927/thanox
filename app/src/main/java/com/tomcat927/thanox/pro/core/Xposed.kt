@@ -12,7 +12,7 @@ import android.content.Context
  */
 object Xposed {
     private const val SERVICE = "thanox_xposed"
-    private const val OUT = "/data/system/thanox/xposed_out"
+    private const val OUT = "/data/system/thanox_x/xposed_out"
     private const val MAGIC_INT = 0x54484E58
     private var next = 0L
 

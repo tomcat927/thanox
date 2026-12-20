@@ -50,7 +50,7 @@ import kotlinx.coroutines.withContext
  *  - 列表：行高 min 68dp、42dp 图标 + 应用名，整行点击即移除（官方 clickableWithRipple → removeApp），无多余说明文案
  *  - 语义：该应用（caller）设为「部分允许」模式后，只能启动列表内的目标；
  *    其他目标按询问处理（本版无浮窗 → 阻止并记录）。
- *  - 落盘 `/data/system/thanox/openapp_allowlist`（每行 `caller|target`，644，hook 可读）。
+ *  - 落盘 `/data/system/thanox_x/openapp_allowlist`（每行 `caller|target`，644，hook 可读）。
  */
 @Composable
 fun LaunchAllowListScreen(callerPkg: String, callerLabel: String, onBack: () -> Unit) {

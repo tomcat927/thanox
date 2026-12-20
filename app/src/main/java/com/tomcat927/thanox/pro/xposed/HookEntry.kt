@@ -50,10 +50,10 @@ class HookEntry : IXposedHookLoadPackage {
  * `addLaunchOtherAppRule` / `setLaunchOtherAppSetting`）。
  *
  * 判定顺序（与 App 侧 core/LaunchRules 保持一致）：
- *  1. 规则文件 `/data/system/thanox/openapp_rules`（`MODE 启动者 目标`，`*` 通配）：
+ *  1. 规则文件 `/data/system/thanox_x/openapp_rules`（`MODE 启动者 目标`，`*` 通配）：
  *     DENY 优先 → ASK → ALLOW；同优先级越具体越优先。
- *  2. 级联查询模式（`/data/system/thanox/openapp_rules_cascade` 存在）+ ALLOW 命中时，
- *     再查单应用「询问」名单 `/data/system/thanox/openapp_ask`，命中则降级为 ASK。
+ *  2. 级联查询模式（`/data/system/thanox_x/openapp_rules_cascade` 存在）+ ALLOW 命中时，
+ *     再查单应用「询问」名单 `/data/system/thanox_x/openapp_ask`，命中则降级为 ASK。
  *  3. 无规则命中时，单应用「询问」名单命中 → ASK。
  * ASK 在本版按「阻止并记录」呈现（无系统级悬浮询问窗，README 已声明该降级）。
  * 名单/规则为空 = no-op（默认放行，避免误拦/开机风险）。
@@ -91,10 +91,10 @@ object OpenAppAskHook {
         if (now - lastRead > 3000) {
             lastRead = now
             // 旧版：openapp_ask 名单（仅 ASK）——保留兼容
-            legacyAsk = readLines("/data/system/thanox/openapp_ask")
+            legacyAsk = readLines("/data/system/thanox_x/openapp_ask")
                 .map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.toSet()
             // 单应用设置（allow/ask/allow_listed/ignore）：openapp_modes 每行 `caller|int`
-            modes = readLines("/data/system/thanox/openapp_modes").mapNotNull { line ->
+            modes = readLines("/data/system/thanox_x/openapp_modes").mapNotNull { line ->
                 val p = line.trim().split("|")
                 if (p.size < 2 || p[0].isBlank()) return@mapNotNull null
                 val v = p[1].toIntOrNull() ?: when (p[1].uppercase()) {
@@ -106,7 +106,7 @@ object OpenAppAskHook {
                 }
                 p[0] to v
             }.toMap()
-            rules = readLines("/data/system/thanox/openapp_rules").mapNotNull { line ->
+            rules = readLines("/data/system/thanox_x/openapp_rules").mapNotNull { line ->
                 val p = line.trim().split(Regex("\\s+"))
                 if (p.size < 3) return@mapNotNull null
                 val mode = when (p[0].uppercase()) {
@@ -117,9 +117,9 @@ object OpenAppAskHook {
                 }
                 Rule(mode, p[1], p[2])
             }
-            cascade = java.io.File("/data/system/thanox/openapp_rules_cascade").exists()
-            enabled = java.io.File("/data/system/thanox/openapp_enabled").exists()
-            allowLists = readLines("/data/system/thanox/openapp_allowlist").mapNotNull { line ->
+            cascade = java.io.File("/data/system/thanox_x/openapp_rules_cascade").exists()
+            enabled = java.io.File("/data/system/thanox_x/openapp_enabled").exists()
+            allowLists = readLines("/data/system/thanox_x/openapp_allowlist").mapNotNull { line ->
                 val p = line.trim().split("|")
                 if (p.size < 2 || p[0].isBlank() || p[1].isBlank()) null else p[0] to p[1]
             }.groupBy({ it.first }, { it.second }).mapValues { it.value.toSet() }
@@ -203,7 +203,7 @@ object NotifWakeHook {
     @Volatile private var wakeApps: Set<String> = emptySet()
 
     private fun enabled(): Boolean = try {
-        val f = java.io.File("/data/system/thanox/notif_wake")
+        val f = java.io.File("/data/system/thanox_x/notif_wake")
         if (f.exists() && f.canRead()) f.readText().trim() != "0" else true
     } catch (_: Throwable) { true }
 
@@ -212,7 +212,7 @@ object NotifWakeHook {
         if (now - lastRead > 3000) {
             lastRead = now
             wakeApps = try {
-                val f = java.io.File("/data/system/thanox/notif_wake_apps")
+                val f = java.io.File("/data/system/thanox_x/notif_wake_apps")
                 if (f.exists() && f.canRead()) f.readLines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.toSet() else emptySet()
             } catch (_: Throwable) { emptySet() }
         }
@@ -299,24 +299,24 @@ object ProcStartObserver {
         val now = SystemClock.elapsedRealtime()
         if (now - lastRead > 3000) {
             lastRead = now
-            autoSet = readPkgs("/data/system/thanox/autostart_block", "/data/local/tmp/thanox/autostart_block")
-            lockSet = readPkgs("/data/system/thanox/applock_block")
-            bgSet = readPkgs("/data/system/thanox/bg_restrict")
-            exemptSet = readPkgs("/data/system/thanox/exempt_pkgs")
-            fgPkg = runCatching { java.io.File("/data/system/thanox/foreground_pkg").readText().trim() }.getOrDefault("")
+            autoSet = readPkgs("/data/system/thanox_x/autostart_block", "/data/local/tmp/thanox/autostart_block")
+            lockSet = readPkgs("/data/system/thanox_x/applock_block")
+            bgSet = readPkgs("/data/system/thanox_x/bg_restrict")
+            exemptSet = readPkgs("/data/system/thanox_x/exempt_pkgs")
+            fgPkg = runCatching { java.io.File("/data/system/thanox_x/foreground_pkg").readText().trim() }.getOrDefault("")
         }
     }
 
     /**
-     * 追加一条启动记录到 /data/system/thanox/start_log（对齐官方 StartRecord：允许/阻止 + 方法 + 来源）。
+     * 追加一条启动记录到 /data/system/thanox_x/start_log（对齐官方 StartRecord：允许/阻止 + 方法 + 来源）。
      * 行格式：`MM-dd HH:mm:ss|allow|pkg|method|starter`；文件超 200KB 时只留最近 500 行。
-     * 尽力省电开启（/data/system/thanox/start_log_off 存在）时不写入。
+     * 尽力省电开启（/data/system/thanox_x/start_log_off 存在）时不写入。
      */
     private val recentRec = java.util.HashMap<String, Long>()
 
     private fun record(result: String, pkg: String, method: String, starter: String) {
         try {
-            if (java.io.File("/data/system/thanox/start_log_off").exists()) return
+            if (java.io.File("/data/system/thanox_x/start_log_off").exists()) return
             // 同一应用同一方式 60 秒内只留一条，避免高频进程启动把日志刷爆
             val key = "$pkg|$method|$result"
             val now = SystemClock.elapsedRealtime()
@@ -326,7 +326,7 @@ object ProcStartObserver {
                 if (recentRec.size > 400) recentRec.clear()
                 recentRec[key] = now
             }
-            val f = java.io.File("/data/system/thanox/start_log")
+            val f = java.io.File("/data/system/thanox_x/start_log")
             val ts = java.text.SimpleDateFormat("MM-dd HH:mm:ss", java.util.Locale.getDefault())
                 .format(java.util.Date())
             f.appendText("$ts|$result|$pkg|$method|${starter.replace("|", "/")}\n")
@@ -440,7 +440,7 @@ object ProcStartObserver {
 /**
  * 唤醒锁拦截：hook PowerManagerService.acquireWakeLockInternal，名单内应用申请 WakeLock 时跳过（不放行）。
  * Android13 签名：acquireWakeLockInternal(IBinder, int flags, String tag, String packageName, WorkSource, String historyTag, int uid, int pid)
- * 名单 /data/system/thanox/wakelock_block（默认空=惰性）。
+ * 名单 /data/system/thanox_x/wakelock_block（默认空=惰性）。
  */
 object WakelockBlockHook {
     private val cnt = java.util.concurrent.atomic.AtomicInteger(0)
@@ -454,13 +454,13 @@ object WakelockBlockHook {
         if (now - lastRead > 3000) {
             lastRead = now
             try {
-                val ef = java.io.File("/data/system/thanox/wakelock_enabled")
+                val ef = java.io.File("/data/system/thanox_x/wakelock_enabled")
                 enabled = !(ef.exists() && ef.canRead() && ef.readText().trim() == "0")
             } catch (_: Throwable) {
                 enabled = true
             }
             try {
-                val f = java.io.File("/data/system/thanox/wakelock_block")
+                val f = java.io.File("/data/system/thanox_x/wakelock_block")
                 val lines = if (f.exists() && f.canRead()) f.readLines().map { it.trim() }
                     .filter { it.isNotEmpty() && !it.startsWith("#") } else emptyList()
                 // 兼容：pkg（整包）/ pkg#tag（精确）/ 官方导入 pkg-tag（视为整包）
@@ -508,7 +508,7 @@ object WakelockBlockHook {
 
 /**
  * 权限访问提醒：hook AppOpsService.noteOperation / startOperation，监控名单应用的敏感权限使用并记录提醒。
- * 名单 /data/system/thanox/perm_notify（每行包名，或 "*" 表示全部；默认空=惰性）。
+ * 名单 /data/system/thanox_x/perm_notify（每行包名，或 "*" 表示全部；默认空=惰性）。
  */
 object PermNotifyHook {
     @Volatile private var lastRead = 0L
@@ -525,8 +525,8 @@ object PermNotifyHook {
         val now = SystemClock.elapsedRealtime()
         if (now - lastRead > 3000) {
             lastRead = now
-            set = readSet("/data/system/thanox/perm_notify")
-            watch = readSet("/data/system/thanox/watch_apps")
+            set = readSet("/data/system/thanox_x/perm_notify")
+            watch = readSet("/data/system/thanox_x/watch_apps")
         }
     }
 
@@ -577,10 +577,10 @@ object PermNotifyHook {
             cls.getMethod("opToName", Integer.TYPE).invoke(null, code) as? String
         }.getOrNull() ?: "op#$code"
 
-    /** 追加一条敏感权限使用记录到 /data/system/thanox/perm_log（供 App 权限管理页读取）。 */
+    /** 追加一条敏感权限使用记录到 /data/system/thanox_x/perm_log（供 App 权限管理页读取）。 */
     private fun record(pkg: String, op: String) {
         try {
-            val f = java.io.File("/data/system/thanox/perm_log")
+            val f = java.io.File("/data/system/thanox_x/perm_log")
             val ts = java.text.SimpleDateFormat("MM-dd HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())
             f.appendText("$ts  $pkg  $op\n")
             if (f.length() > 300_000L) {
@@ -630,7 +630,7 @@ object PermNotifyHook {
 }
 
 /**
- * 隐匿（隐藏应用）：hook PackageManagerService 的查询/列表 API，返回结果中过滤掉 /data/system/thanox/hide_apps 名单内的包。
+ * 隐匿（隐藏应用）：hook PackageManagerService 的查询/列表 API，返回结果中过滤掉 /data/system/thanox_x/hide_apps 名单内的包。
  * 覆盖 getInstalledPackages / getInstalledApplications(返回 ParceledListSlice) 与 queryIntentActivities*(返回 List<ResolveInfo>)。
  * 名单默认空=惰性。
  */
@@ -643,7 +643,7 @@ object HideAppsHook {
         if (now - lastRead > 3000) {
             lastRead = now
             hide = try {
-                val f = java.io.File("/data/system/thanox/hide_apps")
+                val f = java.io.File("/data/system/thanox_x/hide_apps")
                 if (f.exists() && f.canRead()) f.readLines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.toSet() else emptySet()
             } catch (_: Throwable) { emptySet() }
         }
@@ -722,7 +722,7 @@ object HideAppsHook {
 }
 
 /**
- * 包查询拦截：名单(/data/system/thanox/pkg_query_block)内的调用方，查询已安装包/应用列表时返回空（隐私：对指定 App 隐藏系统已装应用）。
+ * 包查询拦截：名单(/data/system/thanox_x/pkg_query_block)内的调用方，查询已安装包/应用列表时返回空（隐私：对指定 App 隐藏系统已装应用）。
  * 依据 Binder.getCallingUid() 判定调用方；名单默认空=惰性。可被 `pm list packages`(caller=com.android.shell) 触发验证。
  */
 object PkgQueryBlockHook {
@@ -735,7 +735,7 @@ object PkgQueryBlockHook {
         if (now - lastRead > 3000) {
             lastRead = now
             block = try {
-                val f = java.io.File("/data/system/thanox/pkg_query_block")
+                val f = java.io.File("/data/system/thanox_x/pkg_query_block")
                 if (f.exists() && f.canRead()) f.readLines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.toSet() else emptySet()
             } catch (_: Throwable) { emptySet() }
         }
@@ -798,7 +798,7 @@ object PkgQueryBlockHook {
 }
 
 /**
- * JobScheduler 拦截：名单(/data/system/thanox/job_block)内的应用，系统调度其 Job 时拒绝（RESULT_FAILURE）。
+ * JobScheduler 拦截：名单(/data/system/thanox_x/job_block)内的应用，系统调度其 Job 时拒绝（RESULT_FAILURE）。
  * hook system_server JobSchedulerService 的 schedule/scheduleAsPackage；名单默认空=惰性、仅打调试日志。
  */
 object JobBlockHook {
@@ -811,7 +811,7 @@ object JobBlockHook {
         if (now - lastRead > 3000) {
             lastRead = now
             block = try {
-                val f = java.io.File("/data/system/thanox/job_block")
+                val f = java.io.File("/data/system/thanox_x/job_block")
                 if (f.exists() && f.canRead()) f.readLines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.toSet() else emptySet()
             } catch (_: Throwable) { emptySet() }
         }
@@ -862,12 +862,12 @@ object JobBlockHook {
 /**
  * 隐私伪装记录（对齐官方 PrivacyCheatRecord / CheatRecordViewerActivity）：
  * 在 system_server / com.android.phone / providers.settings 进程里把每次伪装命中追加到
- * `/data/system/thanox/cheat_log`，行格式 `epochMillis|pkg|op|fakeValue`。
+ * `/data/system/thanox_x/cheat_log`，行格式 `epochMillis|pkg|op|fakeValue`。
  * 文件由 App 预先创建为 666（见 core/PrivacyRecords.ensure），此处只追加；记录关闭时跳过。
  */
 object CheatLog {
-    private const val FILE = "/data/system/thanox/cheat_log"
-    private const val FILE_OFF = "/data/system/thanox/cheat_log_off"
+    private const val FILE = "/data/system/thanox_x/cheat_log"
+    private const val FILE_OFF = "/data/system/thanox_x/cheat_log_off"
     private val recent = java.util.HashMap<String, Long>()
 
     @Synchronized

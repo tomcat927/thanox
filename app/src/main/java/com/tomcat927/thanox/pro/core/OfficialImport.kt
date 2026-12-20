@@ -52,7 +52,7 @@ object OfficialImport {
         fun file(name: String): List<String> = entries[name]?.let { setValues(it) } ?: emptyList()
 
         val bg = pkgs(file("bg_restrict_pkgs.xml")) - prot
-        if (bg.isNotEmpty()) { Rules.setFileList("/data/system/thanox/bg_restrict", bg); sb.append("后台限制 ${bg.size}；") }
+        if (bg.isNotEmpty()) { Rules.setFileList("/data/system/thanox_x/bg_restrict", bg); sb.append("后台限制 ${bg.size}；") }
 
         val tclean = pkgs(file("clean_up_on_task_removed_pkgs.xml")) - prot
         if (tclean.isNotEmpty()) { Prefs.setTaskClean(tclean); sb.append("任务清理 ${tclean.size}；") }
@@ -67,15 +67,15 @@ object OfficialImport {
             if (it.contains("-")) "$p#${it.substringAfter("-")}" else p
         }.toSet() - prot
         if (wl.isNotEmpty()) {
-            Rules.setFileList("/data/system/thanox/wakelock_block", wl)
+            Rules.setFileList("/data/system/thanox_x/wakelock_block", wl)
             sb.append("唤醒锁 ${wl.size}；")
         }
 
         val perm = pkgs(file("op_reminding_pkgs.xml")) - prot
-        if (perm.isNotEmpty()) { Rules.setFileList("/data/system/thanox/perm_notify", perm); sb.append("权限提醒 ${perm.size}；") }
+        if (perm.isNotEmpty()) { Rules.setFileList("/data/system/thanox_x/perm_notify", perm); sb.append("权限提醒 ${perm.size}；") }
 
         val nw = pkgs(file("screen_on_notification_pkgs.xml")) - prot
-        if (nw.isNotEmpty()) { Rules.setFileList("/data/system/thanox/notif_wake_apps", nw); sb.append("通知亮屏 ${nw.size}；") }
+        if (nw.isNotEmpty()) { Rules.setFileList("/data/system/thanox_x/notif_wake_apps", nw); sb.append("通知亮屏 ${nw.size}；") }
 
         val fz = pkgs(file("smart_freeze_pkgs.xml")) - prot
         if (fz.isNotEmpty()) {
@@ -86,7 +86,7 @@ object OfficialImport {
         val lock = pkgs(file("app_lock_pkgs.xml")) - prot
         if (lock.isNotEmpty()) {
             val l = Prefs.applockLocal(); l.addAll(lock); Prefs.setApplockLocal(l)
-            Rules.setFileList("/data/system/thanox/applock_block", lock)
+            Rules.setFileList("/data/system/thanox_x/applock_block", lock)
             sb.append("应用锁 ${lock.size}；")
         }
 

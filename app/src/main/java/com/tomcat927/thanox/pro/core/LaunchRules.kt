@@ -22,11 +22,11 @@ package com.tomcat927.thanox.pro.core
 object LaunchRules {
 
     const val KEY_CASCADE = "openapp_rule_cascade"
-    private const val FILE_RULES = "/data/system/thanox/openapp_rules"
-    private const val FILE_CASCADE = "/data/system/thanox/openapp_rules_cascade"
-    private const val FILE_ALLOWLIST = "/data/system/thanox/openapp_allowlist"
-    private const val FILE_MODES = "/data/system/thanox/openapp_modes"
-    private const val FILE_ASK_LEGACY = "/data/system/thanox/openapp_ask"
+    private const val FILE_RULES = "/data/system/thanox_x/openapp_rules"
+    private const val FILE_CASCADE = "/data/system/thanox_x/openapp_rules_cascade"
+    private const val FILE_ALLOWLIST = "/data/system/thanox_x/openapp_allowlist"
+    private const val FILE_MODES = "/data/system/thanox_x/openapp_modes"
+    private const val FILE_ASK_LEGACY = "/data/system/thanox_x/openapp_ask"
 
     /** 单应用设置（对齐官方 ActivityStackSupervisor.LaunchOtherAppPkgSetting）。 */
     const val SETTING_ALLOW = 0
@@ -57,7 +57,7 @@ object LaunchRules {
     private fun writeLines(path: String, lines: List<String>) {
         val body = lines.joinToString("\n")
         Shell.exec(
-            "mkdir -p /data/system/thanox; : > $path; " +
+            "mkdir -p /data/system/thanox_x; : > $path; " +
                 (if (body.isBlank()) "" else "printf '%s\\n' " +
                     lines.joinToString(" ") { "'${it.replace("'", "")}'" } + " > $path; ") +
                 "chmod 644 $path"
@@ -107,7 +107,7 @@ object LaunchRules {
     fun setCascade(enabled: Boolean) {
         Prefs.putBool(KEY_CASCADE, enabled)
         if (enabled) {
-            Shell.exec("mkdir -p /data/system/thanox; echo 1 > $FILE_CASCADE; chmod 644 $FILE_CASCADE")
+            Shell.exec("mkdir -p /data/system/thanox_x; echo 1 > $FILE_CASCADE; chmod 644 $FILE_CASCADE")
         } else {
             Shell.exec("rm -f $FILE_CASCADE")
         }
@@ -182,7 +182,7 @@ object LaunchRules {
 
     // ---------------- 总开关（对齐官方 isLaunchOtherAppBlockerEnabled） ----------------
 
-    private const val FILE_ENABLED = "/data/system/thanox/openapp_enabled"
+    private const val FILE_ENABLED = "/data/system/thanox_x/openapp_enabled"
 
     /** 总开关：关闭时 hook 完全不介入（官方 switchBarConfig.isChecked）。 */
     fun enabled(): Boolean = try {
@@ -192,7 +192,7 @@ object LaunchRules {
     fun setEnabled(on: Boolean) {
         Prefs.putBool(KEY_ENABLED, on)
         if (on) {
-            Shell.exec("mkdir -p /data/system/thanox; echo 1 > $FILE_ENABLED; chmod 644 $FILE_ENABLED")
+            Shell.exec("mkdir -p /data/system/thanox_x; echo 1 > $FILE_ENABLED; chmod 644 $FILE_ENABLED")
         } else {
             Shell.exec("rm -f $FILE_ENABLED")
         }
@@ -207,7 +207,7 @@ object LaunchRules {
     } catch (_: Throwable) { emptySet() }
 
     /**
-     * 把当前「询问」名单同步到 `/data/system/thanox/openapp_ask`。
+     * 把当前「询问」名单同步到 `/data/system/thanox_x/openapp_ask`。
      * 该文件是早期格式（每行一个包名），hook 侧仍作为兼容来源读取；
      * 权威数据是 [FILE_MODES]，此函数保证两处一致。
      */

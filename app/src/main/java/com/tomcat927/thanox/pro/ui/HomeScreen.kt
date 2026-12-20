@@ -416,7 +416,7 @@ fun HomeScreen(onTab: (Int) -> Unit) {
                     showNotifW = false
                     scope.launch {
                         withContext(Dispatchers.IO) {
-                            Shell.runSu("mkdir -p /data/system/thanox; echo ${if (on) "1" else "0"} > /data/system/thanox/notif_wake; chmod 644 /data/system/thanox/notif_wake")
+                            Shell.runSu("mkdir -p /data/system/thanox_x; echo ${if (on) "1" else "0"} > /data/system/thanox_x/notif_wake; chmod 644 /data/system/thanox_x/notif_wake")
                         }
                         status = "通知亮屏 -> ${if (on) "开" else "关"}"
                     }

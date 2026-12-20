@@ -58,7 +58,7 @@ fun RecoveryScreen(onBack: () -> Unit) {
 
             Text(
                 "如果你的设备因为修改了系统组件，导致无法正常启动，你可以尝试通过 recovery 或者电脑 adb 工具，" +
-                        "手动在 /data/system/thanox 目录下创建一个空文件，命名为：RestoreAllAppComponentSettings。\n" +
+                        "手动在 /data/system/thanox_x 目录下创建一个空文件，命名为：RestoreAllAppComponentSettings。\n" +
                         "本应用在系统启动阶段会尝试恢复所有应用的所有组件设置。",
                 fontSize = 12.sp, color = OxColors.onSurfaceVariant,
                 modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 12.dp)

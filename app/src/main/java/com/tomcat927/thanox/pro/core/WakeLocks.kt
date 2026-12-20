@@ -2,15 +2,15 @@ package com.tomcat927.thanox.pro.core
 
 /**
  * 唤醒锁（WakeLock）数据源与拦截名单，对齐官方 WakeLockBlockerScreen：
- *  - 总开关：/data/system/thanox/wakelock_enabled（1/0；文件缺失视为开启，保持旧名单继续生效）
- *  - 名单：/data/system/thanox/wakelock_block，每行 `pkg#tag` 精确拦截某个 tag；
+ *  - 总开关：/data/system/thanox_x/wakelock_enabled（1/0；文件缺失视为开启，保持旧名单继续生效）
+ *  - 名单：/data/system/thanox_x/wakelock_block，每行 `pkg#tag` 精确拦截某个 tag；
  *    仅写 `pkg` 表示拦截该应用全部唤醒锁（兼容旧版包级名单与官方导入的 `pkg-tag` 形式）。
  *  - 数据来源：`dumpsys power` 当前持有 + `dumpsys batterystats` 历史累计，uid 用 `pm list packages -U` 映射到包名。
  */
 object WakeLocks {
 
-    private const val FILE_BLOCK = "/data/system/thanox/wakelock_block"
-    private const val FILE_ENABLED = "/data/system/thanox/wakelock_enabled"
+    private const val FILE_BLOCK = "/data/system/thanox_x/wakelock_block"
+    private const val FILE_ENABLED = "/data/system/thanox_x/wakelock_enabled"
     private val pkgRe = Regex("^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z0-9_]+)+$")
 
     data class Item(val pkg: String, val tag: String, val held: Boolean)
@@ -30,7 +30,7 @@ object WakeLocks {
 
     fun setEnabled(enabled: Boolean) {
         val r = try { Xposed.request(Prefs.appCtx, "filewrite", "$FILE_ENABLED|${if (enabled) "1" else "0"}") } catch (_: Throwable) { null }
-        if (r != "ok") Shell.exec("mkdir -p /data/system/thanox; echo ${if (enabled) "1" else "0"} > $FILE_ENABLED; chmod 644 $FILE_ENABLED")
+        if (r != "ok") Shell.exec("mkdir -p /data/system/thanox_x; echo ${if (enabled) "1" else "0"} > $FILE_ENABLED; chmod 644 $FILE_ENABLED")
         Features.setEnabled("唤醒锁拦截", enabled)
         Stats.log("唤醒锁拦截 总开关 -> $enabled")
     }
@@ -50,7 +50,7 @@ object WakeLocks {
     private fun writeLines(lines: Collection<String>) {
         val clean = lines.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
         val cmd = buildString {
-            append("mkdir -p /data/system/thanox; : > $FILE_BLOCK; ")
+            append("mkdir -p /data/system/thanox_x; : > $FILE_BLOCK; ")
             for (l in clean) append("printf '%s\\n' '").append(l.replace("'", "")).append("' >> $FILE_BLOCK; ")
             append("chmod 644 $FILE_BLOCK")
         }

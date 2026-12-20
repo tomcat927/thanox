@@ -2,16 +2,16 @@ package com.tomcat927.thanox.pro.core
 
 /**
  * 隐私伪装记录（对齐官方 CheatRecordViewerActivity / PrivacyCheatRecord）：
- *  - 伪装 hook 命中时由 system_server / com.android.phone 进程写 `/data/system/thanox/cheat_log`
+ *  - 伪装 hook 命中时由 system_server / com.android.phone 进程写 `/data/system/thanox_x/cheat_log`
  *  - 行格式：`<epochMillis>|<pkg>|<op>|<fakeValue>`（op 用官方 PrivacyOp 文案：Android ID / IMEI / MEID / Device Id / Sim serial …）
  *  - 该文件必须由 App 先创建为 666（hook 进程是 system/phone，无权在 755 的 root 目录里建文件）：
  *    页面打开、开启伪装开关、设置里开关切换时都会调用 [ensure]
- *  - 「尽力省电」开启时写 `/data/system/thanox/cheat_log_off`，hook 侧据此暂停记录（对齐官方摘要）
+ *  - 「尽力省电」开启时写 `/data/system/thanox_x/cheat_log_off`，hook 侧据此暂停记录（对齐官方摘要）
  */
 object PrivacyRecords {
 
-    private const val FILE_LOG = "/data/system/thanox/cheat_log"
-    private const val FILE_OFF = "/data/system/thanox/cheat_log_off"
+    private const val FILE_LOG = "/data/system/thanox_x/cheat_log"
+    private const val FILE_OFF = "/data/system/thanox_x/cheat_log_off"
 
     data class Rec(
         val millis: Long,
@@ -28,7 +28,7 @@ object PrivacyRecords {
             return
         }
         Shell.exec(
-            "mkdir -p /data/system/thanox; touch $FILE_LOG; chmod 666 $FILE_LOG"
+            "mkdir -p /data/system/thanox_x; touch $FILE_LOG; chmod 666 $FILE_LOG"
         )
     }
 
@@ -39,7 +39,7 @@ object PrivacyRecords {
             if (r != "ok") Shell.exec("rm -f $FILE_OFF")
         } else {
             val r = try { Xposed.request(Prefs.appCtx, "filewrite", "$FILE_OFF|1") } catch (_: Throwable) { null }
-            if (r != "ok") Shell.exec("mkdir -p /data/system/thanox; echo 1 > $FILE_OFF; chmod 644 $FILE_OFF")
+            if (r != "ok") Shell.exec("mkdir -p /data/system/thanox_x; echo 1 > $FILE_OFF; chmod 644 $FILE_OFF")
         }
     }
 

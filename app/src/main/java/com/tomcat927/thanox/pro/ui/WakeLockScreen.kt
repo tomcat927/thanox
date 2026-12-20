@@ -54,7 +54,7 @@ import kotlinx.coroutines.withContext
 /**
  * 唤醒锁拦截（对齐官方 WakeLockBlockerScreen）：
  * 总开关 + 实验性警告 + 「只看持有中」筛选 + 按应用可展开的 tag 列表 + 逐条勾选 + 展开后批量全选/全放行。
- * 名单 /data/system/thanox/wakelock_block（`pkg#tag` 精确拦截，单写 `pkg` 整包拦截）。
+ * 名单 /data/system/thanox_x/wakelock_block（`pkg#tag` 精确拦截，单写 `pkg` 整包拦截）。
  */
 @Composable
 fun WakeLockScreen(onBack: () -> Unit) {

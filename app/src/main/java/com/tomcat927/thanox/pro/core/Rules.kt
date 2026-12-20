@@ -17,22 +17,22 @@ object Rules {
         return pkgs.size
     }
 
-    /** 后台启动黑名单（/data/system/thanox/autostart_block，Xposed hook 读取）：名单内应用被禁止后台自启。 */
+    /** 后台启动黑名单（/data/system/thanox_x/autostart_block，Xposed hook 读取）：名单内应用被禁止后台自启。 */
     fun bootBlocked(): MutableSet<String> {
-        val raw = (try { Xposed.request(Prefs.appCtx, "fileread", "/data/system/thanox/autostart_block") } catch (_: Throwable) { null })
-            ?: Shell.exec("cat /data/system/thanox/autostart_block 2>/dev/null")
+        val raw = (try { Xposed.request(Prefs.appCtx, "fileread", "/data/system/thanox_x/autostart_block") } catch (_: Throwable) { null })
+            ?: Shell.exec("cat /data/system/thanox_x/autostart_block 2>/dev/null")
         return raw.lineSequence().map { it.trim() }
             .filter { it.isNotBlank() && !it.startsWith("(") }.toMutableSet()
     }
 
     fun setBootBlocked(pkgs: Set<String>) {
         val content = pkgs.joinToString("\n") { it.trim() }.trim()
-        val r = try { Xposed.request(Prefs.appCtx, "filewrite", "/data/system/thanox/autostart_block|$content") } catch (_: Throwable) { null }
+        val r = try { Xposed.request(Prefs.appCtx, "filewrite", "/data/system/thanox_x/autostart_block|$content") } catch (_: Throwable) { null }
         if (r != "ok") {
             val cmd = buildString {
-                append("mkdir -p /data/system/thanox; : > /data/system/thanox/autostart_block; ")
-                for (p in pkgs) append("echo ").append(p).append(" >> /data/system/thanox/autostart_block; ")
-                append("chmod 644 /data/system/thanox/autostart_block")
+                append("mkdir -p /data/system/thanox_x; : > /data/system/thanox_x/autostart_block; ")
+                for (p in pkgs) append("echo ").append(p).append(" >> /data/system/thanox_x/autostart_block; ")
+                append("chmod 644 /data/system/thanox_x/autostart_block")
             }
             Shell.exec(cmd)
         }
@@ -60,19 +60,19 @@ object Rules {
             val f = Prefs.freeze(); f.add(pkg); Prefs.setFreeze(f); done.add("冻结")
         }
         if ("bgrestrict" in flags) {
-            val rb = try { Xposed.request(Prefs.appCtx, "fileappend", "/data/system/thanox/bg_restrict|$pkg") } catch (_: Throwable) { null }
-            if (rb != "ok") Shell.runSu("mkdir -p /data/system/thanox; grep -qxF '$pkg' /data/system/thanox/bg_restrict 2>/dev/null || echo $pkg >> /data/system/thanox/bg_restrict; chmod 644 /data/system/thanox/bg_restrict")
+            val rb = try { Xposed.request(Prefs.appCtx, "fileappend", "/data/system/thanox_x/bg_restrict|$pkg") } catch (_: Throwable) { null }
+            if (rb != "ok") Shell.runSu("mkdir -p /data/system/thanox_x; grep -qxF '$pkg' /data/system/thanox_x/bg_restrict 2>/dev/null || echo $pkg >> /data/system/thanox_x/bg_restrict; chmod 644 /data/system/thanox_x/bg_restrict")
             done.add("后台限制")
         }
         return done.joinToString("+").ifBlank { "无动作" }
     }
 
-    /** 写入 /data/system/thanox 下的名单文件（每行一个条目）。 */
+    /** 写入 /data/system/thanox_x 下的名单文件（每行一个条目）。 */
     fun setFileList(path: String, pkgs: Collection<String>) {
         val content = pkgs.joinToString("\n") { it.trim() }.trim()
         val r = try { Xposed.request(Prefs.appCtx, "filewrite", "$path|$content") } catch (_: Throwable) { null }
         if (r == "ok") return
-        val sb = StringBuilder("mkdir -p /data/system/thanox; : > ").append(path).append("; ")
+        val sb = StringBuilder("mkdir -p /data/system/thanox_x; : > ").append(path).append("; ")
         for (p in pkgs) sb.append("echo ").append(p).append(" >> ").append(path).append("; ")
         sb.append("chmod 644 ").append(path)
         Shell.exec(sb.toString())
