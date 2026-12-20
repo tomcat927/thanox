@@ -137,4 +137,4 @@ object StartRuleHook {
         try { param.setResult(null) } catch (_: Throwable) { }
         XposedBridge.log("[Thanox] start-rule blocked process: $target type=$typ action=$action caller=$caller by=$why")
         record(target, "process:$typ", action, caller)
-    }
+    }}
