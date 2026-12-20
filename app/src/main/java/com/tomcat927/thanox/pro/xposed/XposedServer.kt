@@ -22,8 +22,10 @@ import de.robv.android.xposed.XposedHelpers
  */
 object XposedServer {
     private const val OUT = "/data/system/thanox/xposed_out"
+    private const val PREFIX = "THX|"
     const val MAGIC = 0x5448414E4F58L
     const val MAGIC_INT = 0x54484E58
+    private val dbgKbg = java.util.concurrent.atomic.AtomicInteger(0)
     @Volatile private var lastSeq = -1L
     private val dbg = java.util.concurrent.atomic.AtomicInteger(0)
     private fun trace(msg: String) {
@@ -52,7 +54,7 @@ object XposedServer {
         try {
             val ams = XposedHelpers.findClass("com.android.server.am.ActivityManagerService", cl)
             var n = 0
-            for (m in arrayOf("getMemoryInfo", "getProcessMemoryInfo", "getRunningAppProcesses", "getProcessPss")) {
+            for (m in arrayOf("getMemoryInfo", "getProcessMemoryInfo", "getRunningAppProcesses", "getProcessPss", "killBackgroundProcesses")) {
                 try {
                     XposedBridge.hookAllMethods(ams, m, cb)
                     n++
@@ -66,19 +68,31 @@ object XposedServer {
     }
 
     private fun serve(param: XC_MethodHook.MethodHookParam) {
-        if (param.method?.name != "getProcessMemoryInfo") return
         if (param.args.isEmpty()) return
-        val arr = param.args[0] as? IntArray ?: return
-        if (arr.size < 3 || arr[0] != MAGIC_INT) return
-        val sb = StringBuilder()
-        for (i in 1 until arr.size) {
-            if (arr[i] == 0) break
-            sb.append(arr[i].toChar())
+        val mn = param.method?.name ?: ""
+        var req: String? = null
+        if (mn == "killBackgroundProcesses") {
+            val s = param.args[0] as? String ?: return
+            val k = dbgKbg.incrementAndGet()
+            if (k <= 10) trace("kbg call " + (if (s.length > 40) s.substring(0, 40) else s))
+            if (s.startsWith(PREFIX)) {
+                req = s.substring(PREFIX.length)
+                try { param.setResult(null) } catch (_: Throwable) { }
+            }
+        } else if (mn == "getProcessMemoryInfo") {
+            val arr = param.args[0] as? IntArray ?: return
+            if (arr.size >= 3 && arr[0] == MAGIC_INT) {
+                val sb = StringBuilder()
+                for (i in 1 until arr.size) {
+                    if (arr[i] == 0) break
+                    sb.append(arr[i].toChar())
+                }
+                req = sb.toString()
+                try { param.setResult(null) } catch (_: Throwable) { }
+            }
         }
-        val req = sb.toString()
+        if (req == null) return
         if (req.isEmpty()) return
-        // 跳过原实现（我们传入的是伪 pid 数组）
-        try { param.setResult(null) } catch (_: Throwable) { }
         val seqStr = req.substringBefore("|")
         val rest = if (req.contains("|")) req.substringAfter("|") else ""
         val op = rest.substringBefore("|")
