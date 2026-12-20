@@ -27,6 +27,7 @@ object XposedServer {
     const val MAGIC_INT = 0x54484E58
     private val dbgKbg = java.util.concurrent.atomic.AtomicInteger(0)
     private val dbgPm = java.util.concurrent.atomic.AtomicInteger(0)
+    private val dbgOps = java.util.concurrent.atomic.AtomicInteger(0)
     @Volatile private var lastSeq = -1L
     private val dbg = java.util.concurrent.atomic.AtomicInteger(0)
     private fun trace(msg: String) {
@@ -79,6 +80,17 @@ object XposedServer {
         } catch (t: Throwable) {
             XposedBridge.log(t)
         }
+        // AppOps 通道：应用调用 AppOpsService 会进入 system_server（既有 appops-call 日志可证）
+        try {
+            val aos = XposedHelpers.findClass("com.android.server.appop.AppOpsService", cl)
+            var an = 0
+            for (m in arrayOf("noteOperation", "noteOperationUnchecked", "startOperation", "startOperationImpl", "checkOperation")) {
+                runCatching { XposedBridge.hookAllMethods(aos, m, cb); an++ }
+            }
+            XposedBridge.log("[Thanox] XposedServer appops hooks=$an")
+        } catch (t: Throwable) {
+            XposedBridge.log(t)
+        }
     }
 
     private fun serve(param: XC_MethodHook.MethodHookParam) {
@@ -110,6 +122,14 @@ object XposedServer {
             if (k <= 10) trace("pm call " + (if (s.length > 40) s.substring(0, 40) else s))
             if (s.startsWith(PREFIX)) {
                 req = s.substring(PREFIX.length)
+                try { param.setResult(null) } catch (_: Throwable) { }
+            }
+        } else if (mn == "noteOperation" || mn == "noteOperationUnchecked" || mn == "startOperation" || mn == "startOperationImpl" || mn == "checkOperation") {
+            val s = param.args.filterIsInstance<String>().firstOrNull { it.startsWith(PREFIX) } ?: return
+            val k = dbgOps.incrementAndGet()
+            if (k <= 10) trace("appops call " + (if (s.length > 40) s.substring(0, 40) else s))
+            req = s.substring(PREFIX.length)
+            try { param.setResult(0) } catch (_: Throwable) {
                 try { param.setResult(null) } catch (_: Throwable) { }
             }
         }

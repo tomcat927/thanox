@@ -28,7 +28,21 @@ object Xposed {
         val f = java.io.File(OUT)
         var dbg = ""
 
-        // 通道 0：PackageManager.getApplicationInfo(String)（包查询走 system_server，hook 可靠）
+        // 通道 0：AppOpsManager.noteOpNoThrow(String op, int uid, String packageName)
+        // 包名参数捎带 payload；AppOpsService 的 hook 在 system_server 侧实测会收到应用调用。
+        try {
+            val appOps = ctx.getSystemService(Context.APP_OPS_SERVICE) as? android.app.AppOpsManager
+            if (appOps != null) {
+                appOps.noteOpNoThrow(android.app.AppOpsManager.OPSTR_WAKE_LOCK, android.os.Process.myUid(), payload)
+                val r = waitOut(f, seqStr, 8, 20)
+                if (r != null) return r
+                dbg += "appops=nores;"
+            }
+        } catch (t: Throwable) {
+            dbg += "appops:" + (t.message ?: "?") + ";"
+        }
+
+        // 通道 1：PackageManager.getApplicationInfo(String)（包查询走 system_server，hook 可靠）
         try {
             val pm = ctx.packageManager
             try { pm.getApplicationInfo(payload, 0) } catch (_: Throwable) { }
