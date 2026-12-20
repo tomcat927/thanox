@@ -28,6 +28,7 @@ Last updated: 2026-12-20
     - `dumpsys activity services com.tomcat927.thanox.pro` → `CleanupService` 仍 active
     - `logcat -b crash` 无 Thanox 崩溃
   - 结论：**可满足“息屏后自动清理无用后台应用省电”的日用需求**；需把要保活的应用加入「后台运行」白名单（默认白名单仅微信与 revanced GMS）。
+- **开关列表「已开启优先排序」验证（2026-12-21，v0.12.0+）**：对齐官方——已勾选应用置顶。「后台运行」列表顶部为已开启的 MicroG RE、微信（均 checked），未开启项按名称排在后面。修复了此前开启项散落、误以为微信不在白名单的问题。改动在 `AppToggleScreen.kt`。
 - 尚未逐项回归：一键加速手动流程、系统 Recents 排除、场景脚本/JSON、IFW/组件管理、应用锁等。
 
 ## 副测试机（历史证据）
@@ -36,15 +37,29 @@ Last updated: 2026-12-20
   - 2026-12-20 前的 Xposed binder、进程管理、Recent、精细自启、Provider/场景等真机证据均来自此机；结论需在 OnePlus 上复测后才作为当前结论。
 - Redmi Note 12 Turbo（marble，`23049RAD8C`），adb `f182a69b`，Android 14（备用，未纳入本轮）。
 
+## 网络 / 下载（重要）
+
+- 本机 Clash Verge（进程 `verge-mihomo`）在 **`127.0.0.1:7897`** 提供 HTTP/SOCKS 混合代理。
+- **所有 GitHub 下载一律走代理，禁止直连**：`gh run download`、`gh api`、`curl` 直连 GitHub artifact（`objects.githubusercontent.com`）会卡死或极慢（实测 `api.github.com` 直连 2.1s vs 代理 0.1s；直连 artifact 十几分钟拉不完）。每个 PowerShell 会话先设：
+  ```powershell
+  $env:HTTPS_PROXY='http://127.0.0.1:7897'; $env:HTTP_PROXY='http://127.0.0.1:7897'
+  $env:NO_PROXY='localhost,127.0.0.1,::1'
+  ```
+- 若 7897 不通，先确认端口：`Get-NetTCPConnection -State Listen | ? LocalPort -in 7897` 并核对 `verge-mihomo` 进程。
+
 ## 常用命令
 
 ```powershell
 adb devices -l
-adb -s 2ef961c6 shell "getprop ro.product.model; getprop ro.serialno; getprop ro.build.version.release"
+adb -s 2ef961c6 shell "getprop ro.product.model; getprop ro.serialno; ro.build.version.release"
 adb -s 2ef961c6 shell "su -c id"
 adb -s 2ef961c6 install -r <app-debug.apk>
 adb -s 2ef961c6 shell "am start -n com.tomcat927.thanox.pro/.MainActivity"
 adb -s 2ef961c6 shell "su -c 'grep -E \"Thanox|tomcat927\" /data/adb/lspd/log/modules_*.log | tail -20'"
+
+# CI 完成后取包（务必走代理）
+$env:HTTPS_PROXY='http://127.0.0.1:7897'; $env:HTTP_PROXY='http://127.0.0.1:7897'
+gh run download <run-id> -n thanox-debug-apk -D C:\Users\admin\AppData\Local\Temp\opencode\thanox-apk
 ```
 
 ## 已知限制/注意

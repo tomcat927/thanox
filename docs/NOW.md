@@ -22,6 +22,8 @@ Last updated: 2026-12-20
 - **精细自启**：`StartRuleHook` 显式/隐式广播、服务、Provider 冷启动；规则 `start_block_actions`（target|action，`*` 通配）、`start_block_callers`（target|caller）；真机 action/caller/隐式/Provider action 均 `blocked` 并写 `start_log`。Provider caller 未取证（definingPackage 为空）。后台启动页「规则」→ `StartRulesScreen`。
 - **场景**：`SceneFacts` 条件表达式；`SceneScript` 最小行式命令；`SceneJson` 官方 JSON 子集（name/condition/actions；ui/killer/activity），情景模式「脚本」「JSON」页；真机 JSON 默认规则输出 `run demo; toast JSON OK`。
 - **OnePlus 日用手测（v0.12.0，2026-12-20）**：APatch+Vector 上模块 mid=931 enabled=1，scope=`system/com.android.phone/com.android.providers.settings`；`proc count=972`，进程页正常。锁屏延时清理开启（3 分钟）实测：息屏 ~200s 后 `com.camel.corp.universalcopy` 进程消失，Stats=`锁屏 3 分] 已清理 18 个后台应用（白名单保留）`；微信/revanced GMS 保留，`CleanupService` 存活，无 crash。明细见 `docs/devices.md`。
+- **开关列表已开启优先排序（2026-12-21）**：`AppToggleScreen` 将已勾选应用置顶（同组按名称/包名），覆盖后台运行/后台启动/任务清理/智能冻结/隐匿等所有开关页；OnePlus 真机「后台运行」顶部为已开启的 MicroG RE、微信。修复官方对齐缺失点。
+- **下载走 Clash 代理（2026-12-21 起强制）**：`gh run download`/GitHub 访问一律设 `HTTPS_PROXY=http://127.0.0.1:7897`（Clash Verge/verge-mihomo），禁止直连（直连 artifact 卡死）；见 `AGENTS.md` 第4条与 `docs/devices.md`「网络/下载」。
 - **Debug-only**：`app/src/debug` 的 `XposedTestProvider`（exported，authority `${applicationId}.xposedtest`），仅 debug 包用于 Provider 冷启动取证。
 
 ## 进行中 / 阻塞
