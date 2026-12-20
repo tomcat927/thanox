@@ -1,9 +1,11 @@
 package com.tomcat927.thanox.pro.core
 
 import android.content.Context
+import android.content.pm.ApplicationInfo
 
 private data class P(val pid: Int, val uid: Int, val rss: Long, val elapsed: String, val name: String)
 private class Agg { var count = 0; var rss = 0L; var pss = 0L; var elapsed = "00:00:00"; var running = false }
+private class AggX { var count = 0; var pss = 0L; var elapSec = 0L; var cpu = 0; var running = false }
 
 /** 进程管理页的单个应用条目（对齐官方 Thanox「进程管理」的行样式）。 */
 data class ProcApp(
@@ -40,8 +42,100 @@ object ProcManage {
     private fun pkgSet(out: String): Set<String> =
         out.lineSequence().map { it.removePrefix("package:").trim() }.filter { it.isNotBlank() }.toSet()
 
+    private fun fmtSec(sec: Long): String {
+        val s = if (sec < 0) 0L else sec
+        val h = s / 3600
+        val m = (s % 3600) / 60
+        val ss = s % 60
+        return if (h > 0) String.format("%02d:%02d", h, m) else String.format("%02d:%02d", m, ss)
+    }
+
+    /**
+     * Xposed 通道的进程数据解析（hook 侧 /proc 采集，纯 hook 不需要 root）。
+     * 包/标签/uid 用 app 进程的 PackageManager API 取（不再走 pm shell）。
+     */
+    private fun loadXposed(ctx: Context, thirdOnly: Boolean, xp: String): Triple<List<ProcApp>, List<ProcApp>, Int>? {
+        val pm = ctx.packageManager
+        val apps = try { pm.getInstalledApplications(0).filter { true }.map { it } } catch (_: Throwable) { emptyList() }
+        val all = HashSet<String>()
+        val third = HashSet<String>()
+        val uidToPkg = HashMap<Int, String>()
+        val labels = HashMap<String, String>()
+        for (ai in apps) {
+            val p = try { ai.packageName } catch (_: Throwable) { "" }
+            if (p == null || p.isBlank()) continue
+            all.add(p)
+            var isSys = true
+            var uid = -1
+            try { isSys = (ai.flags and ApplicationInfo.FLAG_SYSTEM) != 0 } catch (_: Throwable) { }
+            try { uid = ai.uid } catch (_: Throwable) { }
+            if (!isSys) third.add(p)
+            if (uid >= 0) {
+                if (!uidToPkg.containsKey(uid)) uidToPkg[uid] = p
+                if (uid < 10000) {
+                    val u = uid + 10000
+                    if (!uidToPkg.containsKey(u)) uidToPkg[u] = p
+                }
+            }
+            labels[p] = try { pm.getApplicationLabel(ai).toString().ifBlank { p } } catch (_: Throwable) { p }
+        }
+        if (all.isEmpty()) return null
+        val agg = LinkedHashMap<String, AggX>()
+        for (line in xp.lineSequence()) {
+            if (!line.startsWith("P|")) continue
+            val t = line.split("|")
+            if (t.size < 9) continue
+            val uid = t[2].toIntOrNull() ?: 0
+            val elap = t[3].toLongOrNull() ?: 0L
+            val oomV = t[4].toIntOrNull() ?: 0
+            val pssV = t[5].toLongOrNull() ?: 0L
+            val ut = t[6].toLongOrNull() ?: 0L
+            val stt = t[7].toLongOrNull() ?: 0L
+            val name = t[8]
+            if (!name.contains(".")) continue
+            val pkg = uidToPkg[uid] ?: name.substringBefore(":")
+            if (thirdOnly && pkg !in third) continue
+            val a = agg.getOrPut(pkg) { AggX() }
+            a.count += 1
+            a.pss += pssV
+            if (elap > a.elapSec) a.elapSec = elap
+            val avg = if (elap > 0) ((ut + stt) * 10 / elap).toInt() else 0
+            a.cpu += avg.coerceIn(0, 100)
+            if (oomV < 900) a.running = true
+        }
+        val running = ArrayList<ProcApp>()
+        val cached = ArrayList<ProcApp>()
+        for ((pkg, a) in agg) {
+            val pa = ProcApp(
+                pkg = pkg,
+                label = labels[pkg] ?: pkg,
+                procCount = a.count,
+                serviceCount = 0,
+                memMb = a.pss / 1024,
+                runTime = fmtSec(a.elapSec),
+                cpuPct = a.cpu,
+                running = a.running
+            )
+            if (a.running) running.add(pa) else cached.add(pa)
+        }
+        running.sortWith(compareByDescending<ProcApp> { it.cpuPct }.thenByDescending { it.memMb })
+        cached.sortByDescending { it.memMb }
+        val universe = if (thirdOnly) third else all
+        val runningPkgs = agg.keys
+        val notRunning = universe.count { it !in runningPkgs && it != "android" && it != "com.tomcat927.thanox.pro" }
+        return Triple(running, cached, notRunning)
+    }
+
     /** 返回 (运行中, 缓存中, 未在运行数量)。thirdOnly=false 时包含系统应用。 */
     fun load(ctx: Context, thirdOnly: Boolean): Triple<List<ProcApp>, List<ProcApp>, Int> {
+        // 优先走 Xposed 通道（system_server hook 直接读 /proc）；失败再回退 shell 路径
+        val xp = try { Xposed.request(ctx, "proc") } catch (_: Throwable) { null }
+        if (xp != null && xp.contains("P|")) {
+            try {
+                val r = loadXposed(ctx, thirdOnly, xp)
+                if (r != null) return r
+            } catch (_: Throwable) { }
+        }
         val third = try { pkgSet(Shell.exec("pm list packages -3")) } catch (_: Throwable) { emptySet<String>() }
         val all = try { pkgSet(Shell.exec("pm list packages")) } catch (_: Throwable) { emptySet<String>() }
 
