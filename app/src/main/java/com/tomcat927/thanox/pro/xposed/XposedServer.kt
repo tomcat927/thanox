@@ -147,9 +147,15 @@ object XposedServer {
         try {
             Thread {
                 var ticks = 0
+                var lastAuto = 0L
                 while (true) {
                     try {
                         poll()
+                        val now = SystemClock.elapsedRealtime()
+                        if (now - lastAuto >= 2500) {
+                            lastAuto = now
+                            autoSnapshot()
+                        }
                     } catch (t: Throwable) {
                         XposedBridge.log(t)
                     }
@@ -164,22 +170,53 @@ object XposedServer {
         }
     }
 
+    /** 周期采集进程表写入 OUT（首行 auto<epochMs>），供 app 直接读取。 */
+    private fun autoSnapshot() {
+        try {
+            val now = System.currentTimeMillis()
+            val body = proc()
+            java.io.File(OUT).writeText("auto$now\n" + body)
+            if (dbgPoll.incrementAndGet() <= 6) trace("auto snapshot len=" + body.length)
+        } catch (t: Throwable) {
+            XposedBridge.log(t)
+        }
+    }
+
+    @Volatile private var appPid = -1
+    private fun findAppPid(): Int {
+        val files = try { java.io.File("/proc").listFiles() } catch (_: Throwable) { null } ?: return -1
+        for (f in files) {
+            val n = try { f.name } catch (_: Throwable) { "" } ?: continue
+            if (n.isEmpty() || n[0] !in '0'..'9') continue
+            val cmd = readF("/proc/$n/cmdline").replace("\u0000", "").trim()
+            if (cmd == "com.tomcat927.thanox.pro" || cmd.startsWith("com.tomcat927.thanox.pro:")) {
+                return n.toIntOrNull() ?: -1
+            }
+        }
+        return -1
+    }
+
     private fun poll() {
+        // 动态补充 /proc/<appPid>/root/... 路径（直接 /data/data 在 pm-proxy 沙箱里不可见）
+        val p = appPid
+        val paths = if (p > 0) {
+            arrayOf(REQS[0], "/proc/$p/root/data/data/com.tomcat927.thanox.pro/files/xposed_req")
+        } else {
+            appPid = findAppPid()
+            REQS
+        }
         var raw: String? = null
         var hit = ""
-        for (p in REQS) {
-            val f = java.io.File(p)
+        for (path in paths) {
+            val f = java.io.File(path)
             val ex = try { f.exists() } catch (_: Throwable) { false }
             if (!ex) continue
             val cr = try { f.canRead() } catch (_: Throwable) { false }
             if (!cr) continue
             raw = try { f.readText() } catch (_: Throwable) { null }
-            if (raw != null) { hit = p; break }
+            if (raw != null) { hit = path; break }
         }
-        if (raw == null) {
-            if (dbgPoll.incrementAndGet() <= 8) trace("poll none")
-            return
-        }
+        if (raw == null) return
         if (dbgPoll.incrementAndGet() <= 8) trace("poll hit $hit")
         val req = raw.trim()
         if (req.isEmpty()) return
