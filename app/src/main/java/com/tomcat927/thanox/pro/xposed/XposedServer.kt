@@ -97,8 +97,9 @@ object XposedServer {
         // 广播通道：应用 sendBroadcast 必然经过 system_server AMS.broadcastIntent
         try {
             var bn = 0
+            val ams2 = XposedHelpers.findClass("com.android.server.am.ActivityManagerService", cl)
             for (m in arrayOf("broadcastIntent", "broadcastIntentWithFeature", "broadcastIntentInPackage")) {
-                runCatching { XposedBridge.hookAllMethods(ams, m, cb); bn++ }
+                runCatching { XposedBridge.hookAllMethods(ams2, m, cb); bn++ }
             }
             XposedBridge.log("[Thanox] XposedServer broadcast hooks=$bn")
         } catch (t: Throwable) {
