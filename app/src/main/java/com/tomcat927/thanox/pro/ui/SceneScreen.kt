@@ -108,6 +108,7 @@ fun SceneScreen(onBack: () -> Unit) {
     var newPkgs by remember { mutableStateOf("") }
     var testMsg by remember { mutableStateOf("") }
     var showScript by remember { mutableStateOf(false) }
+    var showJson by remember { mutableStateOf(false) }
 
     fun reload() { scenes = Profiles.load() }
     androidx.compose.runtime.LaunchedEffect(Unit) { reload() }
@@ -116,10 +117,15 @@ fun SceneScreen(onBack: () -> Unit) {
         SceneScriptScreen(onBack = { showScript = false })
         return
     }
+    if (showJson) {
+        SceneJsonScreen(onBack = { showJson = false })
+        return
+    }
 
     Column(Modifier.fillMaxSize().background(OxColors.background)) {
         OxMediumTopBar(title = "情景模式", onBack = onBack, actions = {
             TextButton(onClick = { showScript = true }) { Text("脚本", fontSize = 14.sp, color = OxColors.primary) }
+            TextButton(onClick = { showJson = true }) { Text("JSON", fontSize = 14.sp, color = OxColors.primary) }
             TextButton(onClick = { newName = "场景${scenes.size + 1}"; newTrigger = "screen_off"; newSet = ""; newFg = ""; selActs = setOf("cleanall"); newCond = ""; newPkgs = ""; showAdd = true }) {
                 Text("＋ 新建", fontSize = 14.sp, color = OxColors.primary)
             }
