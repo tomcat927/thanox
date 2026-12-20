@@ -417,6 +417,14 @@ class CleanupService : Service() {
     }
 
     // ---- 通知 ----
+    /** 名单追加：binder fileappend 优先，失败回退 root shell。 */
+    private fun appendList(path: String, pkgs: Collection<String>) {
+        for (x in pkgs) {
+            val r = try { Xposed.request(Prefs.appCtx, "fileappend", "$path|$x") } catch (_: Throwable) { null }
+            if (r != "ok") Shell.execPriv("grep -qxF '$x' $path 2>/dev/null || echo $x >> $path; chmod 644 $path")
+        }
+    }
+
     private fun createChannel() {
         val nm = getSystemService(NotificationManager::class.java)
         val ch = NotificationChannel(CHANNEL, "Thanox 守护", NotificationManager.IMPORTANCE_LOW)
