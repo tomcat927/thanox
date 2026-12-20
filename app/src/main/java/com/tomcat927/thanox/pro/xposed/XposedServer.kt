@@ -347,6 +347,10 @@ object XposedServer {
                 "filedel" -> fileDelete(arg)
                 "dumpsys" -> dumpsys(arg)
                 "ifw" -> ifwRule(arg)
+                "pkgmap" -> pkgMap(arg)
+                "appopsget" -> appOpsGet(arg)
+                "standbyget" -> standbyGet(arg)
+                "launch" -> launchPkg(arg)
                 else -> "ERR|unknown op $op"
             }
         } catch (t: Throwable) {
@@ -728,6 +732,113 @@ object XposedServer {
         } catch (t: Throwable) {
             XposedBridge.log(t)
             "ERR|ifw " + (t.message ?: "?")
+        }
+    }
+
+    /** arg = all|third|uid；列出已安装包（third 非系统，uid 带 uid）。 */
+    private fun pkgMap(kind: String): String {
+        val c = sysCtx() ?: return "ERR|noctx"
+        return try {
+            val apps = c.packageManager.getInstalledApplications(0)
+            val sb = StringBuilder()
+            for (ai in apps) {
+                val pkg = try { ai.packageName } catch (_: Throwable) { "" }
+                if (pkg.isNullOrBlank()) continue
+                val isSys = try { (ai.flags and 0x1) != 0 } catch (_: Throwable) { false }
+                if (kind == "third" && isSys) continue
+                if (kind == "uid") {
+                    val uid = try { ai.uid } catch (_: Throwable) { -1 }
+                    sb.append(pkg).append(' ').append(uid).append('\n')
+                } else {
+                    sb.append(pkg).append('\n')
+                }
+            }
+            trace("pkgmap $kind n=" + apps.size)
+            sb.toString()
+        } catch (t: Throwable) {
+            XposedBridge.log(t)
+            "ERR|pkgmap " + (t.message ?: "?")
+        }
+    }
+
+    /** 规范化 AppOps op 字符串。 */
+    private fun normOp(op: String): String = when (op.uppercase()) {
+        "RUN_IN_BACKGROUND" -> "android:run_in_background"
+        "RUN_ANY_IN_BACKGROUND" -> "android:run_any_in_background"
+        "WAKE_LOCK" -> "android:wake_lock"
+        else -> if (op.startsWith("android:")) op else "android:" + op.lowercase()
+    }
+
+    /** arg = pkg|op；返回 allow/ignore/errored/default。 */
+    private fun appOpsGet(arg: String): String {
+        val p = arg.split("|")
+        if (p.size < 2) return "ERR|arg"
+        val pkg = p[0]
+        val op = p[1]
+        val c = sysCtx() ?: return "ERR|noctx"
+        val ao = XposedHelpers.callMethod(c, "getSystemService", android.content.Context.APP_OPS_SERVICE)
+            ?: return "ERR|noao"
+        val uid = try { c.packageManager.getApplicationInfo(pkg, 0).uid } catch (_: Throwable) { -1 }
+        if (uid < 0) return "ERR|nopkg"
+        val opStr = normOp(op)
+        return try {
+            val m = ao.javaClass.getMethod(
+                "getOpsForPackage",
+                Int::class.javaPrimitiveType,
+                String::class.java,
+                IntArray::class.java
+            )
+            val list = m.invoke(ao, uid, pkg, null) as? List<*> ?: return "ERR|list"
+            for (po in list) {
+                val ops = try { XposedHelpers.callMethod(po, "getOps") as? List<*> } catch (_: Throwable) { null } ?: continue
+                for (e in ops) {
+                    val os = try { XposedHelpers.callMethod(e, "getOpStr") as? String } catch (_: Throwable) { null } ?: continue
+                    if (os != opStr && os != op) continue
+                    val mode = try { XposedHelpers.callMethod(e, "getMode") as? Int } catch (_: Throwable) { null } ?: 3
+                    return when (mode) {
+                        0 -> "allow"
+                        1 -> "ignore"
+                        2 -> "errored"
+                        else -> "default"
+                    }
+                }
+            }
+            "default"
+        } catch (t: Throwable) {
+            XposedBridge.log(t)
+            "ERR|appopsget " + (t.message ?: "?")
+        }
+    }
+
+    /** arg = pkg；返回 standby bucket int。 */
+    private fun standbyGet(arg: String): String {
+        val pkg = arg.split("|")[0]
+        val c = sysCtx() ?: return "ERR|noctx"
+        val usm = XposedHelpers.callMethod(c, "getSystemService", android.content.Context.USAGE_STATS_SERVICE)
+            ?: return "ERR|nousm"
+        return try {
+            val m = usm.javaClass.getMethod("getAppStandbyBucket", String::class.java)
+            val b = m.invoke(usm, pkg) as? Int ?: -1
+            b.toString()
+        } catch (t: Throwable) {
+            XposedBridge.log(t)
+            "ERR|standbyget " + (t.message ?: "?")
+        }
+    }
+
+    /** arg = pkg；用系统上下文启动该应用。 */
+    private fun launchPkg(pkg: String): String {
+        if (pkg.isBlank()) return "ERR|pkg"
+        val c = sysCtx() ?: return "ERR|noctx"
+        return try {
+            val it = c.packageManager.getLaunchIntentForPackage(pkg) ?: return "ERR|nointent"
+            it.addFlags(0x10000000) // FLAG_ACTIVITY_NEW_TASK
+            c.startActivity(it)
+            trace("launch $pkg")
+            "ok"
+        } catch (t: Throwable) {
+            XposedBridge.log(t)
+            "ERR|launch " + (t.message ?: "?")
         }
     }
 

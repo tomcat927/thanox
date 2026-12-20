@@ -107,7 +107,7 @@ object Rules {
         val keepRecent = Prefs.getBool(Prefs.KEY_RUN_KEEP_RECENT, false)
         val keepAudio = Prefs.getBool(Prefs.KEY_RUN_KEEP_AUDIO, false)
         val running = runningNames()
-        val third = try { Shell.exec("pm list packages -3") } catch (e: Throwable) { "" }
+        val third = try { Xposed.packages("third") ?: Shell.exec("pm list packages -3") } catch (e: Throwable) { "" }
             .lineSequence().map { it.removePrefix("package:").trim() }.filter { it.isNotBlank() }.toSet()
         val fgLine = try { (Xposed.dumpsys("activity", "activities") ?: Shell.exec("dumpsys activity activities")) } catch (e: Throwable) { "" }
         val fg = Regex("topResumedActivity[^\\n]*?([A-Za-z0-9_.]+)/").find(fgLine)?.groupValues?.get(1) ?: ""
@@ -149,7 +149,7 @@ object Rules {
     fun freezeBackground(): Int {
         val allow = try { Prefs.allow() } catch (_: Throwable) { mutableSetOf<String>() }
         val running = runningNames()
-        val third = try { Shell.exec("pm list packages -3") } catch (e: Throwable) { "" }
+        val third = try { Xposed.packages("third") ?: Shell.exec("pm list packages -3") } catch (e: Throwable) { "" }
             .lineSequence().map { it.removePrefix("package:").trim() }.filter { it.isNotBlank() }.toSet()
         val fgLine = try { (Xposed.dumpsys("activity", "activities") ?: Shell.exec("dumpsys activity activities")) } catch (e: Throwable) { "" }
         val fg = Regex("topResumedActivity[^\\n]*?([A-Za-z0-9_.]+)/").find(fgLine)?.groupValues?.get(1) ?: ""

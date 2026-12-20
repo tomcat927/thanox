@@ -53,7 +53,7 @@ class CleanupService : Service() {
         val now = System.currentTimeMillis()
         if (now - thirdAt > 60_000L) {
             thirdCache = try {
-                Shell.exec("pm list packages -3")
+                (Xposed.packages("third") ?: Shell.exec("pm list packages -3"))
                     .lineSequence().map { it.removePrefix("package:").trim() }
                     .filter { it.isNotBlank() }.toSet()
             } catch (_: Throwable) { thirdCache }

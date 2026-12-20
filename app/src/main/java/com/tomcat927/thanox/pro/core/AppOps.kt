@@ -53,7 +53,7 @@ object AppOps {
             out.add(AppEntry(pkg, label.ifBlank { pkg }, sys))
         }
         if (out.isEmpty()) {
-            val raw = try { Shell.exec("pm list packages") } catch (e: Throwable) { "" }
+            val raw = try { Xposed.packages("all") ?: Shell.exec("pm list packages") } catch (e: Throwable) { "" }
             for (line in raw.lineSequence()) {
                 val pkg = line.removePrefix("package:").trim()
                 if (pkg.isBlank() || pkg == "android" || !seen.add(pkg)) continue
@@ -103,9 +103,11 @@ object AppOps {
         if (r != "ok") Shell.exec("am set-standby-bucket $pkg $bucket")
     }
 
-    fun readOp(pkg: String, op: String): String = Shell.exec("cmd appops get $pkg $op")
+    fun readOp(pkg: String, op: String): String =
+        Xposed.appOpsGet(pkg, op) ?: Shell.exec("cmd appops get $pkg $op")
 
-    fun readBucket(pkg: String): String = Shell.exec("am get-standby-bucket $pkg")
+    fun readBucket(pkg: String): String =
+        Xposed.standbyGet(pkg) ?: Shell.exec("am get-standby-bucket $pkg")
 
     fun forceStop(pkgs: List<String>): Int {
         for (p in pkgs) {
@@ -168,6 +170,7 @@ object AppOps {
             }
         } catch (_: Throwable) { }
         // 兜底：某些机型 queryIntentActivities 受限，用 monkey 拉起
+        if (Xposed.launch(pkg) == "ok") return true
         return try {
             val out = Shell.exec("monkey -p $pkg -c android.intent.category.LAUNCHER 1")
             !out.contains("No activities found") && !out.contains("aborted") && !out.startsWith("错误")

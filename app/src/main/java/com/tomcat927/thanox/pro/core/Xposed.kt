@@ -23,6 +23,18 @@ object Xposed {
         return try { request(Prefs.appCtx, "dumpsys", sb.toString()) } catch (_: Throwable) { null }
     }
 
+    fun packages(kind: String = "all"): String? =
+        try { request(Prefs.appCtx, "pkgmap", kind) } catch (_: Throwable) { null }
+
+    fun appOpsGet(pkg: String, op: String): String? =
+        try { request(Prefs.appCtx, "appopsget", "$pkg|$op") } catch (_: Throwable) { null }
+
+    fun standbyGet(pkg: String): String? =
+        try { request(Prefs.appCtx, "standbyget", pkg) } catch (_: Throwable) { null }
+
+    fun launch(pkg: String): String? =
+        try { request(Prefs.appCtx, "launch", pkg) } catch (_: Throwable) { null }
+
     fun request(ctx: Context, op: String, arg: String = ""): String? {
         next++
         val now = try { System.currentTimeMillis() } catch (_: Throwable) { 0L }
