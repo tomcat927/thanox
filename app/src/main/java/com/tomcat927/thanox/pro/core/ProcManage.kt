@@ -57,32 +57,12 @@ object ProcManage {
      * Xposed 通道的进程数据解析（hook 侧 /proc 采集，纯 hook 不需要 root）。
      * 包/标签/uid 用 app 进程的 PackageManager API 取（不再走 pm shell）。
      */
+    private class XRec(val uid: Int, val elap: Long, val oom: Int, val pss: Long, val ut: Long, val st: Long, val name: String)
+
     private fun loadXposed(ctx: Context, thirdOnly: Boolean, xp: String): Triple<List<ProcApp>, List<ProcApp>, Int>? {
-        val pm = ctx.packageManager
-        val apps = try { pm.getInstalledApplications(0).filter { true }.map { it } } catch (_: Throwable) { emptyList() }
-        val all = HashSet<String>()
-        val third = HashSet<String>()
-        val uidToPkg = HashMap<Int, String>()
         val labels = HashMap<String, String>()
-        for (ai in apps) {
-            val p = try { ai.packageName } catch (_: Throwable) { "" }
-            if (p == null || p.isBlank()) continue
-            all.add(p)
-            var isSys = true
-            var uid = -1
-            try { isSys = (ai.flags and ApplicationInfo.FLAG_SYSTEM) != 0 } catch (_: Throwable) { }
-            try { uid = ai.uid } catch (_: Throwable) { }
-            if (!isSys) third.add(p)
-            if (uid >= 0) {
-                if (!uidToPkg.containsKey(uid)) uidToPkg[uid] = p
-                if (uid < 10000) {
-                    val u = uid + 10000
-                    if (!uidToPkg.containsKey(u)) uidToPkg[u] = p
-                }
-            }
-            labels[p] = try { pm.getApplicationLabel(ai).toString().ifBlank { p } } catch (_: Throwable) { p }
-        }
-        val agg = LinkedHashMap<String, AggX>()
+        try { AppOps.listLaunchable(ctx).forEach { labels[it.pkg] = it.label } } catch (_: Throwable) { }
+        val recs = ArrayList<XRec>()
         for (line in xp.lineSequence()) {
             if (!line.startsWith("P|")) continue
             val t = line.split("|")
@@ -95,15 +75,24 @@ object ProcManage {
             val stt = t[7].toLongOrNull() ?: 0L
             val name = t[8]
             if (!name.contains(".")) continue
-            val pkg = uidToPkg[uid] ?: name.substringBefore(":")
-            if (thirdOnly && third.isNotEmpty() && pkg !in third) continue
+            recs.add(XRec(uid, elap, oomV, pssV, ut, stt, name))
+        }
+        if (recs.isEmpty()) return null
+        val uidToPkg = HashMap<Int, String>()
+        for (r in recs) {
+            if (r.uid >= 0 && !uidToPkg.containsKey(r.uid)) uidToPkg[r.uid] = r.name.substringBefore(":")
+        }
+        val agg = LinkedHashMap<String, AggX>()
+        for (r in recs) {
+            val pkg = uidToPkg[r.uid] ?: r.name.substringBefore(":")
+            if (thirdOnly && r.uid < 10000) continue
             val a = agg.getOrPut(pkg) { AggX() }
             a.count += 1
-            a.pss += pssV
-            if (elap > a.elapSec) a.elapSec = elap
-            val avg = if (elap > 0) ((ut + stt) / elap).toInt() else 0
+            a.pss += r.pss
+            if (r.elap > a.elapSec) a.elapSec = r.elap
+            val avg = if (r.elap > 0) ((r.ut + r.st) / r.elap).toInt() else 0
             a.cpu += avg.coerceIn(0, 100)
-            if (oomV < 900) a.running = true
+            if (r.oom < 900) a.running = true
         }
         val running = ArrayList<ProcApp>()
         val cached = ArrayList<ProcApp>()
@@ -122,9 +111,11 @@ object ProcManage {
         }
         running.sortWith(compareByDescending<ProcApp> { it.cpuPct }.thenByDescending { it.memMb })
         cached.sortByDescending { it.memMb }
-        val universe = if (thirdOnly) third else all
-        val runningPkgs = agg.keys
-        val notRunning = universe.count { it !in runningPkgs && it != "android" && it != "com.tomcat927.thanox.pro" }
+        val universe = labels.keys.count { pkg ->
+            (!thirdOnly || (uidToPkg.entries.firstOrNull { it.value == pkg }?.key ?: 0) >= 10000) &&
+                pkg != "android" && pkg != "com.tomcat927.thanox.pro"
+        }
+        val notRunning = (universe - agg.size).coerceAtLeast(0)
         return Triple(running, cached, notRunning)
     }
 
