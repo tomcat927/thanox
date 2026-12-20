@@ -134,16 +134,33 @@ object ProcManage {
             } catch (_: Throwable) { }
         }
         lastSource = "shell"
-        val third = try { pkgSet(Shell.exec("pm list packages -3")) } catch (_: Throwable) { emptySet<String>() }
-        val all = try { pkgSet(Shell.exec("pm list packages")) } catch (_: Throwable) { emptySet<String>() }
+        val third = try { pkgSet(Xposed.packages("third") ?: Shell.exec("pm list packages -3")) } catch (_: Throwable) { emptySet<String>() }
+        val all = try { pkgSet(Xposed.packages("all") ?: Shell.exec("pm list packages")) } catch (_: Throwable) { emptySet<String>() }
 
-        // uid -> 包名（首个别名）
+        // uid -> 包名（首个别名；兼容 pkgmap uid 与 pm list -U 两种格式）
         val uidToPkg = HashMap<Int, String>()
         try {
-            Regex("package:(\\S+)\\s+uid:(\\d+)").findAll(Shell.exec("pm list packages -U")).forEach {
-                val pkg = it.groupValues[1]
-                val uid = it.groupValues[2].toIntOrNull()
-                if (uid != null && !uidToPkg.containsKey(uid)) uidToPkg[uid] = pkg
+            val um = Xposed.packages("uid") ?: ""
+            if (um.contains("package:")) {
+                Regex("package:(\\S+)\\s+uid:(\\d+)").findAll(um).forEach {
+                    val pkg = it.groupValues[1]
+                    val uid = it.groupValues[2].toIntOrNull()
+                    if (uid != null && !uidToPkg.containsKey(uid)) uidToPkg[uid] = pkg
+                }
+            } else if (um.isNotBlank() && !um.startsWith("ERR|")) {
+                for (line in um.lineSequence()) {
+                    val t = line.trim().split(Regex("\\s+"))
+                    if (t.size >= 2) {
+                        val uid = t[1].toIntOrNull() ?: continue
+                        if (!uidToPkg.containsKey(uid)) uidToPkg[uid] = t[0]
+                    }
+                }
+            } else {
+                Regex("package:(\\S+)\\s+uid:(\\d+)").findAll(Shell.exec("pm list packages -U")).forEach {
+                    val pkg = it.groupValues[1]
+                    val uid = it.groupValues[2].toIntOrNull()
+                    if (uid != null && !uidToPkg.containsKey(uid)) uidToPkg[uid] = pkg
+                }
             }
         } catch (_: Throwable) { }
 
@@ -196,7 +213,7 @@ object ProcManage {
         // 每包运行中的服务数（dumpsys activity services 的 packageName= 行）
         val svc = HashMap<String, Int>()
         try {
-            for (line in Shell.exec("dumpsys activity services").lineSequence()) {
+            for (line in (Xposed.dumpsys("activity", "services") ?: Shell.exec("dumpsys activity services")).lineSequence()) {
                 val m = Regex("packageName=(\\S+)").find(line) ?: continue
                 val p = m.groupValues[1]
                 svc[p] = (svc[p] ?: 0) + 1
