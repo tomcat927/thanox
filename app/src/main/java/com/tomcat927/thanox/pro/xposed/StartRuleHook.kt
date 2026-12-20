@@ -19,6 +19,7 @@ object StartRuleHook {
     @Volatile private var lastRead = 0L
     @Volatile private var actions: List<Pair<String, String>> = emptyList()
     @Volatile private var callers: List<Pair<String, String>> = emptyList()
+    private val dbgProc = java.util.concurrent.atomic.AtomicInteger(0)
 
     private fun refresh() {
         val now = SystemClock.elapsedRealtime()
@@ -122,10 +123,15 @@ object StartRuleHook {
                 target = a.substringBefore(":")
             }
         }
-        if (target.isEmpty() || hr == null) return
+        if (target.isEmpty() || hr == null) {
+            if (dbgProc.incrementAndGet() <= 20) XposedBridge.log("[Thanox] proc-rule skip target=$target hasHr=${hr != null}")
+            return
+        }
         val action = try { XposedHelpers.callMethod(hr, "getAction") as? String } catch (_: Throwable) { null } ?: ""
         val caller = try { XposedHelpers.callMethod(hr, "getDefiningPackageName") as? String } catch (_: Throwable) { null } ?: ""
         val typ = try { XposedHelpers.callMethod(hr, "getType") as? String } catch (_: Throwable) { null } ?: ""
+        val dn = dbgProc.incrementAndGet()
+        if (dn <= 20) XposedBridge.log("[Thanox] proc-rule seen target=$target type=$typ action=$action caller=$caller")
         refresh()
         if (actions.isEmpty() && callers.isEmpty()) return
         var why = ""
