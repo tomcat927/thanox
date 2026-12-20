@@ -78,7 +78,10 @@ object SceneJson {
         return try {
             when (fn) {
                 "ui.showShortToast" -> {
-                    Toast.makeText(ctx.applicationContext, arg ?: "", Toast.LENGTH_SHORT).show()
+                    val app = ctx.applicationContext
+                    android.os.Handler(app.mainLooper).post {
+                        try { Toast.makeText(app, arg ?: "", Toast.LENGTH_SHORT).show() } catch (_: Throwable) { }
+                    }
                     "toast ${arg ?: ""}"
                 }
                 "killer.killPackage" -> {
