@@ -15,7 +15,7 @@ Last updated: 2026-12-20
 当前状态：**进行中**；工作区干净；无功能性阻塞。
 
 ## 最近完成（2026-12-20）
-- **纯 Xposed 通道打通（进程管理已切 hook，无 root/Shizuku）**：`XposedServer.kt` 在 system_server 采 `/proc`，hook `ActivityManagerService.onTransact` 自定义 code（0x54484E58）；app `core/Xposed.kt` 反射 `ServiceManager.getService("activity")` + `Parcel.transact`（同官方 Thanox binder 架构）。真机 bd6e7d6b：日志 `binder req op=proc`/`proc count=857`，进程管理显示真实标签、运行中 22，设置页后端显示 `Xposed hook`。
+- **纯 Xposed 通道打通（进程管理已切 hook，无 root/Shizuku）**：`XposedServer.kt` 在 system_server 采 `/proc`，hook `ActivityManagerService.onTransact` 自定义 code（0x54484E58）；app `core/Xposed.kt` 反射 `ServiceManager.getService("activity")` + `Parcel.transact`（同官方 Thanox binder 架构）。真机 bd6e7d6b：日志 `binder req op=proc`/`proc count=857`，进程管理显示真实标签、运行中 22，设置页后端显示 `Xposed hook`。动作 op `forcestop`/`appops` 也已接：日志 `binder req op=forcestop`/`op=appops`，强停后进程消失、`CAMERA` 设置成功为 ignore。
 - **环境结论（勿再踩）**：本机 app 的 ActivityManager/PackageManager/AppOps/广播/startActivity/剪贴板调用不进入 system_server；各进程文件系统为隔离快照（文件邮箱/MemoryInfo 捎带均不可用）；唯一可靠通道是 Binder 自定义 transaction。
 - **Xposed 模块已启用**：LSPosed 启用本模块 + 作用域「系统框架 system」；`modules_config.db` id7445 `enabled=1`；重装 APK 后需复查 enabled/scope。
 - `863ab95`：**进程管理加载提速**——`ProcManage.load` 原每 pid 外部 `cat`/`grep` 循环（红米 ~830 进程实测 16.9s+18.7s）改单 shell 内建 `read/while`（0.01s+0.22s），真机 `perf_running.png` 加载秒开。LSPosed 模块仍 enabled=0（id7445）→ 执行后端仍 Shizuku/root，后续迁 system_server hook。
@@ -36,7 +36,7 @@ Last updated: 2026-12-20
 - **微信代收/卡片模糊**：用户确认无需复刻；移花接木/乖巧/DOL/应用稳定性维护按「需 Xposed」禁用标注。
 
 ## 下一步（按顺序）
-1. 后端迁移（进行中）：进程管理数据层已迁 Xposed（binder 服务 `thanox_xposed`/自定义 transaction）；继续把其余 `Shell.exec`/`Shell.runSu`/`ShizukuManager` 调用点（动作类：强停/冻结/AppOps 设置等）逐项加 op 到 `XposedServer.runOp` 并由 app 经 binder 调用，失败才回退 shell；设置页执行后端已优先显示 Xposed。
+1. 后端迁移（进行中）：进程管理数据 + `forcestop`/`appops` 动作已走 Xposed binder；继续迁 `freeze/suspend`、`standby bucket` 及其余 `Shell.exec`/`Shell.runSu` 调用点，失败才回退 shell。
 2. 继续 UI 对齐：清理 ui 各文件未使用的旧 import（Card/CardDefaults/MaterialTheme）；对照 `docs/thanox-feature-parity.md` 未对齐/🟡 项继续功能复刻（候选：`CheatFieldSettingsActivity`、`BuildPropActivity` 等）→ 改代码 + push → CI → 真机取证 → 更新文档/parity。
 3. 改动前先 `grep`/读现有文件，避免同名覆盖（教训：曾误覆盖 `LogsScreen.kt`）。
 4. 文档更新后 `git add <仅本任务路径>` → `git diff --cached --check` → commit → push（`git ls-remote origin refs/heads/main` 与本地 HEAD 一致）。

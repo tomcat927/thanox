@@ -142,3 +142,5 @@
 
 收口结论：可等价实现的官方页/行均已按上表落地并真机取证；"不做等价"项均为需 Xposed/专有能力的（微信代收·卡片模糊属 README 排除；其余按“禁用/降级 + 明示需 Xposed”呈现）。此为可核验的覆盖边界。
 - 执行后端（2026-12-20 更新）：进程管理数据层已切纯 Xposed——`XposedServer` 在 system_server 采集 `/proc` 并经 hook `ActivityManagerService.onTransact` 自定义 transaction（0x54484E58）返回；app 反射 `ServiceManager.getService("activity")` + `Parcel.transact` 调用。真机 bd6e7d6b 日志 `binder req op=proc`、`proc count=857`，进程管理页显示真实标签/内存/运行时长，设置页后端显示 `Xposed hook`。其余动作类 shell 调用待继续迁入 `runOp`。
+
+- 动作迁移（2026-12-20）：`XposedServer.runOp` 新增 `forcestop`（系统上下文 `ActivityManager.forceStopPackage`）与 `appops`（`AppOpsManager.setMode(opStr,uid,pkg,mode)`）；`AppOps.forceStop/setOp/restrict/allow` 优先经 `thanox_xposed` binder，失败回退 shell。真机 bd6e7d6b 证据：日志 `binder req op=forcestop` 后目标进程消失；日志 `binder req op=appops` 后 `cmd appops get com.camel.corp.universalcopy CAMERA` 返回 `CAMERA: ignore`。`freeze/suspend`、`standby bucket` 待继续迁移。
