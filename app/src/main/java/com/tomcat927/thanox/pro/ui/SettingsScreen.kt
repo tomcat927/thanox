@@ -133,7 +133,7 @@ private fun SwitchRow(title: String, checked: Boolean, enabled: Boolean = true, 
     }
 }
 
-/** 带图�?+ 说明的开关行（Thanox 设置页样式）�?*/
+/** 带图标 + 说明的开关行（Thanox 设置页样式）。 */
 @Composable
 private fun SettingSwitch(icon: ImageVector, title: String, summary: String, checked: Boolean,
                           enabled: Boolean = true, onChange: (Boolean) -> Unit) {
@@ -148,7 +148,7 @@ private fun SettingSwitch(icon: ImageVector, title: String, summary: String, che
     }
 }
 
-/** 带图�?+ 说明的纯说明行（禁用，带 ›），用于本版不支持的入口�?*/
+/** 带图标 + 说明的纯说明行（禁用，带 ›），用于本版不支持的入口。 */
 @Composable
 private fun DisabledRow(icon: ImageVector, title: String, summary: String = "") {
     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -158,7 +158,7 @@ private fun DisabledRow(icon: ImageVector, title: String, summary: String = "") 
             Text(title, fontSize = 16.sp, color = Faded)
             if (summary.isNotBlank()) Text(summary, fontSize = 12.sp, color = Faded)
         }
-        Text("�?, fontSize = 18.sp, color = Faded)
+        Text("›", fontSize = 18.sp, color = Faded)
     }
 }
 
@@ -180,14 +180,14 @@ private fun NavItem(icon: ImageVector, title: String, summary: String, onClick: 
             Text(title, fontSize = 16.sp, color = OxColors.onSurface)
             Text(summary, fontSize = 12.sp, color = OxColors.onSurfaceVariant)
         }
-        Text("�?, fontSize = 18.sp, color = OxColors.onSurfaceVariant)
+        Text("›", fontSize = 18.sp, color = OxColors.onSurfaceVariant)
     }
 }
 
 @Composable
 fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
     val ctx = LocalContext.current
-    var backend by remember { mutableStateOf("检测中�?) }
+    var backend by remember { mutableStateOf("检测中…") }
     var ioText by remember { mutableStateOf("") }
     var msg by remember { mutableStateOf("") }
     val updateScope = rememberCoroutineScope()
@@ -249,24 +249,24 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
     }
 
     LaunchedEffect(Unit) {
-        backend = withContext(Dispatchers.IO) { backendLabelText(ctx) }
+        backend = withContext(Dispatchers.IO) { backendLabelText() }
         if (UpdateManager.isAuto(ctx)) {
             val vc = currentVersionCode(ctx)
             val info = withContext(Dispatchers.IO) { UpdateManager.checkForUpdate(ctx, vc) }
             upInfo = info
-            if (info != null) upStatus = "发现新版�?v${info.versionCode}（当�?$vc�?
+            if (info != null) upStatus = "发现新版本 v${info.versionCode}（当前 $vc）"
         }
         hookCounts = withContext(Dispatchers.IO) {
             fun c(p: String) = try { Shell.runSu("grep -c . $p 2>/dev/null").trim().toIntOrNull() ?: 0 } catch (_: Throwable) { 0 }
             listOf(
-                "应用�? to "${Prefs.applockLocal().size}",
-                "白名�?免清�?" to "${Prefs.allow().size}",
+                "应用锁" to "${Prefs.applockLocal().size}",
+                "白名单(免清理)" to "${Prefs.allow().size}",
                 "任务清理" to "${Prefs.taskClean().size}",
                 "自启拦截" to "${c("/data/system/thanox/autostart_block")}",
-                "唤醒锁拦�? to "${c("/data/system/thanox/wakelock_block")}",
+                "唤醒锁拦截" to "${c("/data/system/thanox/wakelock_block")}",
                 "后台运行限制" to "${c("/data/system/thanox/bg_restrict")}",
                 "隐匿" to "${c("/data/system/thanox/hide_apps")}",
-                "权限记录" to (if (runCatching { Shell.runSu("cat /data/system/thanox/perm_notify 2>/dev/null") }.getOrDefault("").contains("*")) "开" else "�?)
+                "权限记录" to (if (runCatching { Shell.runSu("cat /data/system/thanox/perm_notify 2>/dev/null") }.getOrDefault("").contains("*")) "开" else "关")
             )
         }
     }
@@ -316,22 +316,22 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
         SectionHeader("通用")
         OxCard(tonal = true) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)) {
-                NavItem(Icons.Filled.Tune, "功能开�?, "集中管理各项功能开�?) { settingsSub = "switches" }
-                SettingSwitch(Icons.Filled.BatteryChargingFull, "尽力省电", "暂停后台启动记录、权限访问记录、隐匿记录，以尽可能节省系统资源和电�?, eco) { v ->
+                NavItem(Icons.Filled.Tune, "功能开关", "集中管理各项功能开关") { settingsSub = "switches" }
+                SettingSwitch(Icons.Filled.BatteryChargingFull, "尽力省电", "暂停后台启动记录、权限访问记录、隐匿记录，以尽可能节省系统资源和电量", eco) { v ->
                     eco = v; Prefs.putBool(Prefs.KEY_ECO_SAVER, v)
                     Thread {
                         StartRecords.setRecording(!v)
                         PrivacyRecords.setRecording(!v)
                     }.start()
-                    if (!v) Stats.log("尽力省电已关�?)
+                    if (!v) Stats.log("尽力省电已关闭")
                 }
-                SettingSwitch(Icons.Filled.Shield, "应用稳定性维�?, "启动稳定性维护功能，可在一定程度上防止由于禁用/干扰应用的某些组件、行为导致的应用或系统崩溃（需 Xposed，本版不支持�?, false, enabled = false) {}
-                SettingSwitch(Icons.Filled.FormatListBulleted, "全局白名�?, "危险设置项：内置系统/电话/媒体等核心应用默认受保护；关闭后允许对这些核心应用执行停�?冻结，可能导致系统异常，请谨慎�?, gw) { v ->
-                    gw = v; Prefs.putBool(Prefs.KEY_GLOBAL_WHITELIST, v); Stats.log("全局白名�?-> $v")
+                SettingSwitch(Icons.Filled.Shield, "应用稳定性维护", "启动稳定性维护功能，可在一定程度上防止由于禁用/干扰应用的某些组件、行为导致的应用或系统崩溃（需 Xposed，本版不支持）", false, enabled = false) {}
+                SettingSwitch(Icons.Filled.FormatListBulleted, "全局白名单", "危险设置项：内置系统/电话/媒体等核心应用默认受保护；关闭后允许对这些核心应用执行停用/冻结，可能导致系统异常，请谨慎。", gw) { v ->
+                    gw = v; Prefs.putBool(Prefs.KEY_GLOBAL_WHITELIST, v); Stats.log("全局白名单 -> $v")
                 }
                 NavItem(Icons.Filled.SettingsBackupRestore, "恢复工具", "恢复应用组件/后台规则设置") { settingsSub = "recovery" }
-                NavItem(Icons.Filled.AcUnit, "智能冻结设置", "冻结方式 / 锁屏后整�?/ 划卡冻结 / 显示提示") { settingsSub = "freeze" }
-                NavItem(Icons.Filled.Android, "一键加速设�?, "清理时是否同时执行智能冻�?) { settingsSub = "boost" }
+                NavItem(Icons.Filled.AcUnit, "智能冻结设置", "冻结方式 / 锁屏后整理 / 划卡冻结 / 显示提示") { settingsSub = "freeze" }
+                NavItem(Icons.Filled.Android, "一键加速设置", "清理时是否同时执行智能冻结") { settingsSub = "boost" }
                 Row(
                     Modifier.fillMaxWidth().clickable {
                         showFeedback = true
@@ -344,7 +344,7 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                         Text("反馈", fontSize = 16.sp)
                         Text("复制 GitHub Issues 地址", fontSize = 11.sp, color = OxColors.onSurfaceVariant)
                     }
-                    Text("�?, fontSize = 18.sp, color = OxColors.onSurfaceVariant)
+                    Text("›", fontSize = 18.sp, color = OxColors.onSurfaceVariant)
                 }
                 if (toast.isNotBlank()) Text(toast, fontSize = 12.sp, color = OxColors.primary, modifier = Modifier.padding(bottom = 6.dp))
             }
@@ -371,7 +371,7 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                             Text("深色模式", fontSize = 16.sp)
                             Text(ThemeMode.label(), fontSize = 11.sp, color = OxColors.onSurfaceVariant)
                         }
-                        Text("�?, fontSize = 18.sp, color = OxColors.onSurfaceVariant)
+                        Text("›", fontSize = 18.sp, color = OxColors.onSurfaceVariant)
                     }
                     DropdownMenu(expanded = darkOpen, onDismissRequest = { darkOpen = false }) {
                         listOf("system", "light", "dark").forEach { m ->
@@ -382,14 +382,14 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                     }
                 }
                 val dynSupported = android.os.Build.VERSION.SDK_INT >= 31
-                SwitchRow("动态取�?(Material You)", ThemeMode.dynamicColor, enabled = dynSupported) { v ->
-                    ThemeMode.setDynamic(v); Stats.log("界面 动态取�?-> $v")
+                SwitchRow("动态取色 (Material You)", ThemeMode.dynamicColor, enabled = dynSupported) { v ->
+                    ThemeMode.setDynamic(v); Stats.log("界面 动态取色 -> $v")
                 }
             }
         }
 
-        // ===== 开发者工�?=====
-        SectionHeader("开发者工�?)
+        // ===== 开发者工具 =====
+        SectionHeader("开发者工具")
         OxCard(tonal = true) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)) {
                 SwitchRow("显示当前活动", showCurAct) { v ->
@@ -407,9 +407,9 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                     } else {
                         com.tomcat927.thanox.pro.core.CurrentActivityOverlayService.stop(ctx)
                     }
-                    Stats.log("开发者工�?显示当前活动 -> $v")
+                    Stats.log("开发者工具 显示当前活动 -> $v")
                 }
-                Text("在屏幕顶部悬浮显示系统当前顶�?Activity（pkg/activity）。需悬浮窗权限，读取依赖 root/Shizuku。官方为 system_server 级悬浮，本版为应用悬浮窗降级�?,
+                Text("在屏幕顶部悬浮显示系统当前顶层 Activity（pkg/activity）。需悬浮窗权限，读取依赖 root/Shizuku。官方为 system_server 级悬浮，本版为应用悬浮窗降级。",
                     fontSize = 11.sp, color = OxColors.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = 8.dp))
                 Row(
@@ -417,7 +417,7 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text("网络统计", fontSize = 15.sp, color = OxColors.onSurface, modifier = Modifier.weight(1f))
-                    Text("�?, fontSize = 18.sp, color = OxColors.onSurfaceVariant)
+                    Text("›", fontSize = 18.sp, color = OxColors.onSurfaceVariant)
                 }
             }
         }
@@ -425,8 +425,8 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
         // ===== 策略 =====
         SectionHeader("策略")
         val tplName = when {
-            tplFlags.isEmpty() -> "无限�?
-            tplFlags == setOf("allow_bg") -> "后台白名�?
+            tplFlags.isEmpty() -> "无限制"
+            tplFlags == setOf("allow_bg") -> "后台白名单"
             tplFlags == setOf("bgrestrict") -> "后台限制"
             tplFlags == setOf("task_clean", "bgrestrict") -> "强力限制"
             tplFlags == setOf("freeze") -> "冻结"
@@ -434,7 +434,7 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
         }
         OxCard(tonal = true) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)) {
-                SettingSwitch(Icons.Filled.Handyman, "启用自动配置", "为新安装�?App 自动套用所选模板配�?, autoConfig) { v ->
+                SettingSwitch(Icons.Filled.Handyman, "启用自动配置", "为新安装的 App 自动套用所选模板配置", autoConfig) { v ->
                     autoConfig = v; Prefs.putBool(Prefs.KEY_AUTO_CONFIG, v); Stats.log("启用自动配置 -> $v")
                 }
                 SettingSwitch(Icons.Filled.Notifications, "显示通知", "自动套用模板后显示一条通知", tplNotify) { v ->
@@ -445,25 +445,25 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text("模板设置", fontSize = 16.sp)
-                        Text("当前模板�?tplName", fontSize = 11.sp, color = OxColors.onSurfaceVariant)
+                        Text("当前模板：$tplName", fontSize = 11.sp, color = OxColors.onSurfaceVariant)
                     }
-                    Text("�?, fontSize = 18.sp, color = OxColors.onSurfaceVariant)
+                    Text("›", fontSize = 18.sp, color = OxColors.onSurfaceVariant)
                 }
                 Row(Modifier.fillMaxWidth().clickable { showTpl = true }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconBadge(Icons.Filled.FormatListBulleted)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text("配置模板", fontSize = 16.sp)
-                        Text("查看/切换模板�?tplName�?, fontSize = 11.sp, color = OxColors.onSurfaceVariant)
+                        Text("查看/切换模板（$tplName）", fontSize = 11.sp, color = OxColors.onSurfaceVariant)
                     }
-                    Text("�?, fontSize = 18.sp, color = OxColors.onSurfaceVariant)
+                    Text("›", fontSize = 18.sp, color = OxColors.onSurfaceVariant)
                 }
             }
         }
         if (showTpl) {
             val presets = listOf(
-                "无限�? to emptySet<String>(),
-                "后台白名�? to setOf("allow_bg"),
+                "无限制" to emptySet<String>(),
+                "后台白名单" to setOf("allow_bg"),
                 "后台限制" to setOf("bgrestrict"),
                 "强力限制" to setOf("task_clean", "bgrestrict"),
                 "冻结" to setOf("freeze")
@@ -479,7 +479,7 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                                 tplFlags = fl; Prefs.setTemplateFlags(fl); Stats.log("模板设置 -> $nm"); showTpl = false
                             }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text(nm, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                                Text(if (tplFlags == fl) "�? else "", fontSize = 16.sp, color = OxColors.primary)
+                                Text(if (tplFlags == fl) "✓" else "", fontSize = 16.sp, color = OxColors.primary)
                             }
                         }
                     }
@@ -488,37 +488,37 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
             )
         }
 
-        // ===== 本版扩展（非 Thanox 原版�?====
-        SectionHeader("本版扩展（非 Thanox 原版�?)
+        // ===== 本版扩展（非 Thanox 原版）=====
+        SectionHeader("本版扩展（非 Thanox 原版）")
         OxCard(tonal = true) {
             Column(Modifier.fillMaxWidth().padding(14.dp)) {
-                Text("执行后端�?backend", fontSize = 14.sp)
+                Text("执行后端：$backend", fontSize = 14.sp)
                 Spacer(Modifier.height(6.dp))
                 TextButton(onClick = {
                     if (!ShizukuManager.hasPermission()) {
-                        ShizukuManager.requestPermission { backend = backendLabelText(ctx) }
+                        ShizukuManager.requestPermission { backend = backendLabelText() }
                     }
-                    backend = backendLabelText(ctx)
+                    backend = backendLabelText()
                 }) { Text("请求 Shizuku 授权 / 刷新", fontSize = 14.sp, color = OxColors.primary) }
             }
         }
         OxCard(tonal = true) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp)) {
-                NavItem(Icons.Filled.Apps, "全部应用", "浏览 / 三方·系统筛�?/ 应用�?) { onNavigate(1) }
-                NavItem(Icons.Filled.Bolt, "自动�?, "锁屏清理 · 划卡即停 · 场景") { onNavigate(2) }
+                NavItem(Icons.Filled.Apps, "全部应用", "浏览 / 三方·系统筛选 / 应用集") { onNavigate(1) }
+                NavItem(Icons.Filled.Bolt, "自动化", "锁屏清理 · 划卡即停 · 场景") { onNavigate(2) }
                 NavItem(Icons.Filled.History, "运行记录", "事件日志") { onNavigate(3) }
-                NavItem(Icons.Filled.Block, "后台运行限制", "禁止名单应用后台运行（Xposed�?) { onNavigate(5) }
-                NavItem(Icons.Filled.History, "自启详细记录", "允许/阻止的后台启动记�?) { settingsSub = "startrecords" }
-                NavItem(Icons.Filled.Delete, "任务清理设置", "跳过有通知/在播放音�?VPN 的应�?) { settingsSub = "taskclean" }
+                NavItem(Icons.Filled.Block, "后台运行限制", "禁止名单应用后台运行（Xposed）") { onNavigate(5) }
+                NavItem(Icons.Filled.History, "自启详细记录", "允许/阻止的后台启动记录") { settingsSub = "startrecords" }
+                NavItem(Icons.Filled.Delete, "任务清理设置", "跳过有通知/在播放音频/VPN 的应用") { settingsSub = "taskclean" }
                 NavItem(Icons.Filled.History, "隐私记录", "伪装字段被读取的记录") { settingsSub = "cheatrecords" }
-                NavItem(Icons.Filled.Lock, "应用锁解锁历�?, "解锁/失败/拦截记录") { onNavigate(6) }
-                NavItem(Icons.Filled.Notifications, "通知亮屏(按应�?", "仅名单应用通知点亮屏幕") { onNavigate(7) }
+                NavItem(Icons.Filled.Lock, "应用锁解锁历史", "解锁/失败/拦截记录") { onNavigate(6) }
+                NavItem(Icons.Filled.Notifications, "通知亮屏(按应用)", "仅名单应用通知点亮屏幕") { onNavigate(7) }
             }
         }
         OxCard(tonal = true) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)) {
                 if (hookCounts.isEmpty()) {
-                    Text("读取中�?, fontSize = 12.sp, color = OxColors.onSurfaceVariant)
+                    Text("读取中…", fontSize = 12.sp, color = OxColors.onSurfaceVariant)
                 } else {
                     hookCounts.forEach { (name, value) ->
                         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -535,24 +535,24 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
         OxCard(tonal = true) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("应用更新", fontSize = 15.sp)
-                SwitchRow("自动检查更�?, autoChk) { v -> autoChk = v; UpdateManager.setBool(ctx, UpdateManager.KEY_AUTO, v) }
+                SwitchRow("自动检查更新", autoChk) { v -> autoChk = v; UpdateManager.setBool(ctx, UpdateManager.KEY_AUTO, v) }
                 SwitchRow("更新直连（绕过系统代理）", directUp) { v -> directUp = v; UpdateManager.setBool(ctx, UpdateManager.KEY_DIRECT, v) }
                 SwitchRow("下载完成通知", notifUp) { v -> notifUp = v; UpdateManager.setBool(ctx, UpdateManager.KEY_NOTIF, v) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = {
                         updateScope.launch {
-                            upStatus = "检查中�?
+                            upStatus = "检查中…"
                             val vc = currentVersionCode(ctx)
                             val info = withContext(Dispatchers.IO) { UpdateManager.checkForUpdate(ctx, vc) }
                             upInfo = info
-                            upStatus = if (info != null) "发现新版�?v${info.versionCode}（当�?$vc�? else "已是最新（当前 $vc�?
+                            upStatus = if (info != null) "发现新版本 v${info.versionCode}（当前 $vc）" else "已是最新（当前 $vc）"
                         }
-                    }) { Text("检查更�?, fontSize = 14.sp, color = OxColors.primary) }
+                    }) { Text("检查更新", fontSize = 14.sp, color = OxColors.primary) }
                     if (upInfo != null) {
                         TextButton(onClick = {
                             updateScope.launch {
                                 val info = upInfo ?: return@launch
-                                upStatus = "下载中�?; upProgress = 0
+                                upStatus = "下载中…"; upProgress = 0
                                 suspend fun attempt(url: String, sha: String): Long? {
                                     if (url.isBlank()) return null
                                     val id = withContext(Dispatchers.IO) {
@@ -571,18 +571,18 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                                 }
                                 var id = attempt(info.downloadUrl, info.sha256)
                                 if (id == null && info.fallbackDownloadUrl.isNotBlank()) {
-                                    upStatus = "主通道失败，试备用直连�?
+                                    upStatus = "主通道失败，试备用直连…"
                                     id = attempt(info.fallbackDownloadUrl, info.fallbackSha256)
                                 }
-                                if (id == null) { upStatus = "下载失败（主/备通道均不可用�?; return@launch }
+                                if (id == null) { upStatus = "下载失败（主/备通道均不可用）"; return@launch }
                                 withContext(Dispatchers.IO) { UpdateDownloadManager.processCompleted(ctx, id!!) }
-                                upStatus = "下载完成·SHA 校验通过，准备安�?
+                                upStatus = "下载完成·SHA 校验通过，准备安装"
                                 upStatus = UpdateManager.installUpdate(ctx, UpdateDownloadManager.canonicalApk(ctx))
                             }
-                        }) { Text("下载并安�?, fontSize = 14.sp, color = OxColors.primary) }
+                        }) { Text("下载并安装", fontSize = 14.sp, color = OxColors.primary) }
                     }
                 }
-                if (upProgress in 1..99) Text("下载进度�?upProgress%", fontSize = 12.sp)
+                if (upProgress in 1..99) Text("下载进度：$upProgress%", fontSize = 12.sp)
                 if (upStatus.isNotBlank()) Text(upStatus, fontSize = 12.sp, color = OxColors.primary)
                 if (upInfo?.notes?.isNotBlank() == true) Text(upInfo!!.notes, fontSize = 12.sp, color = OxColors.onSurfaceVariant)
             }
@@ -594,7 +594,7 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("导入 / 导出", fontSize = 15.sp)
                 Text(
-                    "导出当前白名�?任务清理/后台启动名单 + 设置 + 场景�?JSON；或粘贴 JSON 后导入�?,
+                    "导出当前白名单/任务清理/后台启动名单 + 设置 + 场景为 JSON；或粘贴 JSON 后导入。",
                     fontSize = 12.sp, color = OxColors.onSurfaceVariant
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -614,16 +614,16 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                         else if (backupFile.exists()) backupFile.readText() else ""
                         val ok = Backup.import(j)
                         if (ok) {
-                            msg = "导入成功，正在重放规则�?
+                            msg = "导入成功，正在重放规则…"
                             Thread {
                                 val n = Rules.reapplyAll()
-                                Stats.log("导入后重�?$n �?)
+                                Stats.log("导入后重放 $n 个")
                             }.start()
                         } else {
                             msg = "导入失败：无可用 JSON"
                         }
                     }) { Text("导入", fontSize = 14.sp, color = OxColors.primary) }
-                    TextButton(onClick = { copyToClipboard(ctx, ioText); msg = "已复制到剪贴�? }) { Text("复制", fontSize = 14.sp, color = OxColors.primary) }
+                    TextButton(onClick = { copyToClipboard(ctx, ioText); msg = "已复制到剪贴板" }) { Text("复制", fontSize = 14.sp, color = OxColors.primary) }
                 }
                 OutlinedTextField(
                     value = ioText, onValueChange = { ioText = it },
@@ -641,10 +641,10 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                     Text("应用信息", fontSize = 16.sp)
                     Text("Thanox Pro v0.12.0 (12) · com.tomcat927.thanox.pro", fontSize = 11.sp,
                         color = OxColors.onSurfaceVariant)
-                    Text("�?GitHub Actions 构建 · 无本�?Android 环境", fontSize = 11.sp,
+                    Text("纯 GitHub Actions 构建 · 无本地 Android 环境", fontSize = 11.sp,
                         color = OxColors.onSurfaceVariant)
                 }
-                NavItem(Icons.Filled.Flag, "群组", "加入交流群（GitHub Discussions�?) {
+                NavItem(Icons.Filled.Flag, "群组", "加入交流群（GitHub Discussions）") {
                     try {
                         ctx.startActivity(
                             Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/tomcat927/thanox/discussions"))
@@ -661,43 +661,43 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         )
                     } catch (_: Throwable) {
-                        copyToClipboard(ctx, "https://github.com/tomcat927/thanox/issues"); toast = "已复�?Issues 地址"
+                        copyToClipboard(ctx, "https://github.com/tomcat927/thanox/issues"); toast = "已复制 Issues 地址"
                     }
                 }
-                NavItem(Icons.Filled.Info, "复制诊断信息", "版本 / 包名 / 机型 / Android 版本（反馈时附上�?) {
+                NavItem(Icons.Filled.Info, "复制诊断信息", "版本 / 包名 / 机型 / Android 版本（反馈时附上）") {
                     val diag = "Thanox Pro v0.12.0 (12) · com.tomcat927.thanox.pro\n" +
                         "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} · Android ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT})"
-                    copyToClipboard(ctx, diag); toast = "已复制诊断信�?
+                    copyToClipboard(ctx, diag); toast = "已复制诊断信息"
                 }
                 NavItem(Icons.Filled.Info, "开放源代码许可", "第三方开源组件许可（Apache-2.0 等）") { showLicenses = true }
                 NavItem(Icons.Filled.Flag, "GitHub 仓库", "github.com/tomcat927/thanox") {
                     copyToClipboard(ctx, "https://github.com/tomcat927/thanox"); toast = "已复制仓库地址"
                 }
-                NavItem(Icons.Filled.History, "历史版本", "查看当前版本信息�?GitHub Releases") { showHistory = true }
-                NavItem(Icons.Filled.SettingsBackupRestore, "从官方备份导�?ZIP)", "选择官方 Thanox 备份包，解析并导入各功能名单") {
+                NavItem(Icons.Filled.History, "历史版本", "查看当前版本信息与 GitHub Releases") { showHistory = true }
+                NavItem(Icons.Filled.SettingsBackupRestore, "从官方备份导入(ZIP)", "选择官方 Thanox 备份包，解析并导入各功能名单") {
                     officialImportLauncher.launch(arrayOf("*/*"))
                 }
-                NavItem(Icons.Filled.SettingsBackupRestore, "导出官方格式备份(ZIP)", "导出各功能名单为官方 Thanox 备份格式(ZIP)，可再导�?恢复") {
+                NavItem(Icons.Filled.SettingsBackupRestore, "导出官方格式备份(ZIP)", "导出各功能名单为官方 Thanox 备份格式(ZIP)，可再导入/恢复") {
                     val ts = SimpleDateFormat("yyyyMMddHHmmss", Locale.getDefault()).format(Date())
                     exportOfficialLauncher.launch("Thanox-Backup-$ts.zip")
                 }
-                if (importMsg.isNotBlank()) Text("导入结果�?importMsg", fontSize = 12.sp,
+                if (importMsg.isNotBlank()) Text("导入结果：$importMsg", fontSize = 12.sp,
                     color = OxColors.primary, modifier = Modifier.padding(vertical = 6.dp))
                 if (toast.isNotBlank()) Text(toast, fontSize = 12.sp, color = OxColors.primary,
                     modifier = Modifier.padding(bottom = 6.dp))
             }
         }
 
-        // ===== 开发�?=====
-        SectionHeader("开发�?)
+        // ===== 开发者 =====
+        SectionHeader("开发者")
         OxCard(tonal = true) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp)) {
-                NavItem(Icons.Filled.History, "导出日志", "导出运行日志到文件（SAF�?) { exportLauncher.launch("thanox-log.txt") }
-                NavItem(Icons.Filled.Info, "显示当前活动", "读取当前前台 Activity（dumpsys�?) {
+                NavItem(Icons.Filled.History, "导出日志", "导出运行日志到文件（SAF）") { exportLauncher.launch("thanox-log.txt") }
+                NavItem(Icons.Filled.Info, "显示当前活动", "读取当前前台 Activity（dumpsys）") {
                     updateScope.launch {
                         devActivity = withContext(Dispatchers.IO) {
                             val o = Shell.exec("dumpsys activity activities")
-                            Regex("topResumedActivity[^\\n]*").find(o)?.value ?: "未取�?
+                            Regex("topResumedActivity[^\\n]*").find(o)?.value ?: "未取到"
                         }
                         devShowActivity = true
                     }
@@ -705,8 +705,8 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                 NavItem(Icons.Filled.Bolt, "流量详情", "打开系统数据使用详情") {
                     try { ctx.startActivity(Intent("android.settings.DATA_USAGE_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Throwable) {}
                 }
-                DisabledRow(Icons.Filled.Tune, "新版权限管理", "本版不提供（官方开发者项�?)
-                DisabledRow(Icons.Filled.FormatListBulleted, "Test New home screen", "本版不提供（官方开发者项�?)
+                DisabledRow(Icons.Filled.Tune, "新版权限管理", "本版不提供（官方开发者项）")
+                DisabledRow(Icons.Filled.FormatListBulleted, "Test New home screen", "本版不提供（官方开发者项）")
             }
         }
     }
@@ -717,14 +717,14 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
             title = { Text("使用指导") },
             text = {
                 Text(
-                    "1. 授权 Shizuku �?root（通用 �?请求授权）。\n" +
+                    "1. 授权 Shizuku 或 root（通用 → 请求授权）。\n" +
                         "2. 首页「一键加速」清理后台第三方进程。\n" +
-                        "3. 「后台运行」开�?加入白名单（允许后台/免清理）；「任务清理�?划卡后清其后台。\n" +
-                        "4. 应用详情可对单个应用设后�?冻结/停用。\n" +
-                        "5. 隐匿/应用稳定性维护等需 Xposed 的能力本版不支持；策略模板（启用自动配置）已支持最小可用�?
+                        "3. 「后台运行」开关=加入白名单（允许后台/免清理）；「任务清理」=划卡后清其后台。\n" +
+                        "4. 应用详情可对单个应用设后台/冻结/停用。\n" +
+                        "5. 隐匿/应用稳定性维护等需 Xposed 的能力本版不支持；策略模板（启用自动配置）已支持最小可用。"
                 )
             },
-            confirmButton = { TextButton(onClick = { showGuide = false }) { Text("知道�?) } }
+            confirmButton = { TextButton(onClick = { showGuide = false }) { Text("知道了") } }
         )
     }
 
@@ -733,7 +733,7 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
             onDismissRequest = { devShowActivity = false },
             title = { Text("当前活动") },
             text = { Text(devActivity) },
-            confirmButton = { TextButton(onClick = { devShowActivity = false }) { Text("知道�?) } }
+            confirmButton = { TextButton(onClick = { devShowActivity = false }) { Text("知道了") } }
         )
     }
 
@@ -743,14 +743,14 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
             title = { Text("开放源代码许可") },
             text = {
                 Text(
-                    "�?AndroidX / Jetpack Compose �?Apache-2.0\n" +
-                        "�?Kotlin / kotlinx.coroutines �?Apache-2.0\n" +
-                        "�?Material Components �?Apache-2.0\n" +
-                        "�?Xposed API 82 �?Apache-2.0\n" +
-                        "�?org.json �?Android 平台内置"
+                    "• AndroidX / Jetpack Compose — Apache-2.0\n" +
+                        "• Kotlin / kotlinx.coroutines — Apache-2.0\n" +
+                        "• Material Components — Apache-2.0\n" +
+                        "• Xposed API 82 — Apache-2.0\n" +
+                        "• org.json — Android 平台内置"
                 )
             },
-            confirmButton = { TextButton(onClick = { showLicenses = false }) { Text("知道�?) } }
+            confirmButton = { TextButton(onClick = { showLicenses = false }) { Text("知道了") } }
         )
     }
 
@@ -764,24 +764,24 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
             title = { Text("反馈") },
             text = {
                 Column {
-                    Text("反馈建议请附运行日志/诊断信息以便定位问题�?,
+                    Text("反馈建议请附运行日志/诊断信息以便定位问题。",
                         fontSize = 12.sp, color = OxColors.onSurfaceVariant,
                         modifier = Modifier.padding(bottom = 6.dp))
                     TextButton(onClick = {
                         copyToClipboard(ctx, "https://github.com/tomcat927/thanox/issues")
-                        toast = "已复�?Issues 地址"; showFeedback = false
+                        toast = "已复制 Issues 地址"; showFeedback = false
                     }) { Text("复制 GitHub Issues 地址") }
                     TextButton(onClick = {
                         val fmt = java.text.SimpleDateFormat("MM-dd HH:mm:ss", java.util.Locale.getDefault())
                         val t = com.tomcat927.thanox.pro.core.Stats.recent()
                             .joinToString("\n") { fmt.format(java.util.Date(it.first)) + "  " + it.second }
-                            .ifBlank { "(无运行记�?" }
-                        copyToClipboard(ctx, t); toast = "已复制运行日�?; showFeedback = false
+                            .ifBlank { "(无运行记录)" }
+                        copyToClipboard(ctx, t); toast = "已复制运行日志"; showFeedback = false
                     }) { Text("复制运行日志") }
                     TextButton(onClick = {
                         val diag = "Thanox Pro v0.12.0 (12) · com.tomcat927.thanox.pro\n" +
                             "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} · Android ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT})"
-                        copyToClipboard(ctx, diag); toast = "已复制诊断信�?; showFeedback = false
+                        copyToClipboard(ctx, diag); toast = "已复制诊断信息"; showFeedback = false
                     }) { Text("复制诊断信息") }
                 }
             },
@@ -793,7 +793,7 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
         AlertDialog(
             onDismissRequest = { showHistory = false },
             title = { Text("历史版本") },
-            text = { Text("当前版本：v0.12.0 (12)\ncom.tomcat927.thanox.pro\n\n更多版本请见 GitHub Releases�?) },
+            text = { Text("当前版本：v0.12.0 (12)\ncom.tomcat927.thanox.pro\n\n更多版本请见 GitHub Releases。") },
             confirmButton = {
                 TextButton(onClick = {
                     showHistory = false
@@ -802,7 +802,7 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                             Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/tomcat927/thanox/releases"))
                                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         )
-                    } catch (_: Throwable) { copyToClipboard(ctx, "https://github.com/tomcat927/thanox/releases"); toast = "已复�?Releases 地址" }
+                    } catch (_: Throwable) { copyToClipboard(ctx, "https://github.com/tomcat927/thanox/releases"); toast = "已复制 Releases 地址" }
                 }) { Text("打开 Releases") }
             },
             dismissButton = { TextButton(onClick = { showHistory = false }) { Text("关闭") } }
@@ -811,7 +811,7 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
 }
 
 private fun fmtBytes(b: Long): String {
-    if (b < 0) return "不可�?
+    if (b < 0) return "不可用"
     val mb = b / 1024.0 / 1024.0
     val gb = mb / 1024.0
     return when {
@@ -821,7 +821,7 @@ private fun fmtBytes(b: Long): String {
     }
 }
 
-/** 开发者工具「网络统计�?降级)：TrafficStats 设备�?移动网络累计收发；可刷新。官方为按应用实时跟踪�?*/
+/** 开发者工具「网络统计」(降级)：TrafficStats 设备级/移动网络累计收发；可刷新。官方为按应用实时跟踪。 */
 @Composable
 private fun NetStatsDialog(onClose: () -> Unit) {
     var tick by remember { mutableStateOf(0) }
@@ -836,7 +836,7 @@ private fun NetStatsDialog(onClose: () -> Unit) {
             Column {
                 Text("总接收：${fmtBytes(rx)}", fontSize = 14.sp)
                 Text("总发送：${fmtBytes(tx)}", fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
-                Text("移动接收�?{fmtBytes(mrx)}", fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
+                Text("移动接收：${fmtBytes(mrx)}", fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
                 Text("移动发送：${fmtBytes(mtx)}", fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
                 Text("（自开机累计，设备级；官方为按应用实时流量跟踪的降级实现）",
                     fontSize = 11.sp, color = OxColors.onSurfaceVariant,
