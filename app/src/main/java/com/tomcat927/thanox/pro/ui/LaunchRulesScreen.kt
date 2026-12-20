@@ -164,7 +164,7 @@ fun LaunchRulesScreen(onBack: () -> Unit) {
                     }
                     Text(
                         LaunchRules.SYNTAX_HINT,
-                        fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 11.sp, color = OxColors.onSurfaceVariant,
                         modifier = Modifier.padding(top = 8.dp)
                     )
                 }

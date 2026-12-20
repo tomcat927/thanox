@@ -32,25 +32,23 @@ fun AppLockHistoryScreen(onBack: () -> Unit) {
     LaunchedEffect(refresh) { rows = Stats.recent().filter { it.second.contains("应用锁") } }
     val df = remember { java.text.SimpleDateFormat("MM-dd HH:mm:ss", java.util.Locale.getDefault()) }
 
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("←", fontSize = 22.sp) }
-            Text("应用锁解锁历史", fontSize = 20.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 6.dp))
-            Spacer(Modifier.weight(1f))
-            TextButton(onClick = { refresh++ }) { Text("刷新") }
-        }
+    Column(Modifier.fillMaxSize().background(OxColors.background)) {
+        OxMediumTopBar(title = "应用锁解锁历史", onBack = onBack, actions = {
+            TextButton(onClick = { refresh++ }) { Text("刷新", fontSize = 14.sp, color = OxColors.primary) }
+        })
         val okN = rows.count { it.second.contains("解锁成功") }
         val failN = rows.count { it.second.contains("解锁失败") }
         val blockN = rows.count { it.second.contains("弹锁屏") }
         Text("共 ${rows.size} 条 · 成功 $okN · 失败 $failN · 拦截弹出 $blockN",
-            fontSize = 12.sp, color = Color(0xFF6B5B95), modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp))
+            fontSize = 12.sp, color = OxColors.primary,
+            modifier = Modifier.padding(start = 16.dp, top = 6.dp, end = 16.dp, bottom = 6.dp))
         if (rows.isEmpty()) {
-            Text("暂无应用锁记录。", fontSize = 12.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(18.dp))
+            Text("暂无应用锁记录。", fontSize = 12.sp, color = OxColors.onSurfaceVariant, modifier = Modifier.padding(16.dp))
         } else {
             LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
                 items(rows) { (t, m) ->
-                    Text(df.format(java.util.Date(t)) + "   " + m, fontSize = 13.sp, color = Color(0xFF3A3F66),
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp))
+                    Text(df.format(java.util.Date(t)) + "   " + m, fontSize = 13.sp, color = OxColors.onSurface,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp))
                 }
             }
         }

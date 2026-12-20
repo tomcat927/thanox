@@ -385,14 +385,14 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("验证方式：", fontSize = 13.sp)
                             TextButton(onClick = { verifyMode = "pin"; Prefs.putStr(Prefs.KEY_APPLOCK_VERIFY_MODE, "pin") }) {
-                                Text("图案(PIN)", fontSize = 13.sp, color = if (verifyMode == "pin") Color(0xFF6B5B95) else Color(0xFF9AA0B4))
+                                Text("图案(PIN)", fontSize = 13.sp, color = if (verifyMode == "pin") OxColors.primary else OxColors.onSurfaceVariant)
                             }
                             TextButton(onClick = { verifyMode = "system"; Prefs.putStr(Prefs.KEY_APPLOCK_VERIFY_MODE, "system") }) {
-                                Text("跟随系统", fontSize = 13.sp, color = if (verifyMode == "system") Color(0xFF6B5B95) else Color(0xFF9AA0B4))
+                                Text("跟随系统", fontSize = 13.sp, color = if (verifyMode == "system") OxColors.primary else OxColors.onSurfaceVariant)
                             }
                         }
                         Spacer(Modifier.size(8.dp))
-                        Text("设置图案（解锁密码，默认 1234）", fontSize = 12.sp, color = Color(0xFF9AA0B4))
+                        Text("设置图案（解锁密码，默认 1234）", fontSize = 12.sp, color = OxColors.onSurfaceVariant)
                         OutlinedTextField(
                             value = pinInput, onValueChange = { pinInput = it },
                             label = { Text("新密码") }, singleLine = true,
@@ -408,8 +408,8 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
                         SettingToggle("应用切换重新验证", "已解锁的应用回到后台后重新加锁", relockSwitch) {
                             relockSwitch = it; Prefs.putBool(Prefs.KEY_APPLOCK_RELOCK_SWITCH, it)
                         }
-                        Text("隐藏图案轨迹：本版为 PIN，输入始终隐藏", fontSize = 11.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(top = 8.dp))
-                        Text("组件白名单：组件级白名单本版暂不支持（禁用）", fontSize = 11.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(top = 2.dp))
+                        Text("隐藏图案轨迹：本版为 PIN，输入始终隐藏", fontSize = 11.sp, color = OxColors.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+                        Text("组件白名单：组件级白名单本版暂不支持（禁用）", fontSize = 11.sp, color = OxColors.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp))
                     }
                 },
                 confirmButton = {
@@ -433,7 +433,7 @@ private fun SettingToggle(title: String, desc: String, checked: Boolean, onChang
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 8.dp)) {
             Text(title, fontSize = 14.sp)
-            Text(desc, fontSize = 11.sp, color = Color(0xFF9AA0B4))
+            Text(desc, fontSize = 11.sp, color = OxColors.onSurfaceVariant)
         }
         Switch(checked = checked, onCheckedChange = onChange)
     }
@@ -442,9 +442,9 @@ private fun SettingToggle(title: String, desc: String, checked: Boolean, onChang
 @Composable
 private fun Chip(text: String) {
     Box(
-        Modifier.clip(RoundedCornerShape(14.dp)).background(Color(0xFFE3E6F2))
+        Modifier.clip(RoundedCornerShape(14.dp)).background(OxColors.surfaceContainer)
             .padding(horizontal = 16.dp, vertical = 9.dp)
-    ) { Text(text, fontSize = 14.sp, color = Color(0xFF3A3F66)) }
+    ) { Text(text, fontSize = 14.sp, color = OxColors.onSurface) }
 }
 
 @Composable
@@ -452,9 +452,9 @@ private fun DropChip(prefix: String, current: String, options: List<String>, onP
     var open by remember { mutableStateOf(false) }
     Box {
         Box(
-            Modifier.clip(RoundedCornerShape(14.dp)).background(Color(0xFFE3E6F2))
+            Modifier.clip(RoundedCornerShape(14.dp)).background(OxColors.surfaceContainer)
                 .clickable { open = true }.padding(horizontal = 16.dp, vertical = 9.dp)
-        ) { Text("$prefix $current", fontSize = 14.sp, color = Color(0xFF3A3F66)) }
+        ) { Text("$prefix $current", fontSize = 14.sp, color = OxColors.onSurface) }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             options.forEach { o ->
                 DropdownMenuItem(text = { Text(o) }, onClick = { onPick(o); open = false })

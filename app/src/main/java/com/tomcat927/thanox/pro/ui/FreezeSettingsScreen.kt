@@ -67,7 +67,7 @@ fun FreezeSettingsScreen(onBack: () -> Unit) {
                 hint = "冻结方式 -> ${Freeze.methodLabel()}"
             }
             Text("PM suspend = 使用 Android 系统提供的挂起功能（桌面保留灰色图标、无法直接打开）；PM disable = 禁用应用（桌面图标消失）。",
-                fontSize = 11.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
+                fontSize = 11.sp, color = OxColors.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
             SettingsSwitchRow("锁屏后整理", "灭屏后冻结列表中的全部应用", screenOff) { v ->
                 screenOff = v; Prefs.putBool(Prefs.KEY_FREEZE_SCREEN_OFF, v); Stats.log("智能冻结 锁屏后整理 -> $v")
             }
@@ -84,10 +84,10 @@ fun FreezeSettingsScreen(onBack: () -> Unit) {
             SettingsSwitchRow("自动开启\"活检解冻\"", "当某应用被加入智能冻结列表时，自动为该应用开启\"活检解冻\"（需 Xposed，本版不支持）", false, enabled = false) { }
             SettingsSwitchRow("活检解冻(DOL)", "检测到应用启动请求时自动解冻（需 system_server hook，本版不支持）", false, enabled = false) { }
             Text("「活检解冻」官方在 system_server 拦截启动请求并同步解冻，需 hook 系统启动链路，本版不做假开关，合计禁用。",
-                fontSize = 11.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
+                fontSize = 11.sp, color = OxColors.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
             SettingsSwitchRow("不在桌面显示", "拦截该应用的包启用事件达到隐藏效果（需 Xposed，本版不支持）", hidePkg, enabled = false) { }
             Text("本版「不在桌面显示」需 Hook 包管理事件，暂不支持；开关禁用。",
-                fontSize = 11.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
+                fontSize = 11.sp, color = OxColors.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
         }
 
         SettingsGroup("一键加速") {

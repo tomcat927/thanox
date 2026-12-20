@@ -86,12 +86,9 @@ fun NotifCenterScreen(onBack: () -> Unit) {
     }
     val df = remember { java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault()) }
 
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("←", fontSize = 22.sp) }
-            Text("通知记录", fontSize = 20.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 6.dp))
-            Spacer(Modifier.weight(1f))
-            TextButton(onClick = { refreshed++ }) { Text("刷新") }
+    Column(Modifier.fillMaxSize().background(OxColors.background)) {
+        OxMediumTopBar(title = "通知记录", onBack = onBack, actions = {
+            TextButton(onClick = { refreshed++ }) { Text("刷新", fontSize = 14.sp, color = OxColors.primary) }
             TextButton(onClick = {
                 val fmt = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault())
                 val sb = StringBuilder()
@@ -108,26 +105,27 @@ fun NotifCenterScreen(onBack: () -> Unit) {
                     val i = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
                     ctx.startActivity(Intent.createChooser(i, "导出/分享通知记录").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 } catch (_: Throwable) {}
-            }) { Text("导出") }
-            TextButton(onClick = { NotifLog.clear(); refreshed++ }) { Text("清空") }
-        }
+            }) { Text("导出", fontSize = 14.sp, color = OxColors.primary) }
+            TextButton(onClick = { NotifLog.clear(); refreshed++ }) { Text("清空", fontSize = 14.sp, color = OxColors.primary) }
+        })
 
         OutlinedTextField(
             value = query, onValueChange = { query = it },
             placeholder = { Text("搜索标题 / 内容 / 应用") }, singleLine = true,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp)
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 4.dp)
         )
 
-        Card(Modifier.fillMaxWidth().padding(16.dp), shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-            Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                Text("通知记录（降级）", fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface)
-                Text("通过系统「通知使用权」记录所有应用的通知，按应用筛选/统计；仅本地保存最近 200 条。不 hook 应用本体，完整拦截需 Xposed。",
-                    fontSize = 11.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(vertical = 4.dp))
-                Button(onClick = {
-                    val i = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    runCatching { ctx.startActivity(i) }
-                }, modifier = Modifier.fillMaxWidth()) { Text("开启通知使用权") }
+        Column(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 4.dp)) {
+            OxCard(tonal = true) {
+                Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                    Text("通知记录（降级）", fontSize = 16.sp, color = OxColors.onSurface)
+                    Text("通过系统「通知使用权」记录所有应用的通知，按应用筛选/统计；仅本地保存最近 200 条。不 hook 应用本体，完整拦截需 Xposed。",
+                        fontSize = 12.sp, color = OxColors.onSurfaceVariant, modifier = Modifier.padding(vertical = 4.dp))
+                    Button(onClick = {
+                        val i = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        runCatching { ctx.startActivity(i) }
+                    }, modifier = Modifier.fillMaxWidth()) { Text("开启通知使用权") }
+                }
             }
         }
 
@@ -157,12 +155,12 @@ fun NotifCenterScreen(onBack: () -> Unit) {
                     val p = s.key
                     val c = s.value
                     Column(Modifier.fillMaxWidth().clickable { sel = p; byStats = false }.padding(horizontal = 18.dp, vertical = 8.dp)) {
-                        Text("${labelOf(p)}    $c", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
+                        Text("${labelOf(p)}    $c", fontSize = 14.sp, color = OxColors.onSurface)
                         Spacer(Modifier.height(4.dp))
                         Box(Modifier.fillMaxWidth().height(6.dp)
-                            .clip(RoundedCornerShape(3.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
+                            .clip(RoundedCornerShape(3.dp)).background(OxColors.surfaceVariant)) {
                             Box(Modifier.fillMaxWidth((c.toFloat() / maxCount)).height(6.dp)
-                                .clip(RoundedCornerShape(3.dp)).background(MaterialTheme.colorScheme.primary))
+                                .clip(RoundedCornerShape(3.dp)).background(OxColors.primary))
                         }
                     }
                 }
@@ -170,7 +168,7 @@ fun NotifCenterScreen(onBack: () -> Unit) {
         } else if (shown.isEmpty()) {
             Text(
                 if (entries.isEmpty()) "暂无记录。请先「开启通知使用权」，之后各应用通知会出现在这里。" else "无匹配记录。",
-                fontSize = 12.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(16.dp)
+                fontSize = 12.sp, color = OxColors.onSurfaceVariant, modifier = Modifier.padding(16.dp)
             )
         } else {
             val groups = remember(shown) {
@@ -182,16 +180,16 @@ fun NotifCenterScreen(onBack: () -> Unit) {
                 groups.forEach { (label, list) ->
                     item(key = "h_$label") {
                         Text("$label · ${list.size} 条", fontSize = 12.sp, fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = OxColors.primary,
                             modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp))
                     }
                     items(list) { e ->
                         Row(Modifier.fillMaxWidth().combinedClickable(onClick = { detail = e }, onLongClick = { pendingDel = e }).padding(horizontal = 18.dp, vertical = 6.dp), verticalAlignment = Alignment.Top) {
                             Column(Modifier.weight(1f)) {
                                 Text("${df.format(java.util.Date(e.timeMs))}  ·  ${labelOf(e.pkg)}",
-                                    fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
+                                    fontSize = 11.sp, color = OxColors.primary)
                                 Text("${e.title}: ${e.text}", fontSize = 13.sp,
-                                    color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    color = OxColors.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
@@ -208,8 +206,8 @@ fun NotifCenterScreen(onBack: () -> Unit) {
             title = { Text("通知详情") },
             text = {
                 Column {
-                    Text(df2.format(java.util.Date(d.timeMs)), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("${labelOf(d.pkg)}  (${d.pkg})", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary,
+                    Text(df2.format(java.util.Date(d.timeMs)), fontSize = 11.sp, color = OxColors.onSurfaceVariant)
+                    Text("${labelOf(d.pkg)}  (${d.pkg})", fontSize = 12.sp, color = OxColors.primary,
                         modifier = Modifier.padding(vertical = 4.dp))
                     Text(d.title, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                     Text(d.text, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
@@ -258,7 +256,7 @@ private fun dayLabel(ms: Long): String {
 private fun SrcChip(text: String, active: Boolean, onClick: () -> Unit) {
     Box(
         Modifier.clip(RoundedCornerShape(14.dp))
-            .background(if (active) Color(0xFF6B5B95) else Color(0xFFE3E6F2))
+            .background(if (active) OxColors.primary else OxColors.surfaceContainer)
             .clickable { onClick() }.padding(horizontal = 14.dp, vertical = 7.dp)
-    ) { Text(text, fontSize = 13.sp, color = if (active) Color.White else Color(0xFF3A3F66)) }
+    ) { Text(text, fontSize = 13.sp, color = if (active) Color.White else OxColors.onSurface) }
 }

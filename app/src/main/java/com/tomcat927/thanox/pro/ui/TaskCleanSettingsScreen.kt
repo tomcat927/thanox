@@ -69,54 +69,57 @@ fun TaskCleanSettingsScreen(onBack: () -> Unit) {
         }
     }
 
-    Column(
-        Modifier.fillMaxSize().padding(horizontal = 12.dp).verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("←", fontSize = 22.sp) }
-            Text("任务清理设置", fontSize = 20.sp, fontWeight = FontWeight.Medium,
-                modifier = Modifier.weight(1f))
-            TextButton(onClick = { refreshCounts(); status = "已刷新" }) { Text("刷新", fontSize = 13.sp) }
-        }
-        Text("勾选的应用从最近任务划掉时，会同时杀掉该应用后台。",
-            fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (status.isNotBlank()) Text(status, fontSize = 12.sp, color = Color(0xFF6B5B95))
+    Column(Modifier.fillMaxSize().background(OxColors.background)) {
+        OxMediumTopBar(title = "任务清理设置", onBack = onBack, actions = {
+            TextButton(onClick = { refreshCounts(); status = "已刷新" }) { Text("刷新", fontSize = 14.sp, color = OxColors.primary) }
+        })
+        Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
+            Text("勾选的应用从最近任务划掉时，会同时杀掉该应用后台。",
+                fontSize = 12.sp, color = OxColors.onSurfaceVariant,
+                modifier = Modifier.padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 2.dp))
+            if (status.isNotBlank()) Text(status, fontSize = 12.sp, color = OxColors.primary,
+                modifier = Modifier.padding(horizontal = 16.dp))
 
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)) {
-                Text("策略", fontSize = 12.sp, color = Color(0xFF9AA0B4),
-                    modifier = Modifier.padding(top = 6.dp, bottom = 2.dp))
-                SwitchRow3(
-                    title = "跳过有通知的应用",
-                    sub = if (notifCount > 0) "当前有 $notifCount 个应用在通知栏" else "",
-                    checked = skipNotif
-                ) { v ->
-                    skipNotif = v; Prefs.putBool(TaskClean.KEY_SKIP_NOTIF, v)
-                    Stats.log("任务清理 跳过有通知应用 -> $v")
-                }
-                SwitchRow3(
-                    title = "跳过正在播放音频的应用",
-                    sub = if (audioCount > 0) "当前 $audioCount 个应用在播放" else "无应用在播放音频时此项不起作用",
-                    checked = skipAudio
-                ) { v ->
-                    skipAudio = v; Prefs.putBool(TaskClean.KEY_SKIP_AUDIO, v)
-                    Stats.log("任务清理 跳过在播放音频应用 -> $v")
-                }
-                SwitchRow3(
-                    title = "跳过 VPN 应用",
-                    sub = if (vpnCount > 0) "当前 $vpnCount 个 VPN 应用（划掉会断网）" else "未检测到运行中的 VPN 应用",
-                    checked = skipVpn
-                ) { v ->
-                    skipVpn = v; Prefs.putBool(TaskClean.KEY_SKIP_VPN, v)
-                    Stats.log("任务清理 跳过 VPN 应用 -> $v")
-                    refreshCounts()
+            Column(Modifier.fillMaxWidth().padding(horizontal = 15.dp)) {
+                Text("策略", fontSize = 14.sp, color = OxColors.primary, fontWeight = FontWeight.Medium,
+                    modifier = Modifier.padding(start = 1.dp, top = 14.dp, bottom = 8.dp))
+                OxCard(tonal = true) {
+                    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                        SwitchRow3(
+                            title = "跳过有通知的应用",
+                            sub = if (notifCount > 0) "当前有 $notifCount 个应用在通知栏" else "",
+                            checked = skipNotif
+                        ) { v ->
+                            skipNotif = v; Prefs.putBool(TaskClean.KEY_SKIP_NOTIF, v)
+                            Stats.log("任务清理 跳过有通知应用 -> $v")
+                        }
+                        SwitchRow3(
+                            title = "跳过正在播放音频的应用",
+                            sub = if (audioCount > 0) "当前 $audioCount 个应用在播放" else "无应用在播放音频时此项不起作用",
+                            checked = skipAudio
+                        ) { v ->
+                            skipAudio = v; Prefs.putBool(TaskClean.KEY_SKIP_AUDIO, v)
+                            Stats.log("任务清理 跳过在播放音频应用 -> $v")
+                        }
+                        SwitchRow3(
+                            title = "跳过 VPN 应用",
+                            sub = if (vpnCount > 0) "当前 $vpnCount 个 VPN 应用（划掉会断网）" else "未检测到运行中的 VPN 应用",
+                            checked = skipVpn
+                        ) { v ->
+                            skipVpn = v; Prefs.putBool(TaskClean.KEY_SKIP_VPN, v)
+                            Stats.log("任务清理 跳过 VPN 应用 -> $v")
+                            refreshCounts()
+                        }
+                        }
+                    }
                 }
             }
-        }
 
-        Text("说明：策略只作用于「划卡即停」强停，不影响一键加速 / 锁屏清理（那两项由「后台运行策略」控制）。",
-            fontSize = 11.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(horizontal = 4.dp))
+            Text("说明：策略只作用于「划卡即停」强停，不影响一键加速 / 锁屏清理（那两项由「后台运行策略」控制）。",
+                fontSize = 12.sp, color = OxColors.onSurfaceVariant,
+                modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 24.dp))
+        }
     }
 }
 
@@ -124,8 +127,8 @@ fun TaskCleanSettingsScreen(onBack: () -> Unit) {
 private fun SwitchRow3(title: String, sub: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 10.dp)) {
-            Text(title, fontSize = 15.sp)
-            if (sub.isNotBlank()) Text(sub, fontSize = 11.sp, color = Color(0xFF9AA0B4))
+            Text(title, fontSize = 16.sp, color = OxColors.onSurface)
+            if (sub.isNotBlank()) Text(sub, fontSize = 12.sp, color = OxColors.onSurfaceVariant)
         }
         Switch(checked = checked, onCheckedChange = onChange)
     }

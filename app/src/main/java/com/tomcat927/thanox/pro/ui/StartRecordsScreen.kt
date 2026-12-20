@@ -93,20 +93,14 @@ fun StartRecordsScreen(
         recs.filter { if (it.allowed) showAllowed else showBlocked }
     }
 
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            TextButton(onClick = onBack) { Text("←", fontSize = 22.sp) }
-            Spacer(Modifier.weight(1f))
-            TextButton(onClick = { scope.launch { reload(); status = "已刷新" } }) { Text("刷新", fontSize = 14.sp) }
-            TextButton(onClick = { confirmClear = true }) { Text("清空", fontSize = 14.sp) }
-        }
-        Text(
-            if (targetPkg == null) "查看详细记录" else "详细记录：${targetLabel.ifBlank { targetPkg }}",
-            fontSize = 26.sp, fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+    Column(Modifier.fillMaxSize().background(OxColors.background)) {
+        OxMediumTopBar(
+            title = if (targetPkg == null) "查看详细记录" else "详细记录：${targetLabel.ifBlank { targetPkg }}",
+            onBack = onBack,
+            actions = {
+                TextButton(onClick = { scope.launch { reload(); status = "已刷新" } }) { Text("刷新", fontSize = 14.sp, color = OxColors.primary) }
+                TextButton(onClick = { confirmClear = true }) { Text("清空", fontSize = 14.sp, color = OxColors.primary) }
+            }
         )
 
         // 允许 / 阻止 筛选（官方两个独立 chip，可同时勾选）
@@ -118,17 +112,17 @@ fun StartRecordsScreen(
             Spacer(Modifier.width(8.dp))
             FilterChip("阻止", showBlocked, Color(0xFFC0392B)) { showBlocked = !showBlocked }
             Spacer(Modifier.weight(1f))
-            Text("${shown.size} 条", fontSize = 12.sp, color = Color(0xFF9AA0B4))
+            Text("${shown.size} 条", fontSize = 12.sp, color = OxColors.onSurfaceVariant)
         }
 
         if (status.isNotBlank()) {
-            Text(status, fontSize = 12.sp, color = Color(0xFF6B5B95),
+            Text(status, fontSize = 12.sp, color = OxColors.primary,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
         }
 
         if (!showAllowed && !showBlocked) {
             Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                Text("请至少勾选「允许」或「阻止」", fontSize = 13.sp, color = Color(0xFF9AA0B4))
+                Text("请至少勾选「允许」或「阻止」", fontSize = 13.sp, color = OxColors.onSurfaceVariant)
             }
             return@Column
         }
@@ -139,7 +133,7 @@ fun StartRecordsScreen(
                     if (loading) "读取中…" else
                         "暂无记录：需 Xposed 模块生效后才会记录后台启动；\n" +
                             "若已开启「尽力省电」会暂停记录。",
-                    fontSize = 13.sp, color = Color(0xFF9AA0B4)
+                    fontSize = 13.sp, color = OxColors.onSurfaceVariant
                 )
             }
             return@Column
@@ -151,11 +145,11 @@ fun StartRecordsScreen(
                     Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp)
                         .clickable { detail = r },
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                    colors = CardDefaults.cardColors(containerColor = OxColors.surface)
                 ) {
                     Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(
-                            Modifier.size(36.dp).clip(CircleShape).background(Color(0xFFEDEFF6)),
+                            Modifier.size(36.dp).clip(CircleShape).background(OxColors.surfaceContainer),
                             contentAlignment = Alignment.Center
                         ) {
                             val icon = remember(r.pkg) { loadAppIcon(ctx, r.pkg) }
@@ -185,12 +179,12 @@ fun StartRecordsScreen(
                             Text(
                                 "方法：${methodLabel(r.method)}" +
                                     (if (r.starter.isBlank()) "" else "  ·  由 ${r.starter} 发起"),
-                                fontSize = 12.sp, color = Color(0xFF7B7F92),
+                                fontSize = 12.sp, color = OxColors.onSurfaceVariant,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis
                             )
                         }
                         Spacer(Modifier.width(8.dp))
-                        Text(r.time, fontSize = 11.sp, color = Color(0xFF9AA0B4))
+                        Text(r.time, fontSize = 11.sp, color = OxColors.onSurfaceVariant)
                     }
                 }
             }
@@ -256,7 +250,7 @@ private fun methodLabel(method: String): String = when (method.lowercase()) {
 private fun FilterChip(text: String, checked: Boolean, accent: Color, onClick: () -> Unit) {
     Box(
         Modifier.clip(RoundedCornerShape(20.dp))
-            .background(if (checked) accent.copy(alpha = 0.14f) else Color(0xFFEDEFF6))
+            .background(if (checked) accent.copy(alpha = 0.14f) else OxColors.surfaceContainer)
             .clickable { onClick() }
             .padding(horizontal = 16.dp, vertical = 8.dp)
     ) {

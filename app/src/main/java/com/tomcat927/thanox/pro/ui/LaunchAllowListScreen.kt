@@ -173,11 +173,11 @@ fun LaunchAllowListScreen(callerPkg: String, callerLabel: String, onBack: () -> 
                                 Spacer(Modifier.width(10.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text(a.label, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(a.pkg, fontSize = 11.sp, color = Color(0xFF9AA0B4),
+                                    Text(a.pkg, fontSize = 11.sp, color = OxColors.onSurfaceVariant,
                                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                                 if (targets.contains(a.pkg)) {
-                                    Text("已添加", fontSize = 11.sp, color = Color(0xFF7B7F92))
+                                    Text("已添加", fontSize = 11.sp, color = OxColors.onSurfaceVariant)
                                 }
                             }
                         }

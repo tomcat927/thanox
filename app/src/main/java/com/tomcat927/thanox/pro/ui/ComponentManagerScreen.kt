@@ -105,23 +105,20 @@ fun ComponentManagerScreen(pkg: String, label: String, type: String, onBack: () 
         }
     }
 
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("←", fontSize = 22.sp, color = MaterialTheme.colorScheme.onSurface) }
-            Text(title, fontSize = 20.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
-            Spacer(Modifier.weight(1f))
+    Column(Modifier.fillMaxSize().background(OxColors.background)) {
+        OxMediumTopBar(title = title, onBack = onBack, actions = {
             TextButton(onClick = {
                 selectMode = !selectMode
                 selected = emptySet()
             }) {
                 Text(if (selectMode) "完成" else "多选", fontSize = 14.sp,
-                    color = MaterialTheme.colorScheme.primary)
+                    color = OxColors.primary)
             }
-        }
-        Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 18.dp))
+        })
+        Text(label, fontSize = 12.sp, color = OxColors.onSurfaceVariant, modifier = Modifier.padding(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 2.dp))
         Text("开启=拦截该组件（系统 IFW，需 root，无需 Xposed）；拦截后该组件不可被启动。",
-            fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp))
+            fontSize = 12.sp, color = OxColors.onSurfaceVariant,
+            modifier = Modifier.padding(start = 16.dp, top = 2.dp, end = 16.dp, bottom = 6.dp))
 
         OutlinedTextField(
             value = query, onValueChange = { query = it },
@@ -148,18 +145,18 @@ fun ComponentManagerScreen(pkg: String, label: String, type: String, onBack: () 
                     Text("全部拦截", fontSize = 13.sp, color = Color(0xFFE5484D))
                 }
                 TextButton(onClick = { confirmBulk = "全部恢复" }, enabled = !loading && blockedCount > 0) {
-                    Text("全部恢复", fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
+                    Text("全部恢复", fontSize = 13.sp, color = OxColors.primary)
                 }
                 Spacer(Modifier.weight(1f))
-                Text("${shown.size} 项", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("${shown.size} 项", fontSize = 11.sp, color = OxColors.onSurfaceVariant)
             }
         }
 
         if (loading) {
-            Text("读取中…", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(18.dp))
+            Text("读取中…", fontSize = 13.sp, color = OxColors.onSurfaceVariant, modifier = Modifier.padding(18.dp))
         } else if (shown.isEmpty()) {
             Text(if (comps.isEmpty()) "无组件" else "无匹配组件", fontSize = 13.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(18.dp))
+                color = OxColors.onSurfaceVariant, modifier = Modifier.padding(18.dp))
         } else {
             LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
                 items(shown) { c ->
@@ -180,19 +177,19 @@ fun ComponentManagerScreen(pkg: String, label: String, type: String, onBack: () 
                                 c.substringAfterLast('.'),
                                 fontSize = 15.sp,
                                 color = when {
-                                    selectMode && picked -> MaterialTheme.colorScheme.primary
+                                    selectMode && picked -> OxColors.primary
                                     on -> Color(0xFFE5484D)
-                                    else -> MaterialTheme.colorScheme.onSurface
+                                    else -> OxColors.onSurface
                                 },
                                 maxLines = 1, overflow = TextOverflow.Ellipsis
                             )
-                            Text(c, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            Text(c, fontSize = 10.sp, color = OxColors.onSurfaceVariant,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         if (selectMode) {
                             Checkbox(checked = picked, onCheckedChange = {
                                 selected = if (picked) selected - c else selected + c
-                            }, colors = CheckboxDefaults.colors(checkedColor = Color(0xFF6B5B95)))
+                            }, colors = CheckboxDefaults.colors(checkedColor = OxColors.primary))
                         } else {
                             Switch(
                                 checked = on, onCheckedChange = { v -> toggle(c, v) },
@@ -214,17 +211,17 @@ fun ComponentManagerScreen(pkg: String, label: String, type: String, onBack: () 
         // 多选底部操作栏
         if (selectMode) {
             Row(
-                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)
+                Modifier.fillMaxWidth().background(OxColors.surface)
                     .padding(horizontal = 16.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text("已选 ${selected.size}", fontSize = 14.sp, fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface)
+                    color = OxColors.onSurface)
                 TextButton(onClick = {
                     // 全选当前可见
                     selected = shown.toSet()
-                }) { Text("全选", fontSize = 13.sp, color = MaterialTheme.colorScheme.primary) }
+                }) { Text("全选", fontSize = 13.sp, color = OxColors.primary) }
                 Spacer(Modifier.weight(1f))
                 TextButton(onClick = {
                     if (selected.isNotEmpty()) {
@@ -240,7 +237,7 @@ fun ComponentManagerScreen(pkg: String, label: String, type: String, onBack: () 
                         selected = emptySet()
                     }
                 }, enabled = selected.isNotEmpty()) {
-                    Text("恢复", fontSize = 14.sp, color = MaterialTheme.colorScheme.primary)
+                    Text("恢复", fontSize = 14.sp, color = OxColors.primary)
                 }
             }
         }
@@ -275,7 +272,7 @@ fun ComponentManagerScreen(pkg: String, label: String, type: String, onBack: () 
 private fun MgrChip(text: String, active: Boolean, onClick: () -> Unit) {
     Box(
         Modifier.clip(RoundedCornerShape(14.dp))
-            .background(if (active) Color(0xFF6B5B95) else Color(0xFFE3E6F2))
+            .background(if (active) OxColors.primary else OxColors.surfaceContainer)
             .clickable { onClick() }.padding(horizontal = 14.dp, vertical = 7.dp)
-    ) { Text(text, fontSize = 13.sp, color = if (active) Color.White else Color(0xFF3A3F66)) }
+    ) { Text(text, fontSize = 13.sp, color = if (active) Color.White else OxColors.onSurface) }
 }

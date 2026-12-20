@@ -16,6 +16,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -92,33 +95,31 @@ fun WakeLockScreen(onBack: () -> Unit) {
         }
     }
 
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { if (searchMode) { searchMode = false; query = "" } else onBack() }) { Text("←", fontSize = 22.sp) }
-            if (searchMode) {
+    Column(Modifier.fillMaxSize().background(OxColors.background)) {
+        if (searchMode) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 4.dp, top = 6.dp, end = 4.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(onClick = { searchMode = false; query = "" }) { Text("←", fontSize = 24.sp, color = OxColors.onSurface) }
                 OutlinedTextField(
                     value = query, onValueChange = { query = it },
                     placeholder = { Text("搜索应用或唤醒锁") }, singleLine = true,
                     modifier = Modifier.weight(1f).padding(horizontal = 6.dp)
                 )
-                TextButton(onClick = { query = "" }) { Text("✕", fontSize = 18.sp) }
-            } else {
-                Spacer(Modifier.weight(1f))
-                TextButton(onClick = { scope.launch { reload() }; status = "已刷新" }) { Text("刷新", fontSize = 14.sp) }
-                TextButton(onClick = { searchMode = true }) { Text("🔍", fontSize = 18.sp) }
+                TextButton(onClick = { query = "" }) { Text("✕", fontSize = 18.sp, color = OxColors.onSurfaceVariant) }
             }
-        }
-        if (!searchMode) {
-            Text("唤醒锁拦截", fontSize = 30.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+        } else {
+            OxMediumTopBar(title = "唤醒锁拦截", onBack = onBack, actions = {
+                OxTopIconButton(Icons.Filled.Refresh, "刷新") { scope.launch { reload() }; status = "已刷新" }
+                OxTopIconButton(Icons.Filled.Search, "搜索") { searchMode = true }
+            })
         }
 
         // 总开关（官方 SwitchBar）
-        Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("使用“唤醒锁拦截”", fontSize = 16.sp, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface)
-                Switch(checked = enabled, onCheckedChange = { v ->
+        if (!searchMode) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                OxSwitchBar(title = "使用“唤醒锁拦截”", isChecked = enabled, onCheckChange = { v ->
                     enabled = v
                     scope.launch {
                         withContext(Dispatchers.IO) { WakeLocks.setEnabled(v) }
@@ -141,8 +142,8 @@ fun WakeLockScreen(onBack: () -> Unit) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             var typeOpen by remember { mutableStateOf(false) }
             Box {
-                Text("▽ $typeFilter", fontSize = 13.sp, color = Color(0xFF3A3F66),
-                    modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(Color(0xFFE3E6F2))
+                Text("▽ $typeFilter", fontSize = 13.sp, color = OxColors.onSurface,
+                    modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(OxColors.surfaceContainer)
                         .clickable { typeOpen = true }.padding(horizontal = 14.dp, vertical = 7.dp))
                 DropdownMenu(expanded = typeOpen, onDismissRequest = { typeOpen = false }) {
                     listOf("三方", "系统", "全部").forEach { o ->
@@ -155,26 +156,26 @@ fun WakeLockScreen(onBack: () -> Unit) {
                 heldOnly = !heldOnly
                 status = if (heldOnly) "只看持有中" else "显示全部已见唤醒锁"
             }, modifier = Modifier.clip(RoundedCornerShape(20.dp))
-                .background(if (heldOnly) MaterialTheme.colorScheme.secondaryContainer else Color(0xFFEDEFF6))) {
+                .background(if (heldOnly) OxColors.secondaryContainer else OxColors.surfaceContainer)) {
                 if (heldOnly) Text("✓ ", fontSize = 13.sp)
                 Text("只看持有中", fontSize = 13.sp)
             }
             Spacer(Modifier.weight(1f))
             Text("${shown.size} 应用 / ${shown.sumOf { it.items.size }} 锁",
-                fontSize = 12.sp, color = Color(0xFF9AA0B4))
+                fontSize = 12.sp, color = OxColors.onSurfaceVariant)
         }
         if (status.isNotBlank()) {
-            Text(status, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary,
+            Text(status, fontSize = 12.sp, color = OxColors.primary,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
         }
 
         if (loading) {
-            Text("读取中…", fontSize = 13.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(16.dp))
+            Text("读取中…", fontSize = 13.sp, color = OxColors.onSurfaceVariant, modifier = Modifier.padding(16.dp))
         } else if (shown.isEmpty()) {
             Text(
                 if (heldOnly) "当前没有持有中的唤醒锁（可关闭「只看持有中」查看历史记录）"
                 else "暂无记录：唤醒锁数据来自 dumpsys power / batterystats，需等待应用获取过唤醒锁",
-                fontSize = 13.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(16.dp)
+                fontSize = 13.sp, color = OxColors.onSurfaceVariant, modifier = Modifier.padding(16.dp)
             )
         }
 
@@ -186,8 +187,7 @@ fun WakeLockScreen(onBack: () -> Unit) {
                 val anyBlocked = pkgBlocked || g.items.any { blockedTags.contains("${g.pkg}#${it.tag}") }
 
                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-                    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    OxCard {
                         Column(Modifier.fillMaxWidth()) {
                             // 应用行
                             Row(
@@ -198,7 +198,7 @@ fun WakeLockScreen(onBack: () -> Unit) {
                                 }.padding(horizontal = 14.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFEDEFF6)), contentAlignment = Alignment.Center) {
+                                Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(OxColors.surfaceContainer), contentAlignment = Alignment.Center) {
                                     val icon = remember(g.pkg) { loadAppIcon(ctx, g.pkg) }
                                     if (icon != null) Image(bitmap = icon, contentDescription = g.label, modifier = Modifier.size(30.dp))
                                     else Text(g.label.take(1), fontSize = 15.sp)
@@ -207,11 +207,11 @@ fun WakeLockScreen(onBack: () -> Unit) {
                                 Column(Modifier.weight(1f)) {
                                     Text(g.label, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text("${g.items.size}个唤醒锁" + if (g.hasHeld) " · 持有中" else "",
-                                        fontSize = 12.sp, color = if (g.hasHeld) Color(0xFF2E7D32) else Color(0xFF9AA0B4))
+                                        fontSize = 12.sp, color = if (g.hasHeld) Color(0xFF2E7D32) else OxColors.onSurfaceVariant)
                                 }
                                 if (anyBlocked) Text("🛑", fontSize = 15.sp)
                                 Spacer(Modifier.width(6.dp))
-                                Text(if (isOpen) "▾" else "▸", fontSize = 15.sp, color = Color(0xFF9AA0B4))
+                                Text(if (isOpen) "▾" else "▸", fontSize = 15.sp, color = OxColors.onSurfaceVariant)
                             }
                             // 展开内容
                             if (isOpen) {

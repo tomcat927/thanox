@@ -164,13 +164,13 @@ fun HomeScreen(onTab: (Int) -> Unit) {
             onAction = { showReboot = true },
             actionIcon = Icons.Filled.Refresh
         )
-        Spacer(Modifier.height(34.dp))
+        Spacer(Modifier.height(22.dp))
 
         // 状态卡：CPU 环 + Mem/Swap 双环 + 图例（对齐官方 NavCpuMemCard 截图）
         Column(Modifier.fillMaxWidth().padding(horizontal = 15.dp)) {
             OxCard(onClick = { sub = "running" }) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Ring(stats.cpu / 100f, stats.cpu)
@@ -190,18 +190,18 @@ fun HomeScreen(onTab: (Int) -> Unit) {
             }
         }
 
-        Spacer(Modifier.height(26.dp))
+        Spacer(Modifier.height(22.dp))
 
         // 正在运行：胶囊 + 数字徽标 + 右侧运行应用图标
         Column(Modifier.fillMaxWidth().padding(horizontal = 15.dp)) {
             OxCard(onClick = { sub = "running" }) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 5.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(
                         Modifier.clip(RoundedCornerShape(18.dp)).background(OxColors.primaryContainer)
-                            .padding(start = 12.dp, top = 7.dp, end = 8.dp, bottom = 7.dp),
+                            .padding(start = 12.dp, top = 10.dp, end = 8.dp, bottom = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text("正在运行", fontSize = 17.sp, color = OxColors.onSurface)
@@ -225,7 +225,7 @@ fun HomeScreen(onTab: (Int) -> Unit) {
         }
 
         // 加速
-        Spacer(Modifier.height(26.dp))
+        Spacer(Modifier.height(22.dp))
         FeatureSectionCard {
             // 长按磁贴弹菜单（官方：菜单 + 创快捷方式；此处保留「设置/立即清理后台」）
             Text("加速", fontSize = 16.sp, fontWeight = FontWeight.Medium, color = OxColors.sectionTitle)
@@ -271,7 +271,7 @@ fun HomeScreen(onTab: (Int) -> Unit) {
         }
 
         // 隐私
-        Spacer(Modifier.height(26.dp))
+        Spacer(Modifier.height(22.dp))
         FeatureSectionCard {
             Text("隐私", fontSize = 16.sp, fontWeight = FontWeight.Medium, color = OxColors.sectionTitle)
             Spacer(Modifier.height(14.dp))
@@ -300,7 +300,7 @@ fun HomeScreen(onTab: (Int) -> Unit) {
         }
 
         // 拓展
-        Spacer(Modifier.height(26.dp))
+        Spacer(Modifier.height(22.dp))
         FeatureSectionCard {
             Text("拓展", fontSize = 16.sp, fontWeight = FontWeight.Medium, color = OxColors.sectionTitle)
             Spacer(Modifier.height(14.dp))
@@ -334,7 +334,7 @@ fun HomeScreen(onTab: (Int) -> Unit) {
         }
 
         // 通知中心
-        Spacer(Modifier.height(26.dp))
+        Spacer(Modifier.height(22.dp))
         FeatureSectionCard {
             Text("通知中心", fontSize = 16.sp, fontWeight = FontWeight.Medium, color = OxColors.sectionTitle)
             Spacer(Modifier.height(14.dp))

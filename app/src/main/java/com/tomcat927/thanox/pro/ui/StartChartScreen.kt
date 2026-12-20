@@ -108,13 +108,8 @@ fun StartChartScreen(onBack: () -> Unit, onDetail: (String?) -> Unit) {
         }
     }
 
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            TextButton(onClick = onBack) { Text("←", fontSize = 22.sp) }
-            Spacer(Modifier.weight(1f))
+    Column(Modifier.fillMaxSize().background(OxColors.background)) {
+        OxMediumTopBar(title = "启动记录", onBack = onBack, actions = {
             TextButton(onClick = {
                 scope.launch {
                     val cat = category
@@ -129,40 +124,38 @@ fun StartChartScreen(onBack: () -> Unit, onDetail: (String?) -> Unit) {
                     status = "已清空「$cat」记录"
                     load()
                 }
-            }) { Text("清空", fontSize = 14.sp) }
-        }
-        Text("启动记录", fontSize = 26.sp, fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
+            }) { Text("清空", fontSize = 14.sp, color = OxColors.primary) }
+        })
 
         // 分类选择（允许 / 阻止 / 合并）
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically) {
             for (c in listOf("允许", "阻止", "合并")) {
                 val on = c == category
                 Box(
-                    Modifier.clip(RoundedCornerShape(20.dp))
-                        .background(if (on) Color(0xFF3D5AFE).copy(alpha = 0.12f) else Color(0xFFEDEFF6))
+                    Modifier.clip(RoundedCornerShape(16.dp))
+                        .background(if (on) OxColors.primaryContainer else OxColors.surfaceContainer)
                         .clickable { category = c }
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .padding(horizontal = 14.dp, vertical = 8.dp)
                 ) {
                     Text(
-                        if (on) "▽ $c" else c, fontSize = 13.sp,
-                        color = if (on) Color(0xFF3D5AFE) else Color(0xFF6B7080)
+                        if (on) "✓ $c" else c, fontSize = 14.sp,
+                        color = if (on) OxColors.onPrimaryContainer else OxColors.onSurfaceVariant
                     )
                 }
                 Spacer(Modifier.width(8.dp))
             }
             Spacer(Modifier.weight(1f))
-            Text("$total 次", fontSize = 12.sp, color = Color(0xFF9AA0B4))
+            Text("$total 次", fontSize = 12.sp, color = OxColors.onSurfaceVariant)
         }
         if (status.isNotBlank()) {
-            Text(status, fontSize = 12.sp, color = Color(0xFF6B5B95),
+            Text(status, fontSize = 12.sp, color = OxColors.primary,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
         }
 
         if (loading) {
             Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                Text("统计中…", fontSize = 13.sp, color = Color(0xFF9AA0B4))
+                Text("统计中…", fontSize = 13.sp, color = OxColors.onSurfaceVariant)
             }
             return@Column
         }
@@ -172,7 +165,7 @@ fun StartChartScreen(onBack: () -> Unit, onDetail: (String?) -> Unit) {
                 Text(
                     "该分类暂无记录：需 Xposed 模块生效后才会记录后台启动；\n" +
                         "若已开启「尽力省电」会暂停记录。",
-                    fontSize = 13.sp, color = Color(0xFF9AA0B4)
+                    fontSize = 13.sp, color = OxColors.onSurfaceVariant
                 )
             }
             return@Column
@@ -229,13 +222,13 @@ fun StartChartScreen(onBack: () -> Unit, onDetail: (String?) -> Unit) {
             }
             Spacer(Modifier.height(8.dp))
             Text("点击扇区查看该应用详细记录，点击中心查看全部记录",
-                fontSize = 11.sp, color = Color(0xFF9AA0B4))
+                fontSize = 11.sp, color = OxColors.onSurfaceVariant)
 
             // 图例：应用名 + 次数（可点进该应用记录）
             Card(
                 Modifier.fillMaxWidth().padding(16.dp),
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                colors = CardDefaults.cardColors(containerColor = OxColors.surface)
             ) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp)) {
                     entries.take(24).forEachIndexed { idx, (pkg, n) ->

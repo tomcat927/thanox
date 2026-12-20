@@ -77,7 +77,7 @@ private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onChang
     ) {
         Column(Modifier.weight(1f)) {
             Text(title, fontSize = 15.sp)
-            Text(subtitle, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(subtitle, fontSize = 12.sp, color = OxColors.onSurfaceVariant)
         }
         Switch(checked = checked, onCheckedChange = onChange)
     }
@@ -171,7 +171,7 @@ fun AutomationScreen() {
                             "全局：任何第三方 App 从最近任务划掉即强停；后台运行白名单 / 后台保护名单中的 App 保留。"
                         else "仅「任务清理」名单中的 App 从最近任务划掉即强停。",
                         fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = OxColors.onSurfaceVariant
                     )
                 }
                 SwitchRow("开机自动重放", "开机后恢复白名单（允许后台）规则", bootOn) { v ->
@@ -229,7 +229,7 @@ fun AutomationScreen() {
             Text(
                 "暂无场景。可添加：灭屏时清理某组 App、充电时放行、切到某 App 时压制等。",
                 fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = OxColors.onSurfaceVariant
             )
         }
         profiles.forEach { p ->
@@ -244,7 +244,7 @@ fun AutomationScreen() {
                         Text(
                             "${triggerLabel(p.trigger)} · ${actionLabel(p.action)} · ${p.pkgs.size} 个 App$extra",
                             fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = OxColors.onSurfaceVariant
                         )
                     }
                     TextButton(onClick = { Profiles.remove(p.id); profiles = Profiles.load() }) {
@@ -401,7 +401,7 @@ private fun AppPicker(
                                 Text(a.label, fontSize = 14.sp, maxLines = 1,
                                     overflow = TextOverflow.Ellipsis)
                                 Text(a.pkg, fontSize = 11.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = OxColors.onSurfaceVariant,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }

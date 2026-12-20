@@ -36,19 +36,25 @@ fun FeatureSwitchesScreen(onBack: () -> Unit) {
     )
     var enabledMap by remember { mutableStateOf(features.associateWith { Features.isEnabled(it) }) }
 
-    Column(Modifier.fillMaxSize().padding(12.dp).verticalScroll(rememberScrollState())) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("←", fontSize = 22.sp) }
-            Text("功能开关", fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp))
-        }
-        Text("关闭后，对应功能入口将被停用（点击提示已在功能开关中关闭）。",
-            fontSize = 12.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(vertical = 6.dp))
+    Column(Modifier.fillMaxSize().background(OxColors.background)) {
+        OxMediumTopBar(title = "功能开关", onBack = onBack, actions = {})
+        Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
+            Text("关闭后，对应功能入口将被停用（点击提示已在功能开关中关闭）。",
+                fontSize = 12.sp, color = OxColors.onSurfaceVariant,
+                modifier = Modifier.padding(start = 16.dp, top = 6.dp, end = 16.dp, bottom = 6.dp))
 
-        features.forEach { name ->
-            FsSwitch(name, enabledMap[name] == true) { v ->
-                enabledMap = enabledMap.toMutableMap().also { it[name] = v }
-                Features.setEnabled(name, v)
-                Stats.log("功能开关 $name -> $v")
+            Column(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 4.dp)) {
+                OxCard(tonal = true) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+                        features.forEach { name ->
+                            FsSwitch(name, enabledMap[name] == true) { v ->
+                                enabledMap = enabledMap.toMutableMap().also { it[name] = v }
+                                Features.setEnabled(name, v)
+                                Stats.log("功能开关 $name -> $v")
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -57,7 +63,7 @@ fun FeatureSwitchesScreen(onBack: () -> Unit) {
 @Composable
 private fun FsSwitch(title: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, fontSize = 16.sp, color = Color.Unspecified, modifier = Modifier.weight(1f))
+        Text(title, fontSize = 16.sp, color = OxColors.onSurface, modifier = Modifier.weight(1f))
         Switch(checked = checked, onCheckedChange = onChange)
     }
 }

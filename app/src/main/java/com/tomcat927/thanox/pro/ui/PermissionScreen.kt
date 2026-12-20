@@ -80,12 +80,9 @@ fun PermissionScreen(onBack: () -> Unit) {
 
     val shown = if (filterPkg == null) rows else rows.filter { pkgOf(it) == filterPkg }
 
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("←", fontSize = 22.sp) }
-            Text("权限管理", fontSize = 20.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 6.dp))
-            Spacer(Modifier.weight(1f))
-            TextButton(onClick = { scope.launch { loadRecords(); msg = "已刷新" } }) { Text("刷新") }
+    Column(Modifier.fillMaxSize().background(OxColors.background)) {
+        OxMediumTopBar(title = "权限管理", onBack = onBack, actions = {
+            TextButton(onClick = { scope.launch { loadRecords(); msg = "已刷新" } }) { Text("刷新", fontSize = 14.sp, color = OxColors.primary) }
             TextButton(onClick = {
                 scope.launch {
                     withContext(Dispatchers.IO) { Shell.runSu(": > /data/system/thanox/perm_log; chmod 666 /data/system/thanox/perm_log") }
@@ -93,33 +90,34 @@ fun PermissionScreen(onBack: () -> Unit) {
                     filterPkg = null
                     loadRecords()
                 }
-            }) { Text("清空") }
-        }
+            }) { Text("清空", fontSize = 14.sp, color = OxColors.primary) }
+        })
 
-        Card(Modifier.fillMaxWidth().padding(16.dp), shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("记录权限使用", fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface)
-                    Text("开启后记录应用使用相机/录音/定位/通讯录等敏感权限", fontSize = 11.sp, color = Color(0xFF9AA0B4))
-                }
-                Switch(checked = recording, onCheckedChange = { v ->
-                    recording = v
-                    scope.launch {
-                        withContext(Dispatchers.IO) {
-                            if (v) {
-                                Shell.runSu("mkdir -p /data/system/thanox; touch /data/system/thanox/perm_log; chmod 666 /data/system/thanox/perm_log; printf '*' > /data/system/thanox/perm_notify; chmod 644 /data/system/thanox/perm_notify")
-                            } else {
-                                Shell.runSu(": > /data/system/thanox/perm_notify; chmod 644 /data/system/thanox/perm_notify")
-                            }
-                        }
-                        msg = if (v) "已开启记录" else "已关闭记录"
-                        loadRecords()
+        Column(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 8.dp)) {
+            OxCard(tonal = true) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("记录权限使用", fontSize = 16.sp, color = OxColors.onSurface)
+                        Text("开启后记录应用使用相机/录音/定位/通讯录等敏感权限", fontSize = 12.sp, color = OxColors.onSurfaceVariant)
                     }
-                })
+                    Switch(checked = recording, onCheckedChange = { v ->
+                        recording = v
+                        scope.launch {
+                            withContext(Dispatchers.IO) {
+                                if (v) {
+                                    Shell.runSu("mkdir -p /data/system/thanox; touch /data/system/thanox/perm_log; chmod 666 /data/system/thanox/perm_log; printf '*' > /data/system/thanox/perm_notify; chmod 644 /data/system/thanox/perm_notify")
+                                } else {
+                                    Shell.runSu(": > /data/system/thanox/perm_notify; chmod 644 /data/system/thanox/perm_notify")
+                                }
+                            }
+                            msg = if (v) "已开启记录" else "已关闭记录"
+                            loadRecords()
+                        }
+                    })
+                }
             }
         }
-        if (msg.isNotBlank()) Text(msg, fontSize = 12.sp, color = Color(0xFF6B5B95), modifier = Modifier.padding(horizontal = 18.dp))
+        if (msg.isNotBlank()) Text(msg, fontSize = 12.sp, color = OxColors.primary, modifier = Modifier.padding(horizontal = 18.dp))
 
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
@@ -130,7 +128,7 @@ fun PermissionScreen(onBack: () -> Unit) {
         }
         if (filterPkg != null) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("筛选：${appLabelOf(ctx, filterPkg!!)}", fontSize = 12.sp, color = Color(0xFF6B5B95), modifier = Modifier.weight(1f))
+                Text("筛选：${appLabelOf(ctx, filterPkg!!)}", fontSize = 12.sp, color = OxColors.primary, modifier = Modifier.weight(1f))
                 TextButton(onClick = { filterPkg = null }) { Text("清除筛选", fontSize = 12.sp) }
             }
         }
@@ -140,27 +138,27 @@ fun PermissionScreen(onBack: () -> Unit) {
                 .groupingBy { it }.eachCount().entries.sortedByDescending { it.value }
             val maxCount = (stat.firstOrNull()?.value ?: 1).coerceAtLeast(1)
             if (stat.isEmpty()) {
-                Text("暂无记录。开启上方「记录权限使用」后，应用使用敏感权限会出现在这里。", fontSize = 12.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(horizontal = 18.dp))
+                Text("暂无记录。开启上方「记录权限使用」后，应用使用敏感权限会出现在这里。", fontSize = 12.sp, color = OxColors.onSurfaceVariant, modifier = Modifier.padding(horizontal = 18.dp))
             } else {
                 LazyColumn(Modifier.fillMaxWidth().weight(1f).padding(top = 4.dp)) {
                     items(stat) { s ->
                         val p = s.key
                         val c = s.value
                         Column(Modifier.fillMaxWidth().clickable { filterPkg = p; byApp = false }.padding(horizontal = 18.dp, vertical = 8.dp)) {
-                            Text("${appLabelOf(ctx, p)}    $c", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
-                            Text(p, fontSize = 10.sp, color = Color(0xFF9AA0B4), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("${appLabelOf(ctx, p)}    $c", fontSize = 14.sp, color = OxColors.onSurface)
+                            Text(p, fontSize = 10.sp, color = OxColors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Spacer(Modifier.height(4.dp))
-                            Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(Color(0xFFE3E6F2))) {
-                                Box(Modifier.fillMaxWidth(c / maxCount.toFloat()).height(6.dp).background(Color(0xFF6B5B95)))
+                            Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(OxColors.surfaceContainer)) {
+                                Box(Modifier.fillMaxWidth(c / maxCount.toFloat()).height(6.dp).background(OxColors.primary))
                             }
                         }
                     }
                 }
             }
         } else {
-            Text("近期敏感权限使用记录（最新在上，共 ${shown.size} 条）", fontSize = 12.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp))
+            Text("近期敏感权限使用记录（最新在上，共 ${shown.size} 条）", fontSize = 12.sp, color = OxColors.onSurfaceVariant, modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp))
             if (shown.isEmpty()) {
-                Text("暂无记录。开启上方「记录权限使用」后，应用使用敏感权限会出现在这里。", fontSize = 12.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(horizontal = 18.dp))
+                Text("暂无记录。开启上方「记录权限使用」后，应用使用敏感权限会出现在这里。", fontSize = 12.sp, color = OxColors.onSurfaceVariant, modifier = Modifier.padding(horizontal = 18.dp))
             } else {
                 LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
                     items(shown) { line ->
@@ -172,9 +170,9 @@ fun PermissionScreen(onBack: () -> Unit) {
                                 }
                                 .padding(horizontal = 18.dp, vertical = 6.dp)
                         ) {
-                            Text(line, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface,
+                            Text(line, fontSize = 13.sp, color = OxColors.onSurface,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                            Text("›", fontSize = 16.sp, color = Color(0xFF9AA0B4))
+                            Text("›", fontSize = 16.sp, color = OxColors.onSurfaceVariant)
                         }
                     }
                 }
@@ -187,9 +185,9 @@ fun PermissionScreen(onBack: () -> Unit) {
 private fun PermChip(text: String, active: Boolean, onClick: () -> Unit) {
     Box(
         Modifier.clip(RoundedCornerShape(14.dp))
-            .background(if (active) Color(0xFF6B5B95) else Color(0xFFE3E6F2))
+            .background(if (active) OxColors.primary else OxColors.surfaceContainer)
             .clickable { onClick() }.padding(horizontal = 14.dp, vertical = 7.dp)
-    ) { Text(text, fontSize = 13.sp, color = if (active) Color.White else Color(0xFF3A3F66)) }
+    ) { Text(text, fontSize = 13.sp, color = if (active) Color.White else OxColors.onSurface) }
 }
 
 private fun appLabelOf(ctx: android.content.Context, pkg: String): String = try {

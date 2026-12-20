@@ -111,14 +111,13 @@ fun SceneScreen(onBack: () -> Unit) {
     fun reload() { scenes = Profiles.load() }
     androidx.compose.runtime.LaunchedEffect(Unit) { reload() }
 
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("←", fontSize = 22.sp) }
-            Text("情景模式", fontSize = 20.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 6.dp))
-            Spacer(Modifier.weight(1f))
-            TextButton(onClick = { newName = "场景${scenes.size + 1}"; newTrigger = "screen_off"; newSet = ""; newFg = ""; selActs = setOf("cleanall"); newCond = ""; newPkgs = ""; showAdd = true }) { Text("＋ 新建", fontSize = 16.sp) }
+    Column(Modifier.fillMaxSize().background(OxColors.background)) {
+        OxMediumTopBar(title = "情景模式", onBack = onBack, actions = {
+            TextButton(onClick = { newName = "场景${scenes.size + 1}"; newTrigger = "screen_off"; newSet = ""; newFg = ""; selActs = setOf("cleanall"); newCond = ""; newPkgs = ""; showAdd = true }) {
+                Text("＋ 新建", fontSize = 14.sp, color = OxColors.primary)
+            }
             Box {
-                TextButton(onClick = { menuOpen = true }) { Text("⋮", fontSize = 22.sp) }
+                TextButton(onClick = { menuOpen = true }) { Text("⋮", fontSize = 22.sp, color = OxColors.onSurfaceVariant) }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(text = { Text("全部启用") }, onClick = {
                         scenes.forEach { Profiles.update(it.copy(enabled = true)) }; reload(); Stats.log("情景模式 全部启用"); menuOpen = false
@@ -128,37 +127,35 @@ fun SceneScreen(onBack: () -> Unit) {
                     })
                 }
             }
-        }
+        })
 
-        Card(Modifier.fillMaxWidth().padding(16.dp), shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("使用“情景模式”", fontSize = 16.sp, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface)
-                Switch(checked = master, onCheckedChange = { master = it; Prefs.putBool(Prefs.KEY_SCENES_MASTER, it) })
-            }
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+            OxSwitchBar(title = "使用“情景模式”", isChecked = master, onCheckChange = { it -> master = it; Prefs.putBool(Prefs.KEY_SCENES_MASTER, it) })
         }
 
         if (scenes.isEmpty()) {
             Text("暂无情景。点右上「＋ 新建」新建：灭屏/充电时自动清理后台（白名单保留）。",
-                fontSize = 12.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp))
+                fontSize = 12.sp, color = OxColors.onSurfaceVariant, modifier = Modifier.padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 8.dp))
         }
         LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
             items(scenes, key = { it.id.ifBlank { it.name + it.trigger } }) { p ->
-                Card(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), shape = RoundedCornerShape(20.dp)) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 6.dp)) {
+                  OxCard {
                     Column(Modifier.fillMaxWidth().padding(16.dp)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text(p.name, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            Text(p.name, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = OxColors.onSurface, modifier = Modifier.weight(1f))
                             Switch(checked = p.enabled, onCheckedChange = { v -> Profiles.update(p.copy(enabled = v)); reload() })
                         }
-                        Text("Thanox", fontSize = 11.sp, color = Color(0xFF9AA0B4))
-                        Text("v1", fontSize = 11.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(top = 2.dp))
+                        Text("Thanox", fontSize = 12.sp, color = OxColors.onSurfaceVariant)
+                        Text("v1", fontSize = 12.sp, color = OxColors.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp))
                         val actText = (if (p.actions.isNotEmpty()) p.actions else listOf(p.action)).joinToString(" + ") { actLabel(it) }
                         Text(triggerLabel(p.trigger, p.foregroundPkg) + " → " + actText + (if (p.pkgs.isNotEmpty()) " · ${p.pkgs.size} 个应用" else "") + (if (p.condition.isNotBlank()) " · 条件:${condLabel(p.condition)}" else ""),
                             fontSize = 13.sp, color = Color(0xFF444A66), modifier = Modifier.padding(top = 8.dp))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                            TextButton(onClick = { Profiles.remove(p.id); reload() }) { Text("移除", fontSize = 13.sp) }
+                            TextButton(onClick = { Profiles.remove(p.id); reload() }) { Text("移除", fontSize = 13.sp, color = OxColors.primary) }
                         }
                     }
+                  }
                 }
             }
             item { Spacer(Modifier.size(20.dp)) }
@@ -173,7 +170,7 @@ fun SceneScreen(onBack: () -> Unit) {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     OutlinedTextField(value = newName, onValueChange = { newName = it }, label = { Text("名称") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.size(8.dp))
-                    Text("触发条件", fontSize = 12.sp, color = Color(0xFF9AA0B4))
+                    Text("触发条件", fontSize = 12.sp, color = OxColors.onSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
                         TriggerChip("灭屏", newTrigger == "screen_off") { newTrigger = "screen_off" }
                         TriggerChip("亮屏", newTrigger == "screen_on") { newTrigger = "screen_on" }
@@ -200,7 +197,7 @@ fun SceneScreen(onBack: () -> Unit) {
                             modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
                     }
                     Spacer(Modifier.size(8.dp))
-                    Text("附加条件（可选，满足才执行）", fontSize = 12.sp, color = Color(0xFF9AA0B4))
+                    Text("附加条件（可选，满足才执行）", fontSize = 12.sp, color = OxColors.onSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
                         TriggerChip("无", newCond == "") { newCond = "" }
                         TriggerChip("充电中", newCond == "charging") { newCond = "charging" }
@@ -227,10 +224,10 @@ fun SceneScreen(onBack: () -> Unit) {
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
                         TextButton(onClick = { testMsg = if (SceneFacts.eval(ctx, newCond)) "✅ 当前满足" else "❌ 当前不满足" }) { Text("测试当前条件", fontSize = 13.sp) }
-                        if (testMsg.isNotBlank()) Text(testMsg, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 8.dp))
+                        if (testMsg.isNotBlank()) Text(testMsg, fontSize = 12.sp, color = OxColors.primary, modifier = Modifier.padding(start = 8.dp))
                     }
                     Spacer(Modifier.size(8.dp))
-                    Text("目标应用集（可空：仅清理后台）", fontSize = 12.sp, color = Color(0xFF9AA0B4))
+                    Text("目标应用集（可空：仅清理后台）", fontSize = 12.sp, color = OxColors.onSurfaceVariant)
                     val sets = remember(showAdd) { AppSets.load() }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
                         TriggerChip("无", newSet == "") { newSet = "" }
@@ -241,7 +238,7 @@ fun SceneScreen(onBack: () -> Unit) {
                         placeholder = { Text("如 com.tencent.mm,com.tencent.mobileqq", fontSize = 11.sp) },
                         singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
                     Spacer(Modifier.size(8.dp))
-                    Text("动作（可多选）", fontSize = 12.sp, color = Color(0xFF9AA0B4))
+                    Text("动作（可多选）", fontSize = 12.sp, color = OxColors.onSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
                         TriggerChip("清理后台", "cleanall" in selActs) { selActs = if ("cleanall" in selActs) selActs - "cleanall" else selActs + "cleanall" }
                         TriggerChip("允许后台", "allow_bg" in selActs) { selActs = if ("allow_bg" in selActs) selActs - "allow_bg" else selActs + "allow_bg" }
@@ -292,7 +289,7 @@ fun SceneScreen(onBack: () -> Unit) {
 private fun TriggerChip(text: String, active: Boolean, onClick: () -> Unit) {
     Box(
         Modifier.clip(RoundedCornerShape(14.dp))
-            .background(if (active) Color(0xFF6B5B95) else Color(0xFFE3E6F2))
+            .background(if (active) OxColors.primary else OxColors.surfaceContainer)
             .clickable { onClick() }.padding(horizontal = 16.dp, vertical = 8.dp)
-    ) { Text(text, fontSize = 14.sp, color = if (active) Color.White else Color(0xFF3A3F66)) }
+    ) { Text(text, fontSize = 14.sp, color = if (active) Color.White else OxColors.onSurface) }
 }

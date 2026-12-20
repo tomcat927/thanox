@@ -54,7 +54,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val CFaded = Color(0xFFB6BCCB)
+private val CFaded = OxColors.onSurfaceVariant
 
 @Composable
 fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
@@ -190,14 +190,10 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
         return
     }
 
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).verticalScroll(rememberScrollState())) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("←", fontSize = 22.sp, color = MaterialTheme.colorScheme.onSurface) }
-            Text(label, fontSize = 20.sp, fontWeight = FontWeight.Medium, maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).padding(start = 2.dp))
+    Column(Modifier.fillMaxSize().background(OxColors.background)) {
+        OxMediumTopBar(title = label, onBack = onBack, actions = {
             Box {
-                TextButton(onClick = { showMenu = true }) { Text("⋮", fontSize = 22.sp, color = MaterialTheme.colorScheme.onSurface) }
+                TextButton(onClick = { showMenu = true }) { Text("⋮", fontSize = 22.sp, color = OxColors.onSurfaceVariant) }
                 DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
                     DropdownMenuItem(text = { Text("应用详细信息") }, onClick = {
                         showMenu = false; showInfo = true
@@ -235,11 +231,12 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
                     })
                 }
             }
-        }
+        })
+        Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
 
         Section("应用信息")
         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(56.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFFEDEFF6)), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(56.dp).clip(RoundedCornerShape(14.dp)).background(OxColors.surfaceContainer), contentAlignment = Alignment.Center) {
                 val ic = remember(pkg) { loadAppIcon(ctx, pkg) }
                 if (ic != null) Image(bitmap = ic, contentDescription = label, modifier = Modifier.size(48.dp))
                 else Text(label.take(1), fontSize = 22.sp)
@@ -556,9 +553,10 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
                 }
             }) { Text("取消允许") }
         }
-        if (status.isNotBlank()) Text(status, fontSize = 12.sp, color = Color(0xFF6B5B95),
+        if (status.isNotBlank()) Text(status, fontSize = 12.sp, color = OxColors.primary,
             modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp))
         Spacer(Modifier.size(8.dp))
+        }
     }
 
     if (confirmDisable) {
@@ -639,28 +637,21 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
 
 @Composable
 private fun Section(title: String) {
-    Text(title, fontSize = 13.sp, color = Color(0xFF9AA0B4),
-        modifier = Modifier.padding(start = 18.dp, top = 14.dp, bottom = 4.dp))
+    Text(title, fontSize = 14.sp, color = OxColors.primary, fontWeight = FontWeight.Medium,
+        modifier = Modifier.padding(start = 16.dp, top = 14.dp, bottom = 8.dp))
 }
 
 @Composable
 private fun Item(title: String, summary: String, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f).padding(end = 10.dp)) {
-            Text(title, fontSize = 16.sp, color = if (enabled) Color.Unspecified else CFaded)
-            if (summary.isNotBlank()) Text(summary, fontSize = 11.sp, color = Color(0xFF9AA0B4))
+            Text(title, fontSize = 16.sp, color = if (enabled) OxColors.onSurface else OxColors.onSurfaceVariant)
+            if (summary.isNotBlank()) Text(summary, fontSize = 12.sp, color = OxColors.onSurfaceVariant)
         }
-        Switch(checked = checked, enabled = enabled, onCheckedChange = onChange,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.White,
-                checkedTrackColor = Color(0xFF3D5AFE),
-                uncheckedThumbColor = Color(0xFF8A90A0),
-                uncheckedTrackColor = Color(0xFFDDE1EA),
-                uncheckedBorderColor = Color(0xFFDDE1EA)
-            ))
+        Switch(checked = checked, enabled = enabled, onCheckedChange = onChange)
     }
 }
 
@@ -668,14 +659,14 @@ private fun Item(title: String, summary: String, checked: Boolean, enabled: Bool
 @Composable
 private fun DisabledInfo(title: String, summary: String) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f).padding(end = 10.dp)) {
-            Text(title, fontSize = 16.sp, color = CFaded)
-            Text(summary, fontSize = 11.sp, color = Color(0xFF9AA0B4))
+            Text(title, fontSize = 16.sp, color = OxColors.onSurfaceVariant)
+            Text(summary, fontSize = 12.sp, color = OxColors.onSurfaceVariant)
         }
-        Text("需Xposed", fontSize = 11.sp, color = CFaded)
+        Text("需Xposed", fontSize = 11.sp, color = OxColors.onSurfaceVariant)
     }
 }
 
@@ -683,13 +674,13 @@ private fun DisabledInfo(title: String, summary: String) {
 @Composable
 private fun NavRow(title: String, summary: String, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f).padding(end = 10.dp)) {
-            Text(title, fontSize = 16.sp)
-            if (summary.isNotBlank()) Text(summary, fontSize = 11.sp, color = Color(0xFF9AA0B4))
+            Text(title, fontSize = 16.sp, color = OxColors.onSurface)
+            if (summary.isNotBlank()) Text(summary, fontSize = 12.sp, color = OxColors.onSurfaceVariant)
         }
-        Text("›", fontSize = 18.sp, color = CFaded)
+        Text("›", fontSize = 18.sp, color = OxColors.onSurfaceVariant)
     }
 }

@@ -87,33 +87,26 @@ fun CheatRecordsScreen(onBack: () -> Unit) {
         reload()
     }
 
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            TextButton(onClick = onBack) { Text("←", fontSize = 22.sp) }
-            Spacer(Modifier.weight(1f))
-            TextButton(onClick = { scope.launch { reload(); status = "已刷新" } }) { Text("刷新", fontSize = 14.sp) }
-            TextButton(onClick = { confirmClear = true }) { Text("清空", fontSize = 14.sp) }
-        }
-        Text("隐私记录", fontSize = 26.sp, fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+    Column(Modifier.fillMaxSize().background(OxColors.background)) {
+        OxMediumTopBar(title = "隐私记录", onBack = onBack, actions = {
+            TextButton(onClick = { scope.launch { reload(); status = "已刷新" } }) { Text("刷新", fontSize = 14.sp, color = OxColors.primary) }
+            TextButton(onClick = { confirmClear = true }) { Text("清空", fontSize = 14.sp, color = OxColors.primary) }
+        })
         Text("记录每次伪装命中：哪个应用在何时读取了被伪装的字段",
-            fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
+            fontSize = 12.sp, color = OxColors.onSurfaceVariant,
+            modifier = Modifier.padding(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 4.dp))
         if (status.isNotBlank()) {
-            Text(status, fontSize = 12.sp, color = Color(0xFF6B5B95),
+            Text(status, fontSize = 12.sp, color = OxColors.primary,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
         }
         if (!loading) {
-            Text("${recs.size} 条", fontSize = 12.sp, color = Color(0xFF9AA0B4),
+            Text("${recs.size} 条", fontSize = 12.sp, color = OxColors.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
         }
 
         if (loading) {
             Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                Text("读取中…", fontSize = 13.sp, color = Color(0xFF9AA0B4))
+                Text("读取中…", fontSize = 13.sp, color = OxColors.onSurfaceVariant)
             }
             return@Column
         }
@@ -124,7 +117,7 @@ fun CheatRecordsScreen(onBack: () -> Unit) {
                         "1) 需在应用详情·隐私里开启对应伪装（设备标识 / ANDROID_ID / 序列号）\n" +
                         "2) 需 Xposed 模块生效（LSPosed 作用域含 com.android.phone / providers.settings）\n" +
                         "3) 若已开启「尽力省电」会暂停记录",
-                    fontSize = 13.sp, color = Color(0xFF9AA0B4)
+                    fontSize = 13.sp, color = OxColors.onSurfaceVariant
                 )
             }
             return@Column
@@ -135,11 +128,11 @@ fun CheatRecordsScreen(onBack: () -> Unit) {
                 Card(
                     Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp),
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                    colors = CardDefaults.cardColors(containerColor = OxColors.surface)
                 ) {
                     Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(
-                            Modifier.size(36.dp).clip(CircleShape).background(Color(0xFFEDEFF6)),
+                            Modifier.size(36.dp).clip(CircleShape).background(OxColors.surfaceContainer),
                             contentAlignment = Alignment.Center
                         ) {
                             val icon = remember(r.pkg) { loadAppIcon(ctx, r.pkg) }
@@ -166,12 +159,12 @@ fun CheatRecordsScreen(onBack: () -> Unit) {
                             }
                             Text(
                                 "→ ${r.value}",
-                                fontSize = 12.sp, color = Color(0xFF7B7F92),
+                                fontSize = 12.sp, color = OxColors.onSurfaceVariant,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis
                             )
                         }
                         Spacer(Modifier.width(8.dp))
-                        Text(timeAgo(r.millis), fontSize = 11.sp, color = Color(0xFF9AA0B4))
+                        Text(timeAgo(r.millis), fontSize = 11.sp, color = OxColors.onSurfaceVariant)
                     }
                 }
             }

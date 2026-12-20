@@ -63,6 +63,7 @@ object OxColors {
     val primaryContainer: Color get() = if (isDark) Color(0xFF354479) else Color(0xFFDCE1FF)
     val onPrimaryContainer: Color get() = if (isDark) Color(0xFFDCE1FF) else Color(0xFF354479)
     val secondary: Color get() = if (isDark) Color(0xFFC2C5DD) else Color(0xFF595D72)
+    val secondaryContainer: Color get() = if (isDark) Color(0xFF424659) else Color(0xFFDEE1F9)
     val tertiary: Color get() = if (isDark) Color(0xFFE3BADA) else Color(0xFF75546F)
     val error: Color get() = if (isDark) Color(0xFFFFB4AB) else Color(0xFFBA1A1A)
     val surfaceVariant: Color get() = if (isDark) Color(0xFF45464F) else Color(0xFFE2E1EC)
@@ -203,9 +204,9 @@ fun OxLargeTopBar(
         }
         Text(
             title,
-            fontSize = 30.sp,
+            fontSize = 28.sp,
             color = OxColors.onSurface,
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp)
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 8.dp)
         )
     }
 }

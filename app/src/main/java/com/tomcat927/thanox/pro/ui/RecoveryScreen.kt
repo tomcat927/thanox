@@ -36,33 +36,37 @@ fun RecoveryScreen(onBack: () -> Unit) {
     var showConfirm by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf("") }
 
-    Column(Modifier.fillMaxSize().padding(12.dp).verticalScroll(rememberScrollState())) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("←", fontSize = 22.sp) }
-            Text("恢复工具", fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp))
-        }
-
-        Row(
-            Modifier.fillMaxWidth().clickable { showConfirm = true }.padding(vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text("恢复应用组件设置", fontSize = 16.sp)
-                Text("恢复所有通过本应用设置的应用的组件设置（活动、服务、广播、内容提供者），并解除冻结、还原后台 AppOps、清空拦截名单",
-                    fontSize = 11.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(top = 2.dp))
+    Column(Modifier.fillMaxSize().background(OxColors.background)) {
+        OxMediumTopBar(title = "恢复工具", onBack = onBack, actions = {})
+        Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 8.dp)) {
+                OxCard(tonal = true) {
+                    Row(
+                        Modifier.fillMaxWidth().clickable { showConfirm = true }.padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f).padding(end = 10.dp)) {
+                            Text("恢复应用组件设置", fontSize = 16.sp, color = OxColors.onSurface)
+                            Text("恢复所有通过本应用设置的应用的组件设置（活动、服务、广播、内容提供者），并解除冻结、还原后台 AppOps、清空拦截名单",
+                                fontSize = 12.sp, color = OxColors.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp))
+                        }
+                        Text("›", fontSize = 18.sp, color = OxColors.onSurfaceVariant)
+                    }
+                }
             }
-            Text("›", fontSize = 18.sp, color = Color(0xFF9AA0B4))
-        }
 
-        Text(
-            "如果你的设备因为修改了系统组件，导致无法正常启动，你可以尝试通过 recovery 或者电脑 adb 工具，" +
-                    "手动在 /data/system/thanox 目录下创建一个空文件，命名为：RestoreAllAppComponentSettings。\n" +
-                    "本应用在系统启动阶段会尝试恢复所有应用的所有组件设置。",
-            fontSize = 11.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(top = 18.dp)
-        )
+            Text(
+                "如果你的设备因为修改了系统组件，导致无法正常启动，你可以尝试通过 recovery 或者电脑 adb 工具，" +
+                        "手动在 /data/system/thanox 目录下创建一个空文件，命名为：RestoreAllAppComponentSettings。\n" +
+                        "本应用在系统启动阶段会尝试恢复所有应用的所有组件设置。",
+                fontSize = 12.sp, color = OxColors.onSurfaceVariant,
+                modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 12.dp)
+            )
 
-        if (result.isNotBlank()) {
-            Text(result, fontSize = 12.sp, color = Color(0xFF6B5B95), modifier = Modifier.padding(top = 12.dp))
+            if (result.isNotBlank()) {
+                Text(result, fontSize = 12.sp, color = OxColors.primary,
+                    modifier = Modifier.padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 8.dp))
+            }
         }
     }
 

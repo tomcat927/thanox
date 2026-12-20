@@ -78,18 +78,14 @@ fun AppSetsScreen(onBack: () -> Unit) {
         return
     }
 
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("←", fontSize = 22.sp) }
-            Spacer(Modifier.weight(1f))
-            TextButton(onClick = { newName = ""; showCreate = true }) { Text("＋ 新建") }
-        }
-        Text("应用集", fontSize = 30.sp, fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+    Column(Modifier.fillMaxSize().background(OxColors.background)) {
+        OxMediumTopBar(title = "应用集", onBack = onBack, actions = {
+            TextButton(onClick = { newName = ""; showCreate = true }) { Text("＋ 新建", fontSize = 14.sp, color = OxColors.primary) }
+        })
         Text("把多个 App 分成一组，对整组一键：允许后台 / 加入任务清理名单 / 立即清理",
-            fontSize = 12.sp, color = Color(0xFF9AA0B4),
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
-        if (status.isNotBlank()) Text(status, fontSize = 12.sp, color = Color(0xFF6B5B95),
+            fontSize = 12.sp, color = OxColors.onSurfaceVariant,
+            modifier = Modifier.padding(start = 16.dp, top = 6.dp, end = 16.dp, bottom = 6.dp))
+        if (status.isNotBlank()) Text(status, fontSize = 12.sp, color = OxColors.primary,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
 
         // 官方「应用集」内置预设集（全部/三方/系统/白名单/已冻结）：带「包含N个应用」+「预设」标签，可展开
@@ -111,13 +107,13 @@ fun AppSetsScreen(onBack: () -> Unit) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(p.name, fontSize = 17.sp, fontWeight = FontWeight.Medium)
                                 Spacer(Modifier.width(8.dp))
-                                Box(Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xFFE3E6F2)).padding(horizontal = 8.dp, vertical = 2.dp)) {
-                                    Text("预设", fontSize = 11.sp, color = Color(0xFF6B5B95))
+                                Box(Modifier.clip(RoundedCornerShape(8.dp)).background(OxColors.surfaceContainer).padding(horizontal = 8.dp, vertical = 2.dp)) {
+                                    Text("预设", fontSize = 11.sp, color = OxColors.primary)
                                 }
                             }
-                            Text("包含${p.pkgs.size}个应用" + if (p.desc.isNotBlank()) " · ${p.desc}" else "", fontSize = 11.sp, color = Color(0xFF9AA0B4))
+                            Text("包含${p.pkgs.size}个应用" + if (p.desc.isNotBlank()) " · ${p.desc}" else "", fontSize = 11.sp, color = OxColors.onSurfaceVariant)
                         }
-                        Text(if (open) "▾" else "▸", fontSize = 16.sp, color = Color(0xFF9AA0B4))
+                        Text(if (open) "▾" else "▸", fontSize = 16.sp, color = OxColors.onSurfaceVariant)
                     }
                     if (open) {
                         Spacer(Modifier.size(6.dp))
@@ -135,7 +131,7 @@ fun AppSetsScreen(onBack: () -> Unit) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("暂无应用集", fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                    Text("点右上「＋ 新建」创建分组，再「添加应用」。", fontSize = 12.sp, color = Color(0xFF9AA0B4))
+                    Text("点右上「＋ 新建」创建分组，再「添加应用」。", fontSize = 12.sp, color = OxColors.onSurfaceVariant)
                 }
             }
         } else {
@@ -148,15 +144,15 @@ fun AppSetsScreen(onBack: () -> Unit) {
                                 verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
                                     Text(g.name, fontSize = 17.sp, fontWeight = FontWeight.Medium)
-                                    Text("${g.pkgs.size} 个应用", fontSize = 11.sp, color = Color(0xFF9AA0B4))
+                                    Text("${g.pkgs.size} 个应用", fontSize = 11.sp, color = OxColors.onSurfaceVariant)
                                 }
-                                Text(if (open) "▾" else "▸", fontSize = 16.sp, color = Color(0xFF9AA0B4))
+                                Text(if (open) "▾" else "▸", fontSize = 16.sp, color = OxColors.onSurfaceVariant)
                             }
                             if (open) {
                                 Spacer(Modifier.size(6.dp))
                                 g.pkgs.toList().forEach { pkg ->
                                     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Box(Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFFEDEFF6)), contentAlignment = Alignment.Center) {
+                                        Box(Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(OxColors.surfaceContainer), contentAlignment = Alignment.Center) {
                                             val ic = remember(pkg) { loadAppIcon(ctx, pkg) }
                                             if (ic != null) Image(bitmap = ic, contentDescription = null, modifier = Modifier.size(28.dp))
                                             else Text(pkg.take(1), fontSize = 14.sp)
@@ -285,14 +281,11 @@ private fun AppPicker(group: String, onBack: () -> Unit) {
         }
     }
 
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("←", fontSize = 22.sp) }
-            Text("「$group」选择应用", fontSize = 15.sp, modifier = Modifier.padding(start = 6.dp))
-        }
+    Column(Modifier.fillMaxSize().background(OxColors.background)) {
+        OxMediumTopBar(title = "「$group」选择应用", onBack = onBack, actions = {})
         OutlinedTextField(value = query, onValueChange = { query = it }, label = { Text("搜索") }, singleLine = true,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp))
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 4.dp))
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             DropChip("▽", typeFilter, listOf("三方", "系统", "全部")) { typeFilter = it }
             DropChip("≡", sortBy, listOf("默认", "名称", "包名")) { sortBy = it }
@@ -303,19 +296,19 @@ private fun AppPicker(group: String, onBack: () -> Unit) {
                 Row(Modifier.fillMaxWidth().clickable {
                         if (checked) { AppSets.removeMember(group, a.pkg); members = members - a.pkg }
                         else { AppSets.addMember(group, a.pkg); members = members + a.pkg }
-                    }.padding(horizontal = 12.dp, vertical = 6.dp),
+                    }.padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = checked, onCheckedChange = {
                         if (it) { AppSets.addMember(group, a.pkg); members = members + a.pkg }
                         else { AppSets.removeMember(group, a.pkg); members = members - a.pkg }
                     })
-                    Box(Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFFEDEFF6)), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(OxColors.surfaceContainer), contentAlignment = Alignment.Center) {
                         val ic = remember(a.pkg) { loadAppIcon(ctx, a.pkg) }
                         if (ic != null) Image(bitmap = ic, contentDescription = null, modifier = Modifier.size(30.dp))
                         else Text(a.label.take(1), fontSize = 15.sp)
                     }
-                    Spacer(Modifier.width(10.dp))
-                    Text(a.label, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Spacer(Modifier.width(12.dp))
+                    Text(a.label, fontSize = 16.sp, color = OxColors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 }
             }
         }
@@ -346,9 +339,9 @@ private fun DropChip(prefix: String, current: String, options: List<String>, onP
     var open by remember { mutableStateOf(false) }
     Box {
         Box(
-            Modifier.clip(RoundedCornerShape(14.dp)).background(Color(0xFFE3E6F2))
+            Modifier.clip(RoundedCornerShape(14.dp)).background(OxColors.surfaceContainer)
                 .clickable { open = true }.padding(horizontal = 16.dp, vertical = 9.dp)
-        ) { Text("$prefix $current", fontSize = 14.sp, color = Color(0xFF3A3F66)) }
+        ) { Text("$prefix $current", fontSize = 14.sp, color = OxColors.onSurface) }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             options.forEach { o ->
                 DropdownMenuItem(text = { Text(o) }, onClick = { onPick(o); open = false })

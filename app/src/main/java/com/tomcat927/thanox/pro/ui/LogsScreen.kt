@@ -49,13 +49,13 @@ fun LogsScreen() {
             TextButton(onClick = { Stats.clear(); logs = Stats.recent() }) { Text("清空") }
         }
         if (logs.isEmpty()) {
-            Text("暂无记录", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("暂无记录", fontSize = 13.sp, color = OxColors.onSurfaceVariant)
         } else {
             LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
                 items(logs) { pair ->
                     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                         Text(fmt.format(Date(pair.first)), fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            color = OxColors.onSurfaceVariant)
                         Text(pair.second, fontSize = 14.sp)
                     }
                 }

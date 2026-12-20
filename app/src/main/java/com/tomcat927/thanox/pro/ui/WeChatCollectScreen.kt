@@ -62,43 +62,47 @@ fun WeChatCollectScreen(onBack: () -> Unit) {
     }
     val df = remember { java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault()) }
 
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("←", fontSize = 22.sp) }
-            Text("微信代收", fontSize = 20.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 6.dp))
-            Spacer(Modifier.weight(1f))
-            TextButton(onClick = { refreshed++ }) { Text("刷新") }
-        }
-        Card(Modifier.fillMaxWidth().padding(16.dp), shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-            Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                Text("微信代收（降级）", fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface)
-                Text("通过系统「通知使用权」监听并记录通知，按来源分类（微信 com.tencent.mm / 其他）。不 hook 微信本体；完整代收需 Xposed。",
-                    fontSize = 11.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(vertical = 4.dp))
-                Button(onClick = {
-                    val i = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    runCatching { ctx.startActivity(i) }
-                }, modifier = Modifier.fillMaxWidth()) { Text("开启通知使用权") }
+    Column(Modifier.fillMaxSize().background(OxColors.background)) {
+        OxMediumTopBar(title = "微信代收", onBack = onBack, actions = {
+            TextButton(onClick = { refreshed++ }) { Text("刷新", fontSize = 14.sp, color = OxColors.primary) }
+        })
+        Column(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 6.dp)) {
+            OxCard(tonal = true) {
+                Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                    Text("微信代收（降级）", fontSize = 16.sp, color = OxColors.onSurface)
+                    Text("通过系统「通知使用权」监听并记录通知，按来源分类（微信 com.tencent.mm / 其他）。不 hook 微信本体；完整代收需 Xposed。",
+                        fontSize = 12.sp, color = OxColors.onSurfaceVariant, modifier = Modifier.padding(vertical = 4.dp))
+                    TextButton(onClick = {
+                        val i = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        runCatching { ctx.startActivity(i) }
+                    }) { Text("开启通知使用权", fontSize = 14.sp, color = OxColors.primary) }
+                }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 6.dp, end = 16.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SrcChip("全部 ${entries.size}", src == "全部") { src = "全部" }
             SrcChip("微信 $wechatN", src == "微信") { src = "微信" }
             SrcChip("其他 $otherN", src == "其他") { src = "其他" }
         }
         if (shown.isEmpty()) {
             Text(if (entries.isEmpty()) "暂无。请先「开启通知使用权」，之后微信等应用的通知会出现在这里。" else "该来源暂无记录。",
-                fontSize = 12.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(16.dp))
+                fontSize = 12.sp, color = OxColors.onSurfaceVariant, modifier = Modifier.padding(16.dp))
         } else {
-            LazyColumn(Modifier.fillMaxWidth().weight(1f).padding(top = 6.dp)) {
+            LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
                 items(shown) { e ->
-                    val srcTag = if (e.pkg == WECHAT_PKG) "微信" else e.pkg
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp), verticalAlignment = Alignment.Top) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 3.dp)) {
+                      OxCard(tonal = true) {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
+                        val srcTag = if (e.pkg == WECHAT_PKG) "微信" else e.pkg
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                         Column(Modifier.weight(1f)) {
                             Text("${df.format(java.util.Date(e.timeMs))}  ·  $srcTag", fontSize = 11.sp,
-                                color = if (e.pkg == WECHAT_PKG) Color(0xFF2E7D32) else Color(0xFF9AA0B4))
-                            Text("${e.title}: ${e.text}", fontSize = 13.sp, color = Color(0xFF3A3F66), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                color = if (e.pkg == WECHAT_PKG) Color(0xFF2E7D32) else OxColors.onSurfaceVariant)
+                            Text("${e.title}: ${e.text}", fontSize = 13.sp, color = OxColors.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
+                        }
+                      }
+                    }
                     }
                 }
             }
@@ -110,7 +114,7 @@ fun WeChatCollectScreen(onBack: () -> Unit) {
 private fun SrcChip(text: String, active: Boolean, onClick: () -> Unit) {
     Box(
         Modifier.clip(RoundedCornerShape(14.dp))
-            .background(if (active) Color(0xFF6B5B95) else Color(0xFFE3E6F2))
+            .background(if (active) OxColors.primary else OxColors.surfaceContainer)
             .clickable { onClick() }.padding(horizontal = 14.dp, vertical = 7.dp)
-    ) { Text(text, fontSize = 13.sp, color = if (active) Color.White else Color(0xFF3A3F66)) }
+    ) { Text(text, fontSize = 13.sp, color = if (active) Color.White else OxColors.onSurface) }
 }

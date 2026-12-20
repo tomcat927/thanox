@@ -19,32 +19,31 @@ import androidx.compose.ui.unit.sp
 
 @Composable
 fun MenuScreen(onSelect: (Int) -> Unit, onBack: () -> Unit) {
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("←", fontSize = 22.sp) }
-            Spacer(Modifier.weight(1f))
+    Column(Modifier.fillMaxSize().background(OxColors.background)) {
+        OxMediumTopBar(title = "菜单", onBack = onBack, actions = {})
+        Column(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 8.dp)) {
+            OxCard(tonal = true) {
+                Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                    Item("应用", "全部应用 / 压 · 放") { onSelect(1) }
+                    Item("自动化", "场景 / 锁屏清理 / 划卡") { onSelect(2) }
+                    Item("运行记录", "事件日志") { onSelect(3) }
+                    Item("设置", "通用 / 更新 / 导入导出") { onSelect(4) }
+                }
+            }
         }
-        Text("菜单", fontSize = 30.sp, fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-        Item("应用", "全部应用 / 压 · 放") { onSelect(1) }
-        Item("自动化", "场景 / 锁屏清理 / 划卡") { onSelect(2) }
-        Item("运行记录", "事件日志") { onSelect(3) }
-        Item("设置", "通用 / 更新 / 导入导出") { onSelect(4) }
         Spacer(Modifier.weight(1f))
     }
 }
 
 @Composable
 private fun Item(title: String, sub: String, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 18.sp)
-            Text(sub, fontSize = 12.sp, color = Color(0xFF9AA0B4))
+    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(title, fontSize = 16.sp, color = OxColors.onSurface)
+                Text(sub, fontSize = 12.sp, color = OxColors.onSurfaceVariant)
+            }
+            Text("›", fontSize = 18.sp, color = OxColors.onSurfaceVariant)
         }
-        Text("›", fontSize = 22.sp, color = Color(0xFF9AA0B4))
     }
 }

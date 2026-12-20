@@ -512,12 +512,12 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
         OxCard(tonal = true) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)) {
                 if (hookCounts.isEmpty()) {
-                    Text("读取中…", fontSize = 12.sp, color = Color(0xFF9AA0B4))
+                    Text("读取中…", fontSize = 12.sp, color = OxColors.onSurfaceVariant)
                 } else {
                     hookCounts.forEach { (name, value) ->
                         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(name, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                            Text(value, fontSize = 14.sp, color = Color(0xFF6B5B95))
+                            Text(value, fontSize = 14.sp, color = OxColors.primary)
                         }
                     }
                 }
