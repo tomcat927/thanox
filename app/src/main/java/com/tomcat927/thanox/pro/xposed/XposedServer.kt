@@ -42,6 +42,8 @@ object XposedServer {
     private val dbgSa = java.util.concurrent.atomic.AtomicInteger(0)
     private val dbgCb = java.util.concurrent.atomic.AtomicInteger(0)
     private val dbgPoll = java.util.concurrent.atomic.AtomicInteger(0)
+    private var clRef: ClassLoader? = null
+    private var sysCtxRef: android.content.Context? = null
     @Volatile private var lastSeq = -1L
     @Volatile private var lastSeqStr = ""
     private val dbg = java.util.concurrent.atomic.AtomicInteger(0)
@@ -57,7 +59,23 @@ object XposedServer {
         return try { v.toString().toLongOrNull() ?: -1L } catch (_: Throwable) { -1L }
     }
 
+    private fun sysCtx(): android.content.Context? {
+        sysCtxRef?.let { return it }
+        val cl = clRef ?: return null
+        return try {
+            val at = XposedHelpers.findClass("android.app.ActivityThread", cl)
+            val cur = XposedHelpers.callStaticMethod(at, "currentActivityThread")
+            val c = XposedHelpers.callMethod(cur, "getSystemContext") as? android.content.Context
+            sysCtxRef = c
+            c
+        } catch (t: Throwable) {
+            XposedBridge.log(t)
+            null
+        }
+    }
+
     fun install(cl: ClassLoader) {
+        clRef = cl
         val cb = object : XC_MethodHook() {
             override fun beforeHookedMethod(param: MethodHookParam) {
                 try {
@@ -280,12 +298,56 @@ object XposedServer {
             when (op) {
                 "proc" -> proc()
                 "ping" -> "ok"
+                "forcestop" -> forceStop(arg)
+                "appops" -> appOps(arg)
                 else -> "ERR|unknown op $op"
             }
         } catch (t: Throwable) {
             XposedBridge.log(t)
             "ERR|" + (t.message ?: "err")
         }
+    }
+
+    private fun forceStop(pkg: String): String {
+        if (pkg.isBlank()) return "ERR|pkg"
+        val c = sysCtx() ?: return "ERR|noctx"
+        val am = XposedHelpers.callMethod(c, "getSystemService", android.content.Context.ACTIVITY_SERVICE)
+            ?: return "ERR|noam"
+        XposedHelpers.callMethod(am, "forceStopPackage", pkg)
+        trace("forcestop $pkg")
+        return "ok"
+    }
+
+    /** arg = pkg|op|mode，op 支持 RUN_IN_BACKGROUND/RUN_ANY_IN_BACKGROUND/WAKE_LOCK 等；mode=ignore/allow/default。 */
+    private fun appOps(arg: String): String {
+        val parts = arg.split("|")
+        if (parts.size < 3) return "ERR|arg"
+        val pkg = parts[0]
+        val op = parts[1]
+        val mode = parts[2]
+        val c = sysCtx() ?: return "ERR|noctx"
+        val ao = XposedHelpers.callMethod(c, "getSystemService", android.content.Context.APP_OPS_SERVICE)
+            ?: return "ERR|noao"
+        val uid = try {
+            val ai = c.packageManager.getApplicationInfo(pkg, 0)
+            ai.uid
+        } catch (_: Throwable) { -1 }
+        if (uid < 0) return "ERR|nopkg"
+        val opStr = when (op.uppercase()) {
+            "RUN_IN_BACKGROUND" -> "android:run_in_background"
+            "RUN_ANY_IN_BACKGROUND" -> "android:run_any_in_background"
+            "WAKE_LOCK" -> "android:wake_lock"
+            else -> if (op.startsWith("android:")) op else "android:" + op.lowercase()
+        }
+        val modeInt = when (mode.lowercase()) {
+            "allow" -> 0
+            "ignore" -> 1
+            "errored" -> 2
+            else -> 3
+        }
+        XposedHelpers.callMethod(ao, "setMode", opStr, uid, pkg, modeInt)
+        trace("appops $pkg $opStr=$modeInt")
+        return "ok"
     }
 
     private fun serve(param: XC_MethodHook.MethodHookParam) {

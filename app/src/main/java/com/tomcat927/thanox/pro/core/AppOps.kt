@@ -69,24 +69,24 @@ object AppOps {
         return out
     }
 
-    /** 压：后台运行忽略 + 后台任意忽略 + 唤醒锁忽略 + 待机桶受限 + 立即强停。 */
+    /** 压：后台运行忽略 + 后台任意忽略 + 唤醒锁忽略 + 待机桶受限 + 立即强停；优先 Xposed binder。 */
     fun restrict(pkgs: List<String>): Int {
         for (p in pkgs) {
-            Shell.exec("cmd appops set $p RUN_IN_BACKGROUND ignore")
-            Shell.exec("cmd appops set $p RUN_ANY_IN_BACKGROUND ignore")
-            Shell.exec("cmd appops set $p WAKE_LOCK ignore")
+            setOp(p, "RUN_IN_BACKGROUND", "ignore")
+            setOp(p, "RUN_ANY_IN_BACKGROUND", "ignore")
+            setOp(p, "WAKE_LOCK", "ignore")
             Shell.exec("am set-standby-bucket $p restricted")
-            Shell.exec("am force-stop $p")
+            forceStop(listOf(p))
         }
         return pkgs.size
     }
 
-    /** 放：恢复默认 + 唤醒锁允许 + 待机桶 active。 */
+    /** 放：恢复默认 + 唤醒锁允许 + 待机桶 active；优先 Xposed binder。 */
     fun allow(pkgs: List<String>): Int {
         for (p in pkgs) {
-            Shell.exec("cmd appops set $p RUN_IN_BACKGROUND default")
-            Shell.exec("cmd appops set $p RUN_ANY_IN_BACKGROUND default")
-            Shell.exec("cmd appops set $p WAKE_LOCK allow")
+            setOp(p, "RUN_IN_BACKGROUND", "default")
+            setOp(p, "RUN_ANY_IN_BACKGROUND", "default")
+            setOp(p, "WAKE_LOCK", "allow")
             Shell.exec("am set-standby-bucket $p active")
         }
         return pkgs.size
@@ -94,7 +94,8 @@ object AppOps {
 
     // ---- 逐项 AppOps（v0.7 详情页勾选） ----
     fun setOp(pkg: String, op: String, mode: String) {
-        Shell.exec("cmd appops set $pkg $op $mode")
+        val r = try { Xposed.request(Prefs.appCtx, "appops", "$pkg|$op|$mode") } catch (_: Throwable) { null }
+        if (r != "ok") Shell.exec("cmd appops set $pkg $op $mode")
     }
 
     fun setStandby(pkg: String, bucket: String) {
@@ -106,7 +107,10 @@ object AppOps {
     fun readBucket(pkg: String): String = Shell.exec("am get-standby-bucket $pkg")
 
     fun forceStop(pkgs: List<String>): Int {
-        for (p in pkgs) Shell.exec("am force-stop $p")
+        for (p in pkgs) {
+            val r = try { Xposed.request(Prefs.appCtx, "forcestop", p) } catch (_: Throwable) { null }
+            if (r != "ok") Shell.exec("am force-stop $p")
+        }
         return pkgs.size
     }
 
