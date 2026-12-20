@@ -553,7 +553,12 @@ object XposedServer {
         val path = p[0]
         if (!path.startsWith(TPDIR)) return "ERR|path"
         return try {
-            java.io.File(path).writeText(p.getOrElse(1) { "" })
+            val f = java.io.File(path)
+            f.writeText(p.getOrElse(1) { "" })
+            // 校验真实写入；失败返回 ERR 让 app 回退 shell
+            val content = p.getOrElse(1) { "" }
+            val ok = try { f.readText() == content } catch (_: Throwable) { false }
+            if (!ok) return "ERR|verify"
             trace("filewrite $path")
             "ok"
         } catch (t: Throwable) {
@@ -573,6 +578,8 @@ object XposedServer {
             if (!exists) {
                 val sep = if (cur.isEmpty() || cur.endsWith("\n")) "" else "\n"
                 java.io.File(path).appendText(sep + line + "\n")
+                val after = readF(path)
+                if (!after.lineSequence().any { it.trim() == line }) return "ERR|verify"
             }
             trace("fileappend $path $line")
             "ok"
@@ -592,7 +599,8 @@ object XposedServer {
         val path = arg.split("|", limit = 2)[0]
         if (!path.startsWith(TPDIR)) return "ERR|path"
         return try {
-            java.io.File(path).delete()
+            val ok = java.io.File(path).delete()
+            if (!ok) return "ERR|delete"
             trace("filedel $path")
             "ok"
         } catch (t: Throwable) {
