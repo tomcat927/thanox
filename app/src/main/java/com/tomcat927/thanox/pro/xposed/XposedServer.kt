@@ -219,7 +219,8 @@ object XposedServer {
     private fun taskPkg(task: Any?): String? {
         if (task == null) return null
         return try {
-            val it = XposedHelpers.getObjectField(task, "baseIntent") as? android.content.Intent
+            val it = (runCatching { XposedHelpers.getObjectField(task, "intent") as? android.content.Intent }.getOrNull()
+                ?: runCatching { XposedHelpers.getObjectField(task, "baseIntent") as? android.content.Intent }.getOrNull())
             it?.component?.packageName ?: it?.`package`
         } catch (_: Throwable) { null }
     }
