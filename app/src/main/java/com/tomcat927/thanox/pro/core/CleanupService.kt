@@ -290,10 +290,14 @@ class CleanupService : Service() {
                     val exSig = ex.sorted().joinToString(",")
                     if (exSig != lastExemptSig) {
                         lastExemptSig = exSig
-                        val sb = StringBuilder("mkdir -p /data/system/thanox_x; : > /data/system/thanox_x/exempt_pkgs; ")
-                        for (p in ex) sb.append("echo ").append(p).append(" >> /data/system/thanox_x/exempt_pkgs; ")
-                        sb.append("chmod 644 /data/system/thanox_x/exempt_pkgs")
-                        Shell.exec(sb.toString())
+                        val content = ex.joinToString("\n").trim()
+                        val rex = try { Xposed.request(Prefs.appCtx, "filewrite", "/data/system/thanox_x/exempt_pkgs|$content") } catch (_: Throwable) { null }
+                        if (rex != "ok") {
+                            val sb = StringBuilder("mkdir -p /data/system/thanox_x; : > /data/system/thanox_x/exempt_pkgs; ")
+                            for (p in ex) sb.append("echo ").append(p).append(" >> /data/system/thanox_x/exempt_pkgs; ")
+                            sb.append("chmod 644 /data/system/thanox_x/exempt_pkgs")
+                            Shell.exec(sb.toString())
+                        }
                     }
                     if (fg.isNotBlank() && fg != lastFg) {
                         // 应用锁·应用切换重新验证：已解锁应用回到后台 → 清除其免锁宽限
@@ -378,59 +382,29 @@ class CleanupService : Service() {
                 "task_clean" -> { val t = Prefs.taskClean(); t.addAll(p.pkgs); Prefs.setTaskClean(t); Stats.log("场景[${p.name}] 任务清理 ${p.pkgs.size} 个") }
                 "freeze" -> { for (x in p.pkgs) Freeze.freeze(x); Stats.log("场景[${p.name}] 冻结 ${p.pkgs.size} 个") }
                 "hide" -> {
-                    if (p.pkgs.isNotEmpty()) {
-                        val sb = StringBuilder("mkdir -p /data/system/thanox_x; touch /data/system/thanox_x/hide_apps; ")
-                        for (x in p.pkgs) sb.append("grep -qxF '").append(x).append("' /data/system/thanox_x/hide_apps || echo ").append(x).append(" >> /data/system/thanox_x/hide_apps; ")
-                        sb.append("chmod 644 /data/system/thanox_x/hide_apps")
-                        Shell.runSu(sb.toString())
-                    }
+                    if (p.pkgs.isNotEmpty()) { appendList("/data/system/thanox_x/hide_apps", p.pkgs) }
                     Stats.log("场景[${p.name}] 隐藏 ${p.pkgs.size} 个")
                 }
                 "cleanall" -> { val n = Rules.cleanBackground(); Stats.log("场景[${p.name}] 清理后台 $n 个（白名单保留）") }
                 "bg_restrict" -> {
-                    if (p.pkgs.isNotEmpty()) {
-                        val sb = StringBuilder("mkdir -p /data/system/thanox_x; touch /data/system/thanox_x/bg_restrict; ")
-                        for (x in p.pkgs) sb.append("grep -qxF '").append(x).append("' /data/system/thanox_x/bg_restrict || echo ").append(x).append(" >> /data/system/thanox_x/bg_restrict; ")
-                        sb.append("chmod 644 /data/system/thanox_x/bg_restrict")
-                        Shell.execPriv(sb.toString())
-                    }
+                    if (p.pkgs.isNotEmpty()) { appendList("/data/system/thanox_x/bg_restrict", p.pkgs) }
                     Stats.log("场景[${p.name}] 后台限制 ${p.pkgs.size} 个")
                 }
                 "autostart" -> {
-                    if (p.pkgs.isNotEmpty()) {
-                        val sb = StringBuilder("mkdir -p /data/system/thanox_x; touch /data/system/thanox_x/autostart_block; ")
-                        for (x in p.pkgs) sb.append("grep -qxF '").append(x).append("' /data/system/thanox_x/autostart_block || echo ").append(x).append(" >> /data/system/thanox_x/autostart_block; ")
-                        sb.append("chmod 644 /data/system/thanox_x/autostart_block")
-                        Shell.execPriv(sb.toString())
-                    }
+                    if (p.pkgs.isNotEmpty()) { appendList("/data/system/thanox_x/autostart_block", p.pkgs) }
                     Stats.log("场景[${p.name}] 禁止自启 ${p.pkgs.size} 个")
                 }
                 "applock" -> { val s = Prefs.applockLocal(); s.addAll(p.pkgs); Prefs.setApplockLocal(s); Stats.log("场景[${p.name}] 应用锁 ${p.pkgs.size} 个") }
                 "wakelock" -> {
-                    if (p.pkgs.isNotEmpty()) {
-                        val sb = StringBuilder("mkdir -p /data/system/thanox_x; touch /data/system/thanox_x/wakelock_block; ")
-                        for (x in p.pkgs) sb.append("grep -qxF '").append(x).append("' /data/system/thanox_x/wakelock_block || echo ").append(x).append(" >> /data/system/thanox_x/wakelock_block; ")
-                        sb.append("chmod 644 /data/system/thanox_x/wakelock_block")
-                        Shell.execPriv(sb.toString())
-                    }
+                    if (p.pkgs.isNotEmpty()) { appendList("/data/system/thanox_x/wakelock_block", p.pkgs) }
                     Stats.log("场景[${p.name}] 唤醒锁拦截 ${p.pkgs.size} 个")
                 }
                 "perm_notify" -> {
-                    if (p.pkgs.isNotEmpty()) {
-                        val sb = StringBuilder("mkdir -p /data/system/thanox_x; touch /data/system/thanox_x/perm_notify; ")
-                        for (x in p.pkgs) sb.append("grep -qxF '").append(x).append("' /data/system/thanox_x/perm_notify || echo ").append(x).append(" >> /data/system/thanox_x/perm_notify; ")
-                        sb.append("chmod 644 /data/system/thanox_x/perm_notify")
-                        Shell.execPriv(sb.toString())
-                    }
+                    if (p.pkgs.isNotEmpty()) { appendList("/data/system/thanox_x/perm_notify", p.pkgs) }
                     Stats.log("场景[${p.name}] 权限提醒 ${p.pkgs.size} 个")
                 }
                 "notif_wake" -> {
-                    if (p.pkgs.isNotEmpty()) {
-                        val sb = StringBuilder("mkdir -p /data/system/thanox_x; touch /data/system/thanox_x/notif_wake_apps; ")
-                        for (x in p.pkgs) sb.append("grep -qxF '").append(x).append("' /data/system/thanox_x/notif_wake_apps || echo ").append(x).append(" >> /data/system/thanox_x/notif_wake_apps; ")
-                        sb.append("chmod 644 /data/system/thanox_x/notif_wake_apps")
-                        Shell.execPriv(sb.toString())
-                    }
+                    if (p.pkgs.isNotEmpty()) { appendList("/data/system/thanox_x/notif_wake_apps", p.pkgs) }
                     Stats.log("场景[${p.name}] 通知亮屏 ${p.pkgs.size} 个")
                 }
                 "protect" -> { val s = Prefs.protect(); s.addAll(p.pkgs); Prefs.setProtect(s); Stats.log("场景[${p.name}] 后台保护 ${p.pkgs.size} 个") }

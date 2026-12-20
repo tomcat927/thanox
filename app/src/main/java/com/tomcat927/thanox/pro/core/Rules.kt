@@ -5,6 +5,19 @@ import android.media.AudioManager
 /** 规则应用（白名单模型）：清理时排除「白名单」；开机重放确保白名单 App 保持允许后台。 */
 object Rules {
 
+    /** 运行中进程名集合：Xposed proc 优先，失败回退 ps。 */
+    private fun runningNames(): Set<String> {
+        val raw = try { Xposed.request(Prefs.appCtx, "proc") } catch (_: Throwable) { null }
+        if (raw != null && raw.contains("P|")) {
+            return raw.lineSequence().filter { it.startsWith("P|") }
+                .mapNotNull { it.split("|").getOrNull(8) }
+                .map { it.trim().substringBefore(":") }
+                .filter { it.contains(".") }.toSet()
+        }
+        return (try { Shell.exec("ps -A -o NAME") } catch (_: Throwable) { "" })
+            .lineSequence().map { it.trim().substringBefore(":") }.filter { it.contains(".") }.toSet()
+    }
+
     /** 重新确保白名单应用「允许后台」（RUN/WAKE allow + 待机 active），用于开机重放。 */
     fun reapplyAll(): Int {
         val pkgs = Prefs.allow()
@@ -93,8 +106,7 @@ object Rules {
         val keepNotif = Prefs.getBool(Prefs.KEY_RUN_KEEP_NOTIF, false)
         val keepRecent = Prefs.getBool(Prefs.KEY_RUN_KEEP_RECENT, false)
         val keepAudio = Prefs.getBool(Prefs.KEY_RUN_KEEP_AUDIO, false)
-        val running = try { Shell.exec("ps -A -o NAME") } catch (e: Throwable) { "" }
-            .lineSequence().map { it.trim().substringBefore(":") }.filter { it.contains(".") }.toSet()
+        val running = runningNames()
         val third = try { Shell.exec("pm list packages -3") } catch (e: Throwable) { "" }
             .lineSequence().map { it.removePrefix("package:").trim() }.filter { it.isNotBlank() }.toSet()
         val fgLine = try { (Xposed.dumpsys("activity", "activities") ?: Shell.exec("dumpsys activity activities")) } catch (e: Throwable) { "" }
@@ -136,8 +148,7 @@ object Rules {
     /** 智能冻结：冻结后台第三方应用（排除前台/自身/白名单），返回冻结个数。 */
     fun freezeBackground(): Int {
         val allow = try { Prefs.allow() } catch (_: Throwable) { mutableSetOf<String>() }
-        val running = try { Shell.exec("ps -A -o NAME") } catch (e: Throwable) { "" }
-            .lineSequence().map { it.trim().substringBefore(":") }.filter { it.contains(".") }.toSet()
+        val running = runningNames()
         val third = try { Shell.exec("pm list packages -3") } catch (e: Throwable) { "" }
             .lineSequence().map { it.removePrefix("package:").trim() }.filter { it.isNotBlank() }.toSet()
         val fgLine = try { (Xposed.dumpsys("activity", "activities") ?: Shell.exec("dumpsys activity activities")) } catch (e: Throwable) { "" }
@@ -145,7 +156,7 @@ object Rules {
         var n = 0
         for (p in running.intersect(third)) {
             if (p == fg || p == "com.tomcat927.thanox.pro" || allow.contains(p)) continue
-            if (Freeze.method() == Freeze.METHOD_SUSPEND) Shell.exec("pm suspend $p") else Shell.exec("pm disable-user --user 0 $p")
+            if (Freeze.method() == Freeze.METHOD_SUSPEND) AppOps.suspendApp(p) else AppOps.disableApp(p)
             val f = Prefs.freeze(); f.add(p); Prefs.setFreeze(f)
             n++
         }

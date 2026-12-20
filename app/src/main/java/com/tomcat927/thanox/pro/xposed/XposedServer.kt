@@ -346,6 +346,7 @@ object XposedServer {
                 "fileread" -> fileRead(arg)
                 "filedel" -> fileDelete(arg)
                 "dumpsys" -> dumpsys(arg)
+                "ifw" -> ifwRule(arg)
                 else -> "ERR|unknown op $op"
             }
         } catch (t: Throwable) {
@@ -702,6 +703,32 @@ object XposedServer {
         try { reader.join(3000) } catch (_: Throwable) { }
         trace("dumpsys $svc len=" + sb.length)
         return sb.toString()
+    }
+
+    /** arg = pkg|base64(xml)；base64 为空表示删除该应用 IFW 规则。 */
+    private fun ifwRule(arg: String): String {
+        val p = arg.split("|", limit = 2)
+        val pkg = p.getOrElse(0) { "" }
+        if (!pkg.matches(Regex("^[a-zA-Z0-9_.]+$"))) return "ERR|pkg"
+        val dir = "/data/system/ifw"
+        return try {
+            val nd = java.io.File(dir)
+            if (!nd.exists()) nd.mkdirs()
+            val f = java.io.File(nd, "$pkg.xml")
+            val b64 = p.getOrElse(1) { "" }.trim()
+            if (b64.isEmpty()) {
+                if (f.exists()) f.delete()
+                trace("ifw del $pkg")
+            } else {
+                val bytes = android.util.Base64.decode(b64, android.util.Base64.NO_WRAP)
+                f.writeText(String(bytes))
+                trace("ifw write $pkg")
+            }
+            "ok"
+        } catch (t: Throwable) {
+            XposedBridge.log(t)
+            "ERR|ifw " + (t.message ?: "?")
+        }
     }
 
     private fun readF(path: String): String = try {        val f = java.io.File(path)
