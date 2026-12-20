@@ -97,7 +97,6 @@ object WakeLocks {
                 if (t.size >= 2) t[1].toIntOrNull()?.let { map.putIfAbsent(it, t[0]) }
             }
         }
-        }
         return map
     }
 
