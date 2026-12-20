@@ -34,6 +34,7 @@ object XposedServer {
     private val dbgBc = java.util.concurrent.atomic.AtomicInteger(0)
     private val dbgSa = java.util.concurrent.atomic.AtomicInteger(0)
     private val dbgCb = java.util.concurrent.atomic.AtomicInteger(0)
+    private val dbgPoll = java.util.concurrent.atomic.AtomicInteger(0)
     @Volatile private var lastSeq = -1L
     @Volatile private var lastSeqStr = ""
     private val dbg = java.util.concurrent.atomic.AtomicInteger(0)
@@ -138,12 +139,15 @@ object XposedServer {
     private fun startPoller() {
         try {
             Thread {
+                var ticks = 0
                 while (true) {
                     try {
                         poll()
                     } catch (t: Throwable) {
                         XposedBridge.log(t)
                     }
+                    ticks++
+                    if (ticks % 50 == 0) trace("poll alive ticks=$ticks")
                     try { Thread.sleep(100) } catch (_: Throwable) { }
                 }
             }.apply { isDaemon = true }.start()
@@ -155,8 +159,16 @@ object XposedServer {
 
     private fun poll() {
         val f = java.io.File(REQ)
-        if (!f.exists() || !f.canRead()) return
-        val raw = try { f.readText() } catch (_: Throwable) { return } ?: return
+        val ex = try { f.exists() } catch (_: Throwable) { false }
+        val cr = if (ex) try { f.canRead() } catch (_: Throwable) { false } else false
+        if (!ex || !cr) {
+            if (dbgPoll.incrementAndGet() <= 5) trace("poll file ex=$ex cr=$cr")
+            return
+        }
+        val raw = try { f.readText() } catch (t: Throwable) {
+            if (dbgPoll.incrementAndGet() <= 5) trace("poll read err " + (t.message ?: "?"))
+            return
+        } ?: return
         val req = raw.trim()
         if (req.isEmpty()) return
         val seqStr = req.substringBefore("|")
