@@ -64,7 +64,7 @@ object XposedServer {
         }
     }
 
-    private fun serve(param: MethodHookParam) {
+    private fun serve(param: XC_MethodHook.MethodHookParam) {
         if (param.args.isEmpty()) return
         val m = param.args[0] ?: return
         val mag = asLong(runCatching { XposedHelpers.getObjectField(m, "visibleAppThreshold") }.getOrNull())

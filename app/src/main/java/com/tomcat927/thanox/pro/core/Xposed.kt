@@ -20,6 +20,7 @@ object Xposed {
         next++
         val now = try { System.currentTimeMillis() } catch (_: Throwable) { 0L }
         val seq = now * 64L + (next and 63L)
+        val seqStr = seq.toString()
         val code = when (op) {
             "proc" -> 1L
             "ping" -> 2L
@@ -33,10 +34,10 @@ object Xposed {
                 val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
                 if (am == null) return null
                 val m = ActivityManager.MemoryInfo()
-                m.visibleAppThreshold = MAGIC
-                m.secondaryServerThreshold = seq
-                m.foregroundAppThreshold = code
-                m.hiddenAppThreshold = arg
+                setLong(m, "visibleAppThreshold", MAGIC)
+                setLong(m, "secondaryServerThreshold", seq)
+                setLong(m, "foregroundAppThreshold", code)
+                setLong(m, "hiddenAppThreshold", arg)
                 am.getMemoryInfo(m)
                 dbg = "called"
             } catch (t: Throwable) {
@@ -46,9 +47,17 @@ object Xposed {
             val t = try {
                 if (f.exists() && f.canRead()) f.readText() else null
             } catch (_: Throwable) { null }
-            if (t != null && t.startsWith("$seq\n")) return t.substring(seq.length + 1)
+            if (t != null && t.startsWith("$seqStr\n")) return t.substring(seqStr.length + 1)
             tries++
         }
         return null
+    }
+
+    private fun setLong(o: Any, name: String, v: Long) {
+        try {
+            val fld = o.javaClass.getField(name)
+            fld.setLong(o, v)
+        } catch (_: Throwable) {
+        }
     }
 }
