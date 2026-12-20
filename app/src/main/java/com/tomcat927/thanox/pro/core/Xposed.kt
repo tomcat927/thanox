@@ -13,6 +13,7 @@ import android.content.Context
 object Xposed {
     private const val SERVICE = "thanox_xposed"
     private const val OUT = "/data/system/thanox/xposed_out"
+    private const val MAGIC_INT = 0x54484E58
     private var next = 0L
 
     fun request(ctx: Context, op: String, arg: String = ""): String? {
@@ -35,12 +36,12 @@ object Xposed {
         try {
             val sm = Class.forName("android.os.ServiceManager")
             val getService = sm.getMethod("getService", String::class.java)
-            val ib = getService.invoke(null, SERVICE) as? android.os.IBinder ?: return null
+            val ib = getService.invoke(null, "activity") as? android.os.IBinder ?: return null
             val data = android.os.Parcel.obtain()
             val reply = android.os.Parcel.obtain()
             try {
                 data.writeString(payload)
-                if (!ib.transact(1, data, reply, 0)) return null
+                if (!ib.transact(MAGIC_INT, data, reply, 0)) return null
                 return reply.readString()
             } finally {
                 try { reply.recycle() } catch (_: Throwable) { }
