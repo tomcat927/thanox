@@ -205,7 +205,10 @@ object XposedServer {
                         val op = rest.substringBefore("|")
                         val arg = if (rest.contains("|")) rest.substringAfter("|") else ""
                         trace("binder req seq=$seq op=$op")
-                        val body = runOp(op, arg)
+                        val token = android.os.Binder.clearCallingIdentity()
+                        val body = try { runOp(op, arg) } finally {
+                            android.os.Binder.restoreCallingIdentity(token)
+                        }
                         reply.writeString("$seq\n" + body)
                         param.setResult(true)
                     } catch (t: Throwable) {
