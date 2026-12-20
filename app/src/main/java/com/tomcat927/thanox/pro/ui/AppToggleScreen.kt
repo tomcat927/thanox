@@ -140,7 +140,9 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
         states = if (mode == "boot") set.associateWith { false } else set.associateWith { true }
     }
 
-    val shown = remember(apps, query, typeFilter, sortBy) {
+    // 官方行为：已开启（勾选）的应用优先排在前面；同组内再按当前排序项（名称/包名）排列。
+    val shown = remember(apps, query, typeFilter, sortBy, states) {
+        fun isOn(pkg: String) = if (mode == "boot") (states[pkg] ?: true) else (states[pkg] == true)
         apps.filter { a ->
             (query.isBlank() || a.label.contains(query, true) || a.pkg.contains(query, true)) &&
                 when (typeFilter) {
@@ -148,7 +150,10 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
                     "系统" -> a.system
                     else -> true
                 }
-        }.sortedBy { if (sortBy == "包名") it.pkg else it.label.lowercase() }
+        }.sortedWith(
+            compareByDescending<AppEntry> { isOn(it.pkg) }
+                .thenBy { if (sortBy == "包名") it.pkg else it.label.lowercase() }
+        )
     }
 
     if (showRecords) {
