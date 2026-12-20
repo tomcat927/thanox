@@ -156,3 +156,7 @@ v0.12「白名单模型」+ 设置页「忠实结构」重构 — **真机回归
 - push 到 `main` → GitHub Actions `build.yml` 全绿 → 下载 artifact `thanox-debug-apk`。
 - 真机按 `docs/regression-checklist.md` 逐页用**无障碍控件树**核对关键控件。
 - `git status --short` / `git log --oneline -5` 核对工作区与交付物一致。
+
+- [x] 设备基准迁移 + 锁屏延时清理日用验证（2026-12-20/21）：核心基准改为 OnePlus Ace 3 Pro（PJX110，2ef961c6，Android16，APatch+Vector v2.2，mid=931 enabled，scope=system/phone/settings providers）。v0.12.0 真机：proc count=972；锁屏 3 分钟清理实测息屏~200s 后 com.camel.corp.universalcopy 消失，Stats「锁屏 3 分] 已清理 18 个后台应用（白名单保留）」，微信/revanced GMS 保留，CleanupService 存活，logcat -b crash 无崩溃。设备登记见 docs/devices.md。
+- [x] 开关列表「已开启优先排序」对齐官方（2026-12-21，ae41b59）：AppToggleScreen 将已勾选应用置顶（组内按名称/包名），覆盖后台运行/后台启动/任务清理/智能冻结/隐匿/后台保护/唤醒锁拦截。真机 OnePlus「后台运行」顶部=已开启的 MicroG RE、微信（均 checked）。修复官方对齐缺失。
+- [x] 下载强制走 Clash 代理（2026-12-21，bc449e5）：gh 之前直连 GitHub artifact 卡死；实测 api.github.com 直连 2.1s vs 127.0.0.1:7897 代理 0.1s。规则写入 AGENTS.md 第4条 + docs/devices.md「网络/下载」+ NOW。
