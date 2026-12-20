@@ -33,7 +33,7 @@ object Xposed {
         try {
             val appOps = ctx.getSystemService(Context.APP_OPS_SERVICE) as? android.app.AppOpsManager
             if (appOps != null) {
-                appOps.noteOpNoThrow(1, android.os.Process.myUid(), payload)
+                appOps.noteOpNoThrow("android:wake_lock", android.os.Process.myUid(), payload)
                 val r = waitOut(f, seqStr, 8, 20)
                 if (r != null) return r
                 dbg += "appops=nores;"
