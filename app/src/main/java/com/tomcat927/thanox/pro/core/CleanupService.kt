@@ -221,6 +221,7 @@ class CleanupService : Service() {
                 try {
                     val swipeOn = Prefs.getBool(Prefs.KEY_SWIPE_ENABLED, false)
                     val freezeOnRemove = Prefs.getBool(Prefs.KEY_FREEZE_TASK_REMOVED, false)
+                    var removedTaskEvents: Set<String> = emptySet()
                     // 「划卡即停」与官方「划卡冻结」都需要跟踪最近任务
                     if (swipeOn || freezeOnRemove) {
                         val global = Prefs.getStr(Prefs.KEY_SWIPE_SCOPE, "watch") == "global"
@@ -231,10 +232,17 @@ class CleanupService : Service() {
                         val protect = if (global) Prefs.protect() else emptySet()
                         val third = if (global) thirdPartyCached() else emptySet()
                         val cur = Recents.packages()
+                        val removedEvents = XposedFiles.lines("task_removed")
+                        if (removedEvents.isNotEmpty()) {
+                            removedTaskEvents = removedEvents
+                            XposedFiles.clear("task_removed")
+                        }
 
                         // 更新连续缺席计数：仍在的保留计数，重新出现的清零
                         missing.keys.retainAll(knownRecents - cur)
                         for (p in knownRecents - cur) missing[p] = (missing[p] ?: 0) + 1
+                        // RecentTasks 回调的精确移除事件：直接视为达到阈值
+                        for (p in removedEvents) missing[p] = maxOf(missing[p] ?: 0, threshold)
 
                         // 达到阈值即视为「从最近任务划掉」，按范围规则强停（仅划卡即停开启时）
                         if (swipeOn) {
@@ -273,7 +281,8 @@ class CleanupService : Service() {
                     // 应用锁·任务移除重新验证：被锁应用从最近任务消失 → 清除其免锁宽限
                     if (Prefs.getBool(Prefs.KEY_APPLOCK_RELOCK_TASK, true)) {
                         val rec = Recents.packages()
-                        for (gone in prevRecentsLock - rec) if (Prefs.applockLocal().contains(gone)) Prefs.clearApplockUnlock(gone)
+                        val gone = (prevRecentsLock - rec) + removedTaskEvents
+                        for (p in gone) if (Prefs.applockLocal().contains(p)) Prefs.clearApplockUnlock(p)
                         prevRecentsLock = rec
                     } else {
                         prevRecentsLock = emptySet()

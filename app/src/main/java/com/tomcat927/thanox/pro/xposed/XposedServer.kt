@@ -167,12 +167,58 @@ object XposedServer {
                 }
             }
             XposedBridge.hookAllMethods(atms2, "getRecentTasks", rcb)
+            // RecentTasks 回调：精确记录任务被移除（供划卡即停/冻结使用）
+            val ctorCb = object : XC_MethodHook() {
+                override fun afterHookedMethod(param: MethodHookParam) {
+                    try { installRecentCallback(param.thisObject, cl) } catch (t: Throwable) { XposedBridge.log(t) }
+                }
+            }
+            try { XposedBridge.hookAllConstructors(atms2, ctorCb) } catch (_: Throwable) { }
             XposedBridge.log("[Thanox] XposedServer recent-filter installed")
         } catch (t: Throwable) {
             XposedBridge.log(t)
         }
         startPoller()
         installBinder(cl)
+    }
+
+    /** 注册 RecentTasks$Callbacks，任务移除时写入 task_removed（app 立即消费）。 */
+    private fun installRecentCallback(atm: Any?, cl: ClassLoader) {
+        if (atm == null) return
+        val cbCls = XposedHelpers.findClass("com.android.server.wm.RecentTasks\$Callbacks", cl)
+        val handler = java.lang.reflect.InvocationHandler { _, method, args ->
+            try {
+                if (method.name == "onRecentTaskRemoved") {
+                    val task = args?.getOrNull(0)
+                    val pkg = taskPkg(task)
+                    if (pkg != null) {
+                        val f = java.io.File("/data/system/thanox_x/task_removed")
+                        if (f.length() > 64 * 1024) f.writeText(pkg + "\n") else f.appendText(pkg + "\n")
+                        trace("task removed $pkg")
+                    }
+                }
+            } catch (t: Throwable) {
+                XposedBridge.log(t)
+            }
+            when (method.returnType) {
+                java.lang.Boolean.TYPE -> false
+                java.lang.Integer.TYPE -> 0
+                java.lang.Long.TYPE -> 0L
+                else -> null
+            }
+        }
+        val proxy = java.lang.reflect.Proxy.newProxyInstance(cbCls.classLoader, arrayOf(cbCls), handler)
+        val recentTasks = XposedHelpers.getObjectField(atm, "mRecentTasks") ?: return
+        XposedHelpers.callMethod(recentTasks, "registerCallback", proxy)
+        XposedBridge.log("[Thanox] XposedServer recent-removed callback installed")
+    }
+
+    private fun taskPkg(task: Any?): String? {
+        if (task == null) return null
+        return try {
+            val it = XposedHelpers.getObjectField(task, "baseIntent") as? android.content.Intent
+            it?.component?.packageName ?: it?.`package`
+        } catch (_: Throwable) { null }
     }
 
     /** 过滤 getRecentTasks 返回的 ParceledListSlice：最近任务排除名单（当前前台应用不隐藏）。 */
