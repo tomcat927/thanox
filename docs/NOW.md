@@ -15,6 +15,7 @@ Last updated: 2026-12-20
 当前状态：**进行中**；工作区干净；无功能性阻塞。
 
 ## 最近完成（2026-12-20）
+- `11b33c9`~`f484185`：**UI 视觉与交互对齐官方（用户口径：先 UI 和交互对齐）**——新增 `OfficialUi.kt`（官方 `Colors.kt` 色板 `OxColors` 浅/深、官方 `oxLightColorScheme`/`oxDarkColorScheme` 已接 `MainActivity`、`OxCard`/`OxLargeTopBar`/`OxMediumTopBar`/`OxTopIconButton`/`OxSwitchBar` 等原子件）；首页按官方 360x800 截图逐项像素调（bg #F5F5F5、卡 #FEFEFE、CPU 环与双环、磁贴、运行胶囊、标题 28sp、卡间距 22dp）；设置/查看全部应用/打开其他应用/进程管理/开关列表页/最近应用/智能冻结与一键加速/启动规则/允许列表/应用集/应用信息/任务清理设置/情景模式/唤醒锁/权限管理/通知记录/启动与隐私记录/应用锁历史/组件管理/功能开关/经典双开/微信代收/恢复工具/菜单/不支持页逐一改 `OxColors.background`+`OxMediumTopBar`+`OxCard`+列表 38dp 图标 16sp/12sp 文案；全 ui 目录旧 `MaterialTheme.colorScheme.*` 换 `OxColors.*`。CI `50560961143` success，真机 bd6e7d6b 取证 `now_home4.png`/`now_menu.png`(设置)/`now_freeze.png`/`now_recent.png`。
 - `6050ba5`~`95b8699`：**打开其他应用全套对齐官方**——四态（允许/询问/拒绝/部分允许，`launch_other_app_options_*` 文案+图标色）、总开关 `openapp_enabled`（hook 关闭态不介入）、批量「全部 始终允许/全部 询问/全部 拒绝」（单次落盘，修 217 包逐包 shell 卡顿）；`AllowListActivity` 对齐（顶栏 32dp 图标+应用名+＋、行 min 68dp/42dp 图标、整行点击移除、去多余说明/计数、过滤系统受保护应用）；`LaunchOtherAppRuleActivity` 对齐（顶栏「指南」、纯文本行+删除图标、去色标/计数/空态、级联开关读文件与 hook 同源）。真机取证（bd6e7d6b，`al16~al32.png`）：开关落盘 1/删、四态弹窗落盘 0/1/-1/2、部分允许→允许列表增/整行删/空、批量 217 包询问/拒绝/清零、规则页指南+显示+删除；测试文件已删、恢复 1/0、总开关关。
 - `ad02706`：**规则页**对齐官方——`LaunchRules.kt`（`MODE 启动者 目标`、`*` 通配、DENY>ASK>ALLOW 具体度优先、级联查询、落盘 `openapp_rules`/`openapp_rules_cascade`）、`LaunchRulesScreen.kt`、`OpenAppAskHook` 按规则判定；取证 `lr19/lr20/lr23.png`。
 - `7a57f98`：**隐私记录页**对齐 `CheatRecordViewerActivity`——`PrivacyRecords.kt`(cheat_log 读写/666/`setRecording`→`cheat_log_off`)、`CheatRecordsScreen.kt`(徽标/伪值/相对时间/清空)、伪装 hook 写日志、详情两伪装开关；取证 `pr9~pr15.png`。
@@ -34,7 +35,7 @@ Last updated: 2026-12-20
 - **微信代收/卡片模糊**：用户确认无需复刻；移花接木/乖巧/DOL/应用稳定性维护按「需 Xposed」禁用标注。
 
 ## 下一步（按顺序）
-1. 从 `docs/thanox-feature-parity.md` 未对齐/🟡 项挑下一项（候选：`CheatFieldSettingsActivity`、`BuildPropActivity` 等）→ 改代码 + push → CI → 真机取证 → 更新文档/parity。
+1. 继续 UI 对齐：对照官方截图逐页校验剩余细节（首页标题/间距已按 now_home4 再收一版；子页面板、深色模式、场景/锁屏清理等弹窗内旧硬编码色、`AppConfigScreen` 内 `CFaded` 与 `SwitchDefaults.colors` 残留、删除各文件未使用的旧 `Card`/`CardDefaults`/`MaterialTheme` import）；对照 `docs/thanox-feature-parity.md` 未对齐/🟡 项继续功能复刻（候选：`CheatFieldSettingsActivity`、`BuildPropActivity` 等）→ 改代码 + push → CI → 真机取证 → 更新文档/parity。
 2. 改动前先 `grep`/读现有文件，避免同名覆盖（教训：曾误覆盖 `LogsScreen.kt`）。
 3. 文档更新后 `git add <仅本任务路径>` → `git diff --cached --check` → commit → push（`git ls-remote origin refs/heads/main` 与本地 HEAD 一致）。
 

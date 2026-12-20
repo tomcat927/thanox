@@ -81,6 +81,11 @@
 - 自 v0.12 起采用 **Thanox 白名单(allow) 模型**：`后台运行`=加入白名单（允许后台/免清理）；一键加速/锁屏清理=清理全部后台第三方、白名单豁免；`任务清理`=独立“任务清理名单”（划卡强停）；`后台启动`=禁止自启黑名单（`autostart_block`，Xposed 真拦截）。
 - 原则：只把“可实现”的做成真功能；做不到的在 UI 明确标注“需 Xposed/不支持并禁用”，不再用空开关冒充。
 
+## UI 视觉与交互对齐（2026-12-20）
+- 新增 `ui/OfficialUi.kt`：官方 `Colors.kt` 色板（`OxColors`，浅/深）与官方 ColorScheme（`oxLightColorScheme`/`oxDarkColorScheme`，`MainActivity` 应用；`ThemeMode.dynamicColor` 为真时仍用 dynamic 方案）；原子组件 `OxCard`(20dp 圆角)、`OxLargeTopBar`、`OxMediumTopBar`、`OxTopIconButton`、`OxSwitchBar`、`OxSectionHeader`、`OxListItem`、`FilterChip`、`OxDivider`。
+- 已按官方截图/源码对齐并真机取证（bd6e7d6b，`now_home4.png`/`now_settings2.png`/`now_freeze.png`/`now_recent.png`/`now_apps.png`/`now_openapp3.png`）：首页（官方像素：bg #F5F5F5、卡 #FEFEFE、CPU 环 track #DCE2F9/进度 #4D5C92/swap #75546F、磁贴 48px 圆）、设置（容器 #EDEEF0）、查看全部应用、打开其他应用、进程管理、开关列表页（后台运行/智能冻结/任务清理等）、最近打开的应用、智能冻结/一键加速设置、启动规则/允许列表、应用集、应用信息、任务清理设置、情景模式、唤醒锁拦截、权限管理、通知记录、启动记录/启动图表/隐私记录、应用锁历史、组件管理、功能开关、经典双开、微信代收、恢复工具、菜单、不支持说明页。
+- 其它页面基础配色统一改走 `OxColors`（原 `MaterialTheme.colorScheme.*` 及旧硬编码浅色已替换）。
+
 ## 复刻范围对齐清单（可验证口径，2026-12-12）
 | 项 | 官方形态 | 本版状态 | 依据 |
 |---|---|---|---|
