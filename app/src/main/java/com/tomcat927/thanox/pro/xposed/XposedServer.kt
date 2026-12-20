@@ -22,6 +22,7 @@ import de.robv.android.xposed.XposedHelpers
  */
 object XposedServer {
     private const val OUT = "/data/system/thanox/xposed_out"
+    private const val REQ = "/data/data/com.tomcat927.thanox.pro/files/xposed_req"
     private const val PREFIX = "THX|"
     private const val ACTION_REQ = "com.tomcat927.thanox.pro.XREQ"
     private const val EXTRA_REQ = "req"
@@ -34,6 +35,7 @@ object XposedServer {
     private val dbgSa = java.util.concurrent.atomic.AtomicInteger(0)
     private val dbgCb = java.util.concurrent.atomic.AtomicInteger(0)
     @Volatile private var lastSeq = -1L
+    @Volatile private var lastSeqStr = ""
     private val dbg = java.util.concurrent.atomic.AtomicInteger(0)
     private fun trace(msg: String) {
         val n = dbg.incrementAndGet()
@@ -129,6 +131,62 @@ object XposedServer {
         } catch (t: Throwable) {
             XposedBridge.log(t)
         }
+        startPoller()
+    }
+
+    /** 后台线程轮询 app 的请求文件（本机 app 调用不进入 system_server，只能轮询取请求）。 */
+    private fun startPoller() {
+        try {
+            Thread {
+                while (true) {
+                    try {
+                        poll()
+                    } catch (t: Throwable) {
+                        XposedBridge.log(t)
+                    }
+                    try { Thread.sleep(100) } catch (_: Throwable) { }
+                }
+            }.apply { isDaemon = true }.start()
+            XposedBridge.log("[Thanox] XposedServer poller started")
+        } catch (t: Throwable) {
+            XposedBridge.log(t)
+        }
+    }
+
+    private fun poll() {
+        val f = java.io.File(REQ)
+        if (!f.exists() || !f.canRead()) return
+        val raw = try { f.readText() } catch (_: Throwable) { return } ?: return
+        val req = raw.trim()
+        if (req.isEmpty()) return
+        val seqStr = req.substringBefore("|")
+        if (seqStr.isEmpty() || seqStr == lastSeqStr) return
+        val rest = if (req.contains("|")) req.substringAfter("|") else ""
+        val op = rest.substringBefore("|")
+        val arg = if (rest.contains("|")) rest.substringAfter("|") else ""
+        lastSeqStr = seqStr
+        trace("poll req seq=$seqStr op=$op arg=$arg")
+        execute(seqStr, op, arg)
+    }
+
+    private fun execute(seqStr: String, op: String, arg: String) {
+        var body = ""
+        try {
+            body = when (op) {
+                "proc" -> proc()
+                "ping" -> "ok"
+                else -> "ERR|unknown op $op"
+            }
+        } catch (t: Throwable) {
+            XposedBridge.log(t)
+            body = "ERR|" + (t.message ?: "err")
+        }
+        try {
+            java.io.File(OUT).writeText("$seqStr\n" + body)
+            trace("done seq=$seqStr len=" + body.length)
+        } catch (t: Throwable) {
+            XposedBridge.log(t)
+        }
     }
 
     private fun serve(param: XC_MethodHook.MethodHookParam) {
@@ -204,24 +262,7 @@ object XposedServer {
         val seq = seqStr.toLongOrNull() ?: 0L
         if (seq == lastSeq) return
         lastSeq = seq
-        trace("req seq=$seq op=$op arg=$arg")
-        var body = ""
-        try {
-            body = when (op) {
-                "proc" -> proc()
-                "ping" -> "ok"
-                else -> "ERR|unknown op $op"
-            }
-        } catch (t: Throwable) {
-            XposedBridge.log(t)
-            body = "ERR|" + (t.message ?: "err")
-        }
-        try {
-            java.io.File(OUT).writeText("$seqStr\n" + body)
-            trace("done seq=$seq len=" + body.length)
-        } catch (t: Throwable) {
-            XposedBridge.log(t)
-        }
+        execute(seqStr, op, arg)
     }
 
     private fun readF(path: String): String = try {
