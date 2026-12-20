@@ -15,7 +15,7 @@ Last updated: 2026-12-20
 当前状态：**进行中**；工作区干净；无功能性阻塞。
 
 ## 最近完成（2026-12-20）
-- **纯 Xposed 通道打通（进程管理已切 hook，无 root/Shizuku）**：`XposedServer.kt` 在 system_server 采 `/proc`，hook `ActivityManagerService.onTransact` 自定义 code（0x54484E58）；app `core/Xposed.kt` 反射 `ServiceManager.getService("activity")` + `Parcel.transact`（同官方 Thanox binder 架构）。真机 bd6e7d6b：日志 `binder req op=proc`/`proc count=857`，进程管理显示真实标签、运行中 22，设置页后端显示 `Xposed hook`。动作 op `forcestop`/`appops`/`suspend`/`unsuspend`/`disable`/`enable`/`standby` 均已接：真机 `op=forcestop` 进程消失、`op=appops` CAMERA=ignore、`op=suspend` suspended=true→false、`op=disable` enabled=3→0、`op=standby` 已下达。
+- **纯 Xposed 通道打通（进程管理已切 hook，无 root/Shizuku）**：`XposedServer.kt` 在 system_server 采 `/proc`，hook `ActivityManagerService.onTransact` 自定义 code（0x54484E58）；app `core/Xposed.kt` 反射 `ServiceManager.getService("activity")` + `Parcel.transact`（同官方 Thanox binder 架构）。真机 bd6e7d6b：日志 `binder req op=proc`/`proc count=857`，进程管理显示真实标签、运行中 22，设置页后端显示 `Xposed hook`。动作 op `forcestop`/`appops`/`suspend`/`unsuspend`/`disable`/`enable`/`standby` 均已接：真机 `op=forcestop` 进程消失、`op=appops` CAMERA=ignore、`op=suspend` suspended=true→false、`op=disable` enabled=3→0、`op=standby` 强制 bucket 45↔10（以 shell uid 调 UsageStatsManager，与 `am set-standby-bucket` 等效）。
 - **环境结论（勿再踩）**：本机 app 的 ActivityManager/PackageManager/AppOps/广播/startActivity/剪贴板调用不进入 system_server；各进程文件系统为隔离快照（文件邮箱/MemoryInfo 捎带均不可用）；唯一可靠通道是 Binder 自定义 transaction。
 - **Xposed 模块已启用**：LSPosed 启用本模块 + 作用域「系统框架 system」；`modules_config.db` id7445 `enabled=1`；重装 APK 后需复查 enabled/scope。
 - `863ab95`：**进程管理加载提速**——`ProcManage.load` 每 pid 外部 `cat`/`grep` 改单 shell 内建 `read/while`（红米 ~830 进程 16.9s+18.7s→0.01s+0.22s），真机加载秒开。
