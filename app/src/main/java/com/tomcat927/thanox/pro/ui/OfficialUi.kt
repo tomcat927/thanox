@@ -22,6 +22,8 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -70,6 +72,84 @@ object OxColors {
     /** 官方 themedTextColor 浅色 = 颜色 HSV 明度 *0.27 后的深色；用于分组标题与磁贴标签。 */
     val sectionTitle: Color get() = if (isDark) Color(0xFFE3E1E9) else Color(0xFF151927)
 }
+
+/** 官方 Theme.kt 浅色 ColorScheme（Colors.kt *Light 值）。 */
+fun oxLightColorScheme() = lightColorScheme(
+    primary = Color(0xFF4D5C92),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFDCE1FF),
+    onPrimaryContainer = Color(0xFF354479),
+    secondary = Color(0xFF595D72),
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFDEE1F9),
+    onSecondaryContainer = Color(0xFF424659),
+    tertiary = Color(0xFF75546F),
+    onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = Color(0xFFFFD7F5),
+    onTertiaryContainer = Color(0xFF5B3D57),
+    error = Color(0xFFBA1A1A),
+    onError = Color(0xFFFFFFFF),
+    errorContainer = Color(0xFFFFDAD6),
+    onErrorContainer = Color(0xFF93000A),
+    background = Color(0xFFFAF8FF),
+    onBackground = Color(0xFF1A1B21),
+    surface = Color(0xFFFAF8FF),
+    onSurface = Color(0xFF1A1B21),
+    surfaceVariant = Color(0xFFE2E1EC),
+    onSurfaceVariant = Color(0xFF45464F),
+    outline = Color(0xFF767680),
+    outlineVariant = Color(0xFFC6C5D0),
+    scrim = Color(0xFF000000),
+    inverseSurface = Color(0xFF2F3036),
+    inverseOnSurface = Color(0xFFF1F0F7),
+    inversePrimary = Color(0xFFB6C4FF),
+    surfaceDim = Color(0xFFDAD9E0),
+    surfaceBright = Color(0xFFFAF8FF),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFF4F3FA),
+    surfaceContainer = Color(0xFFEFEDF4),
+    surfaceContainerHigh = Color(0xFFE9E7EF),
+    surfaceContainerHighest = Color(0xFFE3E1E9)
+)
+
+/** 官方 Theme.kt 深色 ColorScheme（Colors.kt *Dark 值）。 */
+fun oxDarkColorScheme() = darkColorScheme(
+    primary = Color(0xFFB6C4FF),
+    onPrimary = Color(0xFF1E2D61),
+    primaryContainer = Color(0xFF354479),
+    onPrimaryContainer = Color(0xFFDCE1FF),
+    secondary = Color(0xFFC2C5DD),
+    onSecondary = Color(0xFF2B3042),
+    secondaryContainer = Color(0xFF424659),
+    onSecondaryContainer = Color(0xFFDEE1F9),
+    tertiary = Color(0xFFE3BADA),
+    onTertiary = Color(0xFF43273F),
+    tertiaryContainer = Color(0xFF5B3D57),
+    onTertiaryContainer = Color(0xFFFFD7F5),
+    error = Color(0xFFFFB4AB),
+    onError = Color(0xFF690005),
+    errorContainer = Color(0xFF93000A),
+    onErrorContainer = Color(0xFFFFDAD6),
+    background = Color(0xFF121318),
+    onBackground = Color(0xFFE3E1E9),
+    surface = Color(0xFF121318),
+    onSurface = Color(0xFFE3E1E9),
+    surfaceVariant = Color(0xFF45464F),
+    onSurfaceVariant = Color(0xFFC6C5D0),
+    outline = Color(0xFF90909A),
+    outlineVariant = Color(0xFF45464F),
+    scrim = Color(0xFF000000),
+    inverseSurface = Color(0xFFE3E1E9),
+    inverseOnSurface = Color(0xFF2F3036),
+    inversePrimary = Color(0xFF4D5C92),
+    surfaceDim = Color(0xFF121318),
+    surfaceBright = Color(0xFF38393F),
+    surfaceContainerLowest = Color(0xFF0D0E13),
+    surfaceContainerLow = Color(0xFF1A1B21),
+    surfaceContainer = Color(0xFF1E1F25),
+    surfaceContainerHigh = Color(0xFF292A2F),
+    surfaceContainerHighest = Color(0xFF34343A)
+)
 
 /** 官方 ThanoxCard（22dp 圆角 + cardBg）。tonal=true 用于设置页/列表页的浅灰容器。 */
 @Composable
