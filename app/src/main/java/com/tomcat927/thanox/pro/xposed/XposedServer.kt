@@ -158,8 +158,47 @@ object XposedServer {
         } catch (t: Throwable) {
             XposedBridge.log(t)
         }
+        // 系统最近任务过滤（官方 Exclude recent task）
+        try {
+            val atms2 = XposedHelpers.findClass("com.android.server.wm.ActivityTaskManagerService", cl)
+            val rcb = object : XC_MethodHook() {
+                override fun afterHookedMethod(param: MethodHookParam) {
+                    try { filterRecentTasks(param) } catch (t: Throwable) { XposedBridge.log(t) }
+                }
+            }
+            XposedBridge.hookAllMethods(atms2, "getRecentTasks", rcb)
+            XposedBridge.log("[Thanox] XposedServer recent-filter installed")
+        } catch (t: Throwable) {
+            XposedBridge.log(t)
+        }
         startPoller()
         installBinder(cl)
+    }
+
+    /** 过滤 getRecentTasks 返回的 ParceledListSlice：最近任务排除名单（当前前台应用不隐藏）。 */
+    private fun filterRecentTasks(param: XC_MethodHook.MethodHookParam) {
+        val res = param.result ?: return
+        val excludes = readF("/data/system/thanox_x/recent_exclude")
+            .lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        if (excludes.isEmpty()) return
+        val fg = readF("/data/system/thanox_x/foreground_pkg").trim()
+        val list = try { XposedHelpers.callMethod(res, "getList") as? List<*> } catch (_: Throwable) { null } ?: return
+        val kept = list.filter { task ->
+            val pkg = try {
+                val it = XposedHelpers.getObjectField(task, "baseIntent") as? android.content.Intent
+                it?.component?.packageName ?: it?.`package`
+            } catch (_: Throwable) { null }
+            pkg == null || pkg !in excludes || pkg == fg
+        }
+        if (kept.size == list.size) return
+        val slice = try {
+            res.javaClass.getConstructor(List::class.java).newInstance(kept)
+        } catch (t: Throwable) {
+            XposedBridge.log(t)
+            return
+        }
+        param.result = slice
+        trace("recent filter " + list.size + "->" + kept.size)
     }
 
     /** 后台线程轮询 app 的请求文件（本机 app 调用不进入 system_server，只能轮询取请求）。 */
@@ -360,6 +399,7 @@ object XposedServer {
                 "sysstat" -> sysStat(arg)
                 "killpid" -> killPid(arg)
                 "stopservice" -> stopService(arg)
+                "removetask" -> removeTask(arg)
                 else -> "ERR|unknown op $op"
             }
         } catch (t: Throwable) {
@@ -963,6 +1003,22 @@ object XposedServer {
         } catch (t: Throwable) {
             XposedBridge.log(t)
             "ERR|stopservice"
+        }
+    }
+
+    /** arg = taskId；通过 activity_task binder 调 removeTask。 */
+    private fun removeTask(arg: String): String {
+        val id = arg.trim().toIntOrNull() ?: return "ERR|id"
+        return try {
+            val sm = Class.forName("android.os.ServiceManager")
+            val ib = sm.getMethod("getService", String::class.java).invoke(null, "activity_task")
+                ?: return "ERR|nosvc"
+            XposedHelpers.callMethod(ib, "removeTask", id)
+            trace("removetask $id")
+            "ok"
+        } catch (t: Throwable) {
+            XposedBridge.log(t)
+            "ERR|removetask"
         }
     }
 

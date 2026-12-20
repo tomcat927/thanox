@@ -465,6 +465,7 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
         Section("管理")
         Item("排除最近任务", "在最近任务页隐藏该应用（系统 Recents 需额外 hook）", recentExclude) { v ->
             val s = Prefs.recentExcludes(); if (v) s.add(pkg) else s.remove(pkg); Prefs.setRecentExcludes(s)
+            XposedFiles.setMembership("recent_exclude", pkg, v)
             recentExclude = v; Stats.log("详情 排除最近任务 $pkg -> $v"); status = "排除最近任务 -> $v"
         }
         NavRow("活动管理", "组件级 Activity 禁用（系统 IFW，root 生效，无需 Xposed）") { mgmt = "activity" }
