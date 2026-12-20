@@ -100,51 +100,56 @@ fun AppSetsScreen(onBack: () -> Unit) {
         )
         presets.forEach { p ->
             val open = expanded == "preset:${p.name}"
-            Card(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), shape = RoundedCornerShape(18.dp)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 6.dp)) {
+              OxCard(tonal = true) {
                 Column(Modifier.fillMaxWidth().padding(14.dp)) {
                     Row(Modifier.fillMaxWidth().clickable { expanded = if (open) null else "preset:${p.name}" }, verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(p.name, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                                Text(p.name, fontSize = 17.sp, fontWeight = FontWeight.Medium, color = OxColors.onSurface)
                                 Spacer(Modifier.width(8.dp))
-                                Box(Modifier.clip(RoundedCornerShape(8.dp)).background(OxColors.surfaceContainer).padding(horizontal = 8.dp, vertical = 2.dp)) {
-                                    Text("预设", fontSize = 11.sp, color = OxColors.primary)
+                                Box(Modifier.clip(RoundedCornerShape(8.dp)).background(OxColors.primaryContainer).padding(horizontal = 8.dp, vertical = 2.dp)) {
+                                    Text("预设", fontSize = 11.sp, color = OxColors.onPrimaryContainer)
                                 }
                             }
-                            Text("包含${p.pkgs.size}个应用" + if (p.desc.isNotBlank()) " · ${p.desc}" else "", fontSize = 11.sp, color = OxColors.onSurfaceVariant)
+                            Text("包含${p.pkgs.size}个应用" + if (p.desc.isNotBlank()) " · ${p.desc}" else "", fontSize = 12.sp, color = OxColors.onSurfaceVariant)
                         }
                         Text(if (open) "▾" else "▸", fontSize = 16.sp, color = OxColors.onSurfaceVariant)
                     }
                     if (open) {
                         Spacer(Modifier.size(6.dp))
                         p.pkgs.take(50).forEach { pkg ->
-                            Text(appLabel(ctx, pkg), fontSize = 13.sp, color = Color(0xFF444A66), modifier = Modifier.padding(vertical = 2.dp))
+                            Text(appLabel(ctx, pkg), fontSize = 14.sp, color = OxColors.onSurface, modifier = Modifier.padding(vertical = 4.dp))
                         }
                     }
                 }
+              }
             }
         }
 
         if (groups.isEmpty()) {
-            Card(Modifier.fillMaxWidth().padding(16.dp), shape = RoundedCornerShape(20.dp)) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 30.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("暂无应用集", fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                    Text("点右上「＋ 新建」创建分组，再「添加应用」。", fontSize = 12.sp, color = OxColors.onSurfaceVariant)
+            Column(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 6.dp)) {
+                OxCard(tonal = true) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 30.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("暂无应用集", fontSize = 16.sp, fontWeight = FontWeight.Medium, color = OxColors.onSurface)
+                        Text("点右上「＋ 新建」创建分组，再「添加应用」。", fontSize = 12.sp, color = OxColors.onSurfaceVariant)
+                    }
                 }
             }
         } else {
             LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
                 items(groups, key = { it.name }) { g ->
                     val open = expanded == g.name
-                    Card(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), shape = RoundedCornerShape(18.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 6.dp)) {
+                      OxCard(tonal = true) {
                         Column(Modifier.fillMaxWidth().padding(14.dp)) {
                             Row(Modifier.fillMaxWidth().clickable { expanded = if (open) null else g.name },
                                 verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
-                                    Text(g.name, fontSize = 17.sp, fontWeight = FontWeight.Medium)
-                                    Text("${g.pkgs.size} 个应用", fontSize = 11.sp, color = OxColors.onSurfaceVariant)
+                                    Text(g.name, fontSize = 17.sp, fontWeight = FontWeight.Medium, color = OxColors.onSurface)
+                                    Text("${g.pkgs.size} 个应用", fontSize = 12.sp, color = OxColors.onSurfaceVariant)
                                 }
                                 Text(if (open) "▾" else "▸", fontSize = 16.sp, color = OxColors.onSurfaceVariant)
                             }
@@ -158,13 +163,13 @@ fun AppSetsScreen(onBack: () -> Unit) {
                                             else Text(pkg.take(1), fontSize = 14.sp)
                                         }
                                         Spacer(Modifier.width(10.dp))
-                                        Text(appLabel(ctx, pkg), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                                        TextButton(onClick = { AppSets.removeMember(g.name, pkg); reload() }) { Text("移除", fontSize = 12.sp) }
+                                        Text(appLabel(ctx, pkg), fontSize = 14.sp, color = OxColors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                        TextButton(onClick = { AppSets.removeMember(g.name, pkg); reload() }) { Text("移除", fontSize = 13.sp, color = OxColors.primary) }
                                     }
                                 }
                                 Column(Modifier.padding(top = 6.dp)) {
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        TextButton(onClick = { pickingFor = g.name }) { Text("添加应用", fontSize = 13.sp) }
+                                        TextButton(onClick = { pickingFor = g.name }) { Text("添加应用", fontSize = 14.sp, color = OxColors.primary) }
                                         TextButton(onClick = {
                                             scope.launch {
                                                 val pk = g.pkgs.toList()
@@ -197,8 +202,8 @@ fun AppSetsScreen(onBack: () -> Unit) {
                                                 withContext(Dispatchers.IO) { for (p in g.pkgs) com.tomcat927.thanox.pro.core.Freeze.freeze(p) }
                                                 Stats.log("应用集[${g.name}] 冻结 ${g.pkgs.size} 个"); status = "已冻结 ${g.pkgs.size} 个"
                                             }
-                                        }) { Text("冻结", fontSize = 13.sp) }
-                                        TextButton(onClick = { AppSets.remove(g.name); expanded = null; reload() }) { Text("删除", fontSize = 13.sp) }
+                                        }) { Text("冻结", fontSize = 14.sp, color = OxColors.primary) }
+                                        TextButton(onClick = { AppSets.remove(g.name); expanded = null; reload() }) { Text("删除", fontSize = 14.sp, color = OxColors.error) }
                                     }
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         TextButton(onClick = {
@@ -231,6 +236,7 @@ fun AppSetsScreen(onBack: () -> Unit) {
                                 }
                             }
                         }
+                      }
                     }
                 }
                 item { Spacer(Modifier.size(20.dp)) }

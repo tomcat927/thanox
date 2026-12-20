@@ -141,13 +141,9 @@ fun StartRecordsScreen(
 
         LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
             itemsIndexed(shown) { idx, r ->
-                Card(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp)
-                        .clickable { detail = r },
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = OxColors.surface)
-                ) {
-                    Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+              Column(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 3.dp)) {
+                OxCard(tonal = true, onClick = { detail = r }) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(
                             Modifier.size(36.dp).clip(CircleShape).background(OxColors.surfaceContainer),
                             contentAlignment = Alignment.Center
@@ -187,6 +183,7 @@ fun StartRecordsScreen(
                         Text(r.time, fontSize = 11.sp, color = OxColors.onSurfaceVariant)
                     }
                 }
+              }
             }
         }
     }
@@ -257,7 +254,7 @@ private fun FilterChip(text: String, checked: Boolean, accent: Color, onClick: (
         Text(
             (if (checked) "✓ " else "") + text,
             fontSize = 13.sp,
-            color = if (checked) accent else Color(0xFF6B7080)
+            color = if (checked) accent else OxColors.onSurfaceVariant
         )
     }
 }

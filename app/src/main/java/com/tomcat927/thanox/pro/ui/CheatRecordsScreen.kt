@@ -125,12 +125,9 @@ fun CheatRecordsScreen(onBack: () -> Unit) {
 
         LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
             itemsIndexed(recs) { _, r ->
-                Card(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = OxColors.surface)
-                ) {
-                    Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+              Column(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 3.dp)) {
+                OxCard(tonal = true) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(
                             Modifier.size(36.dp).clip(CircleShape).background(OxColors.surfaceContainer),
                             contentAlignment = Alignment.Center
@@ -151,9 +148,9 @@ fun CheatRecordsScreen(onBack: () -> Unit) {
                                 )
                                 Spacer(Modifier.width(6.dp))
                                 Text(
-                                    r.op, fontSize = 10.sp, color = Color(0xFF3D5AFE),
+                                    r.op, fontSize = 11.sp, color = OxColors.primary,
                                     modifier = Modifier.clip(RoundedCornerShape(6.dp))
-                                        .background(Color(0xFFE3E8FF))
+                                        .background(OxColors.primaryContainer)
                                         .padding(horizontal = 5.dp, vertical = 1.dp)
                                 )
                             }
@@ -167,6 +164,7 @@ fun CheatRecordsScreen(onBack: () -> Unit) {
                         Text(timeAgo(r.millis), fontSize = 11.sp, color = OxColors.onSurfaceVariant)
                     }
                 }
+              }
             }
         }
     }

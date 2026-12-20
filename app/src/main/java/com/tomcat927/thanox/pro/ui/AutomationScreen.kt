@@ -1,6 +1,7 @@
 package com.tomcat927.thanox.pro.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -85,12 +86,11 @@ private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onChang
 
 @Composable
 private fun ChipBtn(label: String, active: Boolean, onClick: () -> Unit) {
-    if (active) Button(onClick = onClick) { Text(label) }
-    else OutlinedButton(onClick = onClick) { Text(label) }
+    FilterChip(label, active, onClick)
 }
 
 @Composable
-fun AutomationScreen() {
+fun AutomationScreen(onBack: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var serviceOn by remember { mutableStateOf(Prefs.getBool(Prefs.KEY_SERVICE_ENABLED, false)) }
@@ -124,14 +124,12 @@ fun AutomationScreen() {
         }
     }
 
-    Column(
-        modifier = Modifier.fillMaxSize().padding(12.dp).verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        Text("自动化", style = MaterialTheme.typography.titleMedium)
-
-        Card {
-            Column(Modifier.fillMaxWidth().padding(12.dp)) {
+    Column(Modifier.fillMaxSize().background(OxColors.background)) {
+        OxMediumTopBar(title = "自动化", onBack = onBack, actions = {})
+        Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 6.dp)) {
+          OxCard(tonal = true) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
                 SwitchRow("后台守护服务", "锁屏清理 / 划卡即停 / 场景 需保持开启", serviceOn) { v ->
                     serviceOn = v
                     if (v) ServiceControl.start(ctx) else ServiceControl.stop(ctx)
@@ -141,7 +139,7 @@ fun AutomationScreen() {
                     Prefs.putBool(Prefs.KEY_LOCK_ENABLED, v)
                     if (v) ensureService()
                 }
-                Text("锁屏后延迟：$delay 分钟", fontSize = 14.sp)
+                Text("锁屏后延迟：$delay 分钟", fontSize = 14.sp, color = OxColors.onSurface)
                 Slider(
                     value = delay.toFloat(),
                     onValueChange = {
@@ -179,67 +177,78 @@ fun AutomationScreen() {
                     Prefs.putBool(Prefs.KEY_BOOT_REPLAY, v)
                 }
             }
+          }
         }
 
-        Card {
-            Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                Text("后台运行策略（一键加速/锁屏清理时保留）", fontSize = 14.sp)
+        Column(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 6.dp)) {
+          OxCard(tonal = true) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+                Text("后台运行策略（一键加速/锁屏清理时保留）", fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, color = OxColors.onSurface, modifier = Modifier.padding(vertical = 6.dp))
                 SwitchRow("不清理前台应用", "正在前台使用的应用保留", keepFg) { v -> keepFg = v; Prefs.putBool(Prefs.KEY_RUN_KEEP_FG, v) }
                 SwitchRow("不清理有通知应用", "有未读通知的应用保留", keepNotif) { v -> keepNotif = v; Prefs.putBool(Prefs.KEY_RUN_KEEP_NOTIF, v) }
                 SwitchRow("不清理最近任务里的应用", "最近任务列表内的应用保留", keepRecent) { v -> keepRecent = v; Prefs.putBool(Prefs.KEY_RUN_KEEP_RECENT, v) }
                 SwitchRow("不清理音频", "正在播放音频的应用保留", keepAudio) { v -> keepAudio = v; Prefs.putBool(Prefs.KEY_RUN_KEEP_AUDIO, v) }
                 SwitchRow("显示通知", "清理掉应用后显示一个通知", showNotif) { v -> showNotif = v; Prefs.putBool(Prefs.KEY_RUN_SHOW_NOTIF, v) }
             }
+          }
         }
 
-        Card {
-            Column(Modifier.fillMaxWidth().padding(12.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 6.dp)) {
+          OxCard(tonal = true) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
                 SwitchRow("锁屏后停止指定名单", "息屏 N 秒后停止(force-stop)名单内应用；再打开会正常重启；白名单/后台保护豁免", lockKillOn) { v ->
                     lockKillOn = v
                     Prefs.putBool(Prefs.KEY_LOCK_KILL_ENABLED, v)
                     if (v) ensureService()
                 }
                 if (lockKillOn) {
-                    Text("锁屏后延时：$lockKillSec 秒", fontSize = 14.sp)
+                    Text("锁屏后延时：$lockKillSec 秒", fontSize = 14.sp, color = OxColors.onSurface)
                     Slider(
                         value = lockKillSec.toFloat(),
                         onValueChange = { lockKillSec = it.toInt().coerceIn(1, 60); Prefs.putInt(Prefs.KEY_LOCK_KILL_DELAY_SEC, lockKillSec) },
                         valueRange = 1f..60f
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("名单：${lockKillSet.size} 个应用", fontSize = 14.sp, modifier = Modifier.weight(1f))
-                        Button(onClick = { lockKillPick = true }) { Text("选择应用") }
+                        Text("名单：${lockKillSet.size} 个应用", fontSize = 14.sp, color = OxColors.onSurface, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { lockKillPick = true }) { Text("选择应用", fontSize = 14.sp, color = OxColors.primary) }
                     }
                 }
             }
+          }
         }
 
-        Button(
-            onClick = {
-                scope.launch {
-                    val n = withContext(Dispatchers.IO) { Rules.killAll() }
-                    Stats.log("手动清理 $n 个")
-                }
-            },
-            modifier = Modifier.fillMaxWidth()
-        ) { Text("立即清理后台") }
+        Column(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 6.dp)) {
+          OxCard(tonal = true) {
+            Row(
+                Modifier.fillMaxWidth().clickable {
+                    scope.launch {
+                        val n = withContext(Dispatchers.IO) { Rules.killAll() }
+                        Stats.log("手动清理 $n 个")
+                    }
+                }.padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) { Text("立即清理后台", fontSize = 16.sp, color = OxColors.primary) }
+          }
+        }
 
-        Text("场景 Profiles", style = MaterialTheme.typography.titleSmall)
+        OxSectionHeader("场景")
         if (profiles.isEmpty()) {
             Text(
                 "暂无场景。可添加：灭屏时清理某组 App、充电时放行、切到某 App 时压制等。",
                 fontSize = 12.sp,
-                color = OxColors.onSurfaceVariant
+                color = OxColors.onSurfaceVariant,
+                modifier = Modifier.padding(start = 16.dp, top = 2.dp, end = 16.dp, bottom = 6.dp)
             )
         }
         profiles.forEach { p ->
-            Card(modifier = Modifier.fillMaxWidth().clickable { editing = p; editorOpen = true }) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 3.dp)) {
+              OxCard(tonal = true, onClick = { editing = p; editorOpen = true }) {
                 Row(
-                    Modifier.fillMaxWidth().padding(12.dp),
+                    Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text(p.name, fontSize = 15.sp)
+                        Text(p.name, fontSize = 16.sp, color = OxColors.onSurface)
                         val extra = if (p.foregroundPkg.isNotBlank()) " · ${p.foregroundPkg}" else ""
                         Text(
                             "${triggerLabel(p.trigger)} · ${actionLabel(p.action)} · ${p.pkgs.size} 个 App$extra",
@@ -248,13 +257,17 @@ fun AutomationScreen() {
                         )
                     }
                     TextButton(onClick = { Profiles.remove(p.id); profiles = Profiles.load() }) {
-                        Text("删除")
+                        Text("删除", fontSize = 14.sp, color = OxColors.error)
                     }
                 }
+              }
             }
         }
-        Button(onClick = { editing = null; editorOpen = true }, modifier = Modifier.fillMaxWidth()) { Text("添加场景") }
-        Spacer(Modifier.height(4.dp))
+        Column(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 6.dp)) {
+            TextButton(onClick = { editing = null; editorOpen = true }) { Text("添加场景", fontSize = 14.sp, color = OxColors.primary) }
+        }
+        Spacer(Modifier.height(24.dp))
+        }
     }
 
     if (lockKillPick) {

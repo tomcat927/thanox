@@ -142,7 +142,7 @@ fun ComponentManagerScreen(pkg: String, label: String, type: String, onBack: () 
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 TextButton(onClick = { confirmBulk = "全部拦截" }, enabled = !loading && comps.isNotEmpty()) {
-                    Text("全部拦截", fontSize = 13.sp, color = Color(0xFFE5484D))
+                    Text("全部拦截", fontSize = 13.sp, color = OxColors.error)
                 }
                 TextButton(onClick = { confirmBulk = "全部恢复" }, enabled = !loading && blockedCount > 0) {
                     Text("全部恢复", fontSize = 13.sp, color = OxColors.primary)
@@ -178,7 +178,7 @@ fun ComponentManagerScreen(pkg: String, label: String, type: String, onBack: () 
                                 fontSize = 15.sp,
                                 color = when {
                                     selectMode && picked -> OxColors.primary
-                                    on -> Color(0xFFE5484D)
+                                    on -> OxColors.error
                                     else -> OxColors.onSurface
                                 },
                                 maxLines = 1, overflow = TextOverflow.Ellipsis
@@ -192,14 +192,7 @@ fun ComponentManagerScreen(pkg: String, label: String, type: String, onBack: () 
                             }, colors = CheckboxDefaults.colors(checkedColor = OxColors.primary))
                         } else {
                             Switch(
-                                checked = on, onCheckedChange = { v -> toggle(c, v) },
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = Color.White,
-                                    checkedTrackColor = Color(0xFFE5484D),
-                                    uncheckedThumbColor = Color(0xFF8A90A0),
-                                    uncheckedTrackColor = Color(0xFFDDE1EA),
-                                    uncheckedBorderColor = Color(0xFFDDE1EA)
-                                )
+                                checked = on, onCheckedChange = { v -> toggle(c, v) }
                             )
                         }
                     }
@@ -229,7 +222,7 @@ fun ComponentManagerScreen(pkg: String, label: String, type: String, onBack: () 
                         selected = emptySet()
                     }
                 }, enabled = selected.isNotEmpty()) {
-                    Text("拦截", fontSize = 14.sp, color = Color(0xFFE5484D))
+                    Text("拦截", fontSize = 14.sp, color = OxColors.error)
                 }
                 TextButton(onClick = {
                     if (selected.isNotEmpty()) {

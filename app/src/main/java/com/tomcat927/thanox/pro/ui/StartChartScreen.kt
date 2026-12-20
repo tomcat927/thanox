@@ -225,11 +225,8 @@ fun StartChartScreen(onBack: () -> Unit, onDetail: (String?) -> Unit) {
                 fontSize = 11.sp, color = OxColors.onSurfaceVariant)
 
             // 图例：应用名 + 次数（可点进该应用记录）
-            Card(
-                Modifier.fillMaxWidth().padding(16.dp),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = OxColors.surface)
-            ) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 8.dp)) {
+              OxCard(tonal = true) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp)) {
                     entries.take(24).forEachIndexed { idx, (pkg, n) ->
                         Row(
@@ -248,10 +245,11 @@ fun StartChartScreen(onBack: () -> Unit, onDetail: (String?) -> Unit) {
                                 maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f)
                             )
-                            Text("$n", fontSize = 13.sp, color = Color(0xFF6B7080))
+                            Text("$n", fontSize = 13.sp, color = OxColors.onSurfaceVariant)
                         }
                     }
                 }
+              }
             }
         }
     }

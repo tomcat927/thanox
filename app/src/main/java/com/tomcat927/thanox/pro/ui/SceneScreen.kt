@@ -150,7 +150,7 @@ fun SceneScreen(onBack: () -> Unit) {
                         Text("v1", fontSize = 12.sp, color = OxColors.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp))
                         val actText = (if (p.actions.isNotEmpty()) p.actions else listOf(p.action)).joinToString(" + ") { actLabel(it) }
                         Text(triggerLabel(p.trigger, p.foregroundPkg) + " → " + actText + (if (p.pkgs.isNotEmpty()) " · ${p.pkgs.size} 个应用" else "") + (if (p.condition.isNotBlank()) " · 条件:${condLabel(p.condition)}" else ""),
-                            fontSize = 13.sp, color = Color(0xFF444A66), modifier = Modifier.padding(top = 8.dp))
+                            fontSize = 13.sp, color = OxColors.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                             TextButton(onClick = { Profiles.remove(p.id); reload() }) { Text("移除", fontSize = 13.sp, color = OxColors.primary) }
                         }

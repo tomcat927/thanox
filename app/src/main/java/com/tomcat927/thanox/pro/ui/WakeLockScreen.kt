@@ -133,9 +133,9 @@ fun WakeLockScreen(onBack: () -> Unit) {
         Text(
             "⚠ 实验性功能：拦截唤醒锁可能导致应用行为异常、消息延迟或通知丢失。\n" +
                 "仅建议拦截你确认会异常耗电的应用；某应用异常时请及时放行其唤醒锁。",
-            fontSize = 12.sp, color = Color(0xFFB7791F),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
-                .clip(RoundedCornerShape(12.dp)).background(Color(0xFFFFF6E0)).padding(12.dp)
+            fontSize = 12.sp, color = OxColors.onSecondaryContainer,
+            modifier = Modifier.fillMaxWidth().padding(start = 15.dp, top = 4.dp, end = 15.dp, bottom = 4.dp)
+                .clip(RoundedCornerShape(12.dp)).background(OxColors.secondaryContainer).padding(12.dp)
         )
 
         // 筛选行（对齐官方：应用集下拉 + 「只看持有中」按钮）

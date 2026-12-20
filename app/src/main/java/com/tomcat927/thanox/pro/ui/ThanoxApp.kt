@@ -27,20 +27,12 @@ fun ThanoxApp() {
     BackHandler(enabled = tab != 0) { tab = 0 }
     Surface(modifier = Modifier.fillMaxSize(), color = OxColors.background) {
         Column(Modifier.fillMaxSize()) {
-            if (tab >= 2 && tab != 4) {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    TextButton(onClick = { tab = 0 }) { Text("←", fontSize = 22.sp, color = OxColors.onSurface) }
-                }
-            }
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 when (tab) {
                     0 -> HomeScreen(onTab = { tab = it })
                     1 -> AppsScreen(onBack = { tab = 0 })
-                    2 -> AutomationScreen()
-                    3 -> LogsScreen()
+                    2 -> AutomationScreen(onBack = { tab = 0 })
+                    3 -> LogsScreen(onBack = { tab = 0 })
                     4 -> SettingsScreen(onNavigate = { tab = it })
                     5 -> AppToggleScreen("后台运行限制", "bgrestrict", onBack = { tab = 0 })
                     6 -> AppLockHistoryScreen(onBack = { tab = 0 })

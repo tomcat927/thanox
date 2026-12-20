@@ -159,7 +159,7 @@ fun LaunchRulesScreen(onBack: () -> Unit) {
                         modifier = Modifier.fillMaxWidth()
                     )
                     if (error.isNotBlank()) {
-                        Text(error, fontSize = 12.sp, color = Color(0xFFC62828),
+                        Text(error, fontSize = 12.sp, color = OxColors.error,
                             modifier = Modifier.padding(top = 6.dp))
                     }
                     Text(
