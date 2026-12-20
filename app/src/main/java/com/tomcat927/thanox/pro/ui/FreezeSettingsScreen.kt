@@ -1,4 +1,5 @@
 package com.tomcat927.thanox.pro.ui
+import com.tomcat927.thanox.pro.core.AppOps
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable

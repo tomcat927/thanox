@@ -1,4 +1,6 @@
 package com.tomcat927.thanox.pro.ui
+import com.tomcat927.thanox.pro.core.AppOps
+import com.tomcat927.thanox.pro.core.XposedFiles
 
 import android.content.ClipData
 import android.content.ClipboardManager

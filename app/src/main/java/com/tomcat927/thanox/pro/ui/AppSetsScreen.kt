@@ -1,4 +1,5 @@
 package com.tomcat927.thanox.pro.ui
+import com.tomcat927.thanox.pro.core.XposedFiles
 
 import android.content.pm.ApplicationInfo
 import androidx.compose.foundation.Image

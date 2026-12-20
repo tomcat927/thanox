@@ -1,4 +1,5 @@
 package com.tomcat927.thanox.pro.ui
+import com.tomcat927.thanox.pro.core.XposedFiles
 
 import androidx.compose.material3.MaterialTheme
 
