@@ -90,5 +90,51 @@ object StartRuleHook {
         } catch (t: Throwable) {
             XposedBridge.log(t)
         }
+        // ProcessList.startProcessLocked：按 HostingRecord action/来源包做 Provider/广播冷启动规则
+        try {
+            val pl = XposedHelpers.findClass("com.android.server.am.ProcessList", cl)
+            val pcb = object : XC_MethodHook() {
+                override fun beforeHookedMethod(param: MethodHookParam) {
+                    try { checkProcessStart(param) } catch (t: Throwable) { XposedBridge.log(t) }
+                }
+            }
+            XposedBridge.hookAllMethods(pl, "startProcessLocked", pcb)
+            XposedBridge.log("[Thanox] StartRuleHook process hook installed")
+        } catch (t: Throwable) {
+            XposedBridge.log(t)
+        }
     }
-}
+
+    private fun checkProcessStart(param: XC_MethodHook.MethodHookParam) {
+        var target = ""
+        var hr: Any? = null
+        for (a in param.args) {
+            if (a == null) continue
+            val cn = a.javaClass.name
+            if (cn.endsWith("HostingRecord")) hr = a
+            if (target.isEmpty() && cn.endsWith("ProcessRecord")) {
+                try {
+                    val info = XposedHelpers.getObjectField(a, "info")
+                    target = XposedHelpers.getObjectField(info, "packageName") as? String ?: ""
+                } catch (_: Throwable) { }
+            }
+            if (target.isEmpty() && a is String && a.contains(".") && !a.contains("/")) {
+                target = a.substringBefore(":")
+            }
+        }
+        if (target.isEmpty() || hr == null) return
+        val action = try { XposedHelpers.callMethod(hr, "getAction") as? String } catch (_: Throwable) { null } ?: ""
+        val caller = try { XposedHelpers.callMethod(hr, "getDefiningPackageName") as? String } catch (_: Throwable) { null } ?: ""
+        val typ = try { XposedHelpers.callMethod(hr, "getType") as? String } catch (_: Throwable) { null } ?: ""
+        refresh()
+        if (actions.isEmpty() && callers.isEmpty()) return
+        var why = ""
+        if (actions.any { (it.first == target || it.first == "*") && (it.second == "*" || it.second == action) }) why = "action"
+        if (why.isEmpty() && callers.isNotEmpty()) {
+            if (callers.any { (it.first == target || it.first == "*") && it.second == caller }) why = "caller"
+        }
+        if (why.isEmpty()) return
+        try { param.setResult(null) } catch (_: Throwable) { }
+        XposedBridge.log("[Thanox] start-rule blocked process: $target type=$typ action=$action caller=$caller by=$why")
+        record(target, "process:$typ", action, caller)
+    }
