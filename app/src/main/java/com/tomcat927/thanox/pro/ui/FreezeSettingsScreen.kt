@@ -57,7 +57,7 @@ fun FreezeSettingsScreen(onBack: () -> Unit) {
             "针对智能冻结app，Thanox会在其结束运行或者任务被移除时将其冻结。\n" +
                 "每次设备重新启动或者执行一键清理时，Thanox会做一次整理，将应用全部冻结。\n" +
                 "你也可以选择启用下面的附加策略，或者使用情景模式的 pkg API 来触发冻结操作！",
-            fontSize = 12.sp, color = OxColors.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, top = 6.dp, bottom = 6.dp)
+            fontSize = 12.sp, color = OxColors.onSurfaceVariant, modifier = Modifier.padding(start = 16.dp, top = 6.dp, end = 16.dp, bottom = 6.dp)
         )
 
         SettingsGroup("通用") {
@@ -151,7 +151,7 @@ fun OneKeyBoostSettingsScreen(onBack: () -> Unit) {
     var freezeOnBoost by remember { mutableStateOf(Prefs.getBool(Prefs.KEY_FREEZE_BOOST, false)) }
     Column(Modifier.fillMaxSize().background(OxColors.background)) {
         OxMediumTopBar(title = "一键加速", onBack = onBack, actions = {})
-        Column(Modifier.fillMaxWidth().padding(horizontal = 15.dp, top = 12.dp)) {
+        Column(Modifier.fillMaxWidth().padding(start = 15.dp, top = 12.dp, end = 15.dp, bottom = 0.dp)) {
             OxCard(tonal = true) {
                 Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                     SettingsSwitchRow("冻结应用", "一键清理时同时执行智能冻结，冻结其列表里的应用", freezeOnBoost) { v ->
