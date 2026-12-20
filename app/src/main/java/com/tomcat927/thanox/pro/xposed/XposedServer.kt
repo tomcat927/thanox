@@ -516,18 +516,29 @@ object XposedServer {
             "never" -> 50
             else -> bucket.toIntOrNull() ?: return "ERR|bucket"
         }
-        return try {
-            val m = usm.javaClass.getMethod(
+        val m = try {
+            usm.javaClass.getMethod(
                 "setAppStandbyBucket",
                 String::class.java,
                 Int::class.javaPrimitiveType
             )
+        } catch (t: Throwable) {
+            XposedBridge.log(t)
+            return "ERR|standby " + (t.message ?: "?")
+        }
+        // UsageStatsService 对 system uid 只做“受限尝试”，不强制生效；以 shell uid 调用可获得
+        // 与 `am set-standby-bucket` 相同的强制语义（shell 持有 CHANGE_APP_IDLE_STATE）。
+        val token = android.os.Binder.clearCallingIdentity()
+        return try {
+            android.os.Binder.restoreCallingIdentity(2000L shl 32)
             m.invoke(usm, pkg, b)
             trace("standby $pkg=$b")
             "ok"
         } catch (t: Throwable) {
             XposedBridge.log(t)
             "ERR|standby " + (t.message ?: "?")
+        } finally {
+            android.os.Binder.restoreCallingIdentity(token)
         }
     }
 
