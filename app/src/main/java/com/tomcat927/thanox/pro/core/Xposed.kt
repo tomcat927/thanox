@@ -6,26 +6,29 @@ import android.content.Context
 /**
  * 与 system_server 里 Xposed hook 的数据桥（纯 hook，不依赖 root / Shizuku）。
  *
- * 请求：把魔数/序号/操作码写进 ActivityManager.MemoryInfo 的字段后调用
- * getMemoryInfo(m)（本机 system_server 的 ActivityManagerService.getMemoryInfo
- * 已被 hook），hook 在调用前读取并在 system_server 里执行。
- * 结果：hook 写 /data/system/thanox/xposed_out（首行为 seq），app 读回并校验 seq。
+ * 通道设计要点：本机 app 数据目录为 0700（system_server 受 DAC 限制无法读取），
+ * 因此请求不落盘，而是通过 binder 参数“捎带”给 hook：
+ *  - app 调用 ActivityManager.getProcessMemoryInfo(int[])，数组内容编码为
+ *    [MAGIC, <payload 每个字符>, 0]，payload = "seq|op|arg"；
+ *  - system_server 的 ActivityManagerService.getProcessMemoryInfo 已被 hook，
+ *    在调用前解析该数组并执行 op，然后 setResult(null) 跳过原实现；
+ *  - 结果写到 /data/system/thanox/xposed_out（首行为 seq），app 读回校验。
  */
 object Xposed {
     private const val OUT = "/data/system/thanox/xposed_out"
-    private const val MAGIC = 0x5448414E4F58L
+    private const val MAGIC = 0x54484E58 // 'THNX'
     private var next = 0L
 
-    fun request(ctx: Context, op: String, arg: Long = 0L): String? {
+    fun request(ctx: Context, op: String, arg: String = ""): String? {
         next++
         val now = try { System.currentTimeMillis() } catch (_: Throwable) { 0L }
         val seq = now * 64L + (next and 63L)
         val seqStr = seq.toString()
-        val code = when (op) {
-            "proc" -> 1L
-            "ping" -> 2L
-            else -> 99L
-        }
+        val payload = "$seqStr|$op|$arg"
+        val arr = IntArray(payload.length + 2)
+        arr[0] = MAGIC
+        for (i in payload.indices) arr[i + 1] = payload[i].toInt()
+        arr[payload.length + 1] = 0
         val f = java.io.File(OUT)
         var tries = 0
         var dbg = ""
@@ -33,12 +36,7 @@ object Xposed {
             try {
                 val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
                 if (am == null) return null
-                val m = ActivityManager.MemoryInfo()
-                setLong(m, "visibleAppThreshold", MAGIC)
-                setLong(m, "secondaryServerThreshold", seq)
-                setLong(m, "foregroundAppThreshold", code)
-                setLong(m, "hiddenAppThreshold", arg)
-                am.getMemoryInfo(m)
+                am.getProcessMemoryInfo(arr)
                 dbg = "called"
             } catch (t: Throwable) {
                 dbg = "ex:" + (t.message ?: "?")
@@ -50,14 +48,7 @@ object Xposed {
             if (t != null && t.startsWith("$seqStr\n")) return t.substring(seqStr.length + 1)
             tries++
         }
+        try { Prefs.putStr("xposed_dbg", dbg + " tries=$tries seq=$seqStr") } catch (_: Throwable) { }
         return null
-    }
-
-    private fun setLong(o: Any, name: String, v: Long) {
-        try {
-            val fld = o.javaClass.getField(name)
-            fld.setLong(o, v)
-        } catch (_: Throwable) {
-        }
     }
 }
