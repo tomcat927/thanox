@@ -195,7 +195,11 @@ object XposedServer {
                         if (code != MAGIC_INT) return
                         val data = param.args.getOrNull(1) as? android.os.Parcel ?: return
                         val reply = param.args.getOrNull(2) as? android.os.Parcel ?: return
-                        val req = try { data.readString() } catch (_: Throwable) { null } ?: ""
+                        var req = try { data.readString() } catch (_: Throwable) { null } ?: ""
+                        // 兼容 service call 写入的 interface token（正常 app transact 无 token）
+                        if (req.startsWith("android.app.")) {
+                            req = try { data.readString() } catch (_: Throwable) { null } ?: ""
+                        }
                         val seq = req.substringBefore("|")
                         val rest = if (req.contains("|")) req.substringAfter("|") else ""
                         val op = rest.substringBefore("|")
