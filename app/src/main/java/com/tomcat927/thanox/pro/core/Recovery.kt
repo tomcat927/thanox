@@ -36,9 +36,15 @@ object Recovery {
 
         // 3) 清空本应用写入的拦截/隐藏名单（恢复组件/后台限制）；唤醒锁总开关同步复位
         for (f in listFiles) {
-            runCatching { Shell.runSu(": > /data/system/thanox_x/$f 2>/dev/null; chmod 644 /data/system/thanox_x/$f 2>/dev/null") }
+            runCatching {
+                val r = Xposed.request(Prefs.appCtx, "filewrite", "/data/system/thanox_x/$f|")
+                if (r != "ok") Shell.runSu(": > /data/system/thanox_x/$f 2>/dev/null; chmod 644 /data/system/thanox_x/$f 2>/dev/null")
+            }
         }
-        runCatching { Shell.runSu("mkdir -p /data/system/thanox_x; echo 1 > /data/system/thanox_x/wakelock_enabled; chmod 644 /data/system/thanox_x/wakelock_enabled") }
+        runCatching {
+            val r = Xposed.request(Prefs.appCtx, "filewrite", "/data/system/thanox_x/wakelock_enabled|1")
+            if (r != "ok") Shell.runSu("mkdir -p /data/system/thanox_x; echo 1 > /data/system/thanox_x/wakelock_enabled; chmod 644 /data/system/thanox_x/wakelock_enabled")
+        }
         return n
     }
 }

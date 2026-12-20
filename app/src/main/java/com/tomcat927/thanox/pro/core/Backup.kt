@@ -52,13 +52,13 @@ object Backup {
     }
 
     private fun filePkgs(path: String): List<String> = try {
-        Shell.exec("cat $path 2>/dev/null").lineSequence().map { it.trim() }
+        (Xposed.request(Prefs.appCtx, "fileread", path) ?: Shell.exec("cat $path 2>/dev/null")).lineSequence().map { it.trim() }
             .filter { it.isNotBlank() && pkgRe.matches(it) }.toList()
     } catch (_: Throwable) { emptyList() }
 
     /** 唤醒锁名单：保留 `pkg#tag` 细粒度，导出为官方 `pkg-tag` 形式。 */
     private fun wakeLockLines(): List<String> = try {
-        Shell.exec("cat /data/system/thanox_x/wakelock_block 2>/dev/null").lineSequence()
+        (Xposed.request(Prefs.appCtx, "fileread", "/data/system/thanox_x/wakelock_block") ?: Shell.exec("cat /data/system/thanox_x/wakelock_block 2>/dev/null")).lineSequence()
             .map { it.trim() }.filter { it.isNotBlank() }.mapNotNull { line ->
                 val pkg = if (line.contains("#")) line.substringBefore("#") else line.substringBefore("-")
                 if (!pkgRe.matches(pkg)) null
