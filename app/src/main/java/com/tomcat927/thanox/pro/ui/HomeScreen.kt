@@ -178,11 +178,11 @@ fun HomeScreen(onTab: (Int) -> Unit) {
                     DoubleRing(stats.memPct / 100f, stats.swapPct / 100f)
                     Spacer(Modifier.weight(1f))
                     Column {
-                        Legend(Color(0xFF4D5C92), "Mem ${stats.memPct}%")
+                        Legend(OxColors.primary, "Mem ${stats.memPct}%")
                         Text("(可用 ${stats.availGb})", fontSize = 11.sp, color = OxColors.onSurfaceVariant,
                             maxLines = 1, modifier = Modifier.padding(start = 15.dp))
                         Spacer(Modifier.height(2.dp))
-                        Legend(Color(0xFF75546F), "Swap ${stats.swapPct}%")
+                        Legend(OxColors.tertiary, "Swap ${stats.swapPct}%")
                         Text("(可用 ${stats.swapAvailGb})", fontSize = 11.sp, color = OxColors.onSurfaceVariant,
                             maxLines = 1, modifier = Modifier.padding(start = 15.dp))
                     }
@@ -488,8 +488,8 @@ private fun Ring(pct: Float, cpu: Int) {
             val sw = stroke.toPx()
             val inset = Offset(sw / 2, sw / 2)
             val sz = Size(this.size.width - sw, this.size.height - sw)
-            drawArc(Color(0xFFDCE1FF), 0f, 360f, false, style = Stroke(sw, cap = StrokeCap.Round), topLeft = inset, size = sz)
-            drawArc(Color(0xFF4D5C92), -90f, 360f * pct.coerceIn(0f, 1f), false,
+            drawArc(OxColors.tracking, 0f, 360f, false, style = Stroke(sw, cap = StrokeCap.Round), topLeft = inset, size = sz)
+            drawArc(OxColors.primary, -90f, 360f * pct.coerceIn(0f, 1f), false,
                 style = Stroke(sw, cap = StrokeCap.Round), topLeft = inset, size = sz)
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -509,13 +509,13 @@ private fun DoubleRing(mem: Float, swap: Float) {
             val sw2 = 8.dp.toPx()
             val inset = Offset(sw / 2, sw / 2)
             val size1 = Size(this.size.width - sw, this.size.height - sw)
-            drawArc(Color(0xFFDCE1FF), 0f, 360f, false, style = Stroke(sw, cap = StrokeCap.Round), topLeft = inset, size = size1)
-            drawArc(Color(0xFF4D5C92), -90f, 360f * mem.coerceIn(0f, 1f), false, style = Stroke(sw, cap = StrokeCap.Round), topLeft = inset, size = size1)
+            drawArc(OxColors.tracking, 0f, 360f, false, style = Stroke(sw, cap = StrokeCap.Round), topLeft = inset, size = size1)
+            drawArc(OxColors.primary, -90f, 360f * mem.coerceIn(0f, 1f), false, style = Stroke(sw, cap = StrokeCap.Round), topLeft = inset, size = size1)
             val pad = sw + 3.dp.toPx() + sw2 / 2
             val inset2 = Offset(pad, pad)
             val size2 = Size(this.size.width - 2 * pad, this.size.height - 2 * pad)
-            drawArc(Color(0xFFDCE1FF), 0f, 360f, false, style = Stroke(sw2, cap = StrokeCap.Round), topLeft = inset2, size = size2)
-            drawArc(Color(0xFF75546F), -90f, 360f * swap.coerceIn(0f, 1f), false, style = Stroke(sw2, cap = StrokeCap.Round), topLeft = inset2, size = size2)
+            drawArc(OxColors.tracking, 0f, 360f, false, style = Stroke(sw2, cap = StrokeCap.Round), topLeft = inset2, size = size2)
+            drawArc(OxColors.tertiary, -90f, 360f * swap.coerceIn(0f, 1f), false, style = Stroke(sw2, cap = StrokeCap.Round), topLeft = inset2, size = size2)
         }
         Text("Mem", fontSize = 12.sp, color = OxColors.onSurface)
     }

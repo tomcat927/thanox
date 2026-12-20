@@ -488,12 +488,12 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
             Column(Modifier.fillMaxWidth().padding(14.dp)) {
                 Text("执行后端：$backend", fontSize = 14.sp)
                 Spacer(Modifier.height(6.dp))
-                Button(onClick = {
+                TextButton(onClick = {
                     if (!ShizukuManager.hasPermission()) {
                         ShizukuManager.requestPermission { backend = backendLabelText() }
                     }
                     backend = backendLabelText()
-                }) { Text("请求 Shizuku 授权 / 刷新") }
+                }) { Text("请求 Shizuku 授权 / 刷新", fontSize = 14.sp, color = OxColors.primary) }
             }
         }
         OxCard(tonal = true) {
@@ -533,7 +533,7 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                 SwitchRow("更新直连（绕过系统代理）", directUp) { v -> directUp = v; UpdateManager.setBool(ctx, UpdateManager.KEY_DIRECT, v) }
                 SwitchRow("下载完成通知", notifUp) { v -> notifUp = v; UpdateManager.setBool(ctx, UpdateManager.KEY_NOTIF, v) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = {
+                    TextButton(onClick = {
                         updateScope.launch {
                             upStatus = "检查中…"
                             val vc = currentVersionCode(ctx)
@@ -541,9 +541,9 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                             upInfo = info
                             upStatus = if (info != null) "发现新版本 v${info.versionCode}（当前 $vc）" else "已是最新（当前 $vc）"
                         }
-                    }) { Text("检查更新") }
+                    }) { Text("检查更新", fontSize = 14.sp, color = OxColors.primary) }
                     if (upInfo != null) {
-                        Button(onClick = {
+                        TextButton(onClick = {
                             updateScope.launch {
                                 val info = upInfo ?: return@launch
                                 upStatus = "下载中…"; upProgress = 0
@@ -573,7 +573,7 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                                 upStatus = "下载完成·SHA 校验通过，准备安装"
                                 upStatus = UpdateManager.installUpdate(ctx, UpdateDownloadManager.canonicalApk(ctx))
                             }
-                        }) { Text("下载并安装") }
+                        }) { Text("下载并安装", fontSize = 14.sp, color = OxColors.primary) }
                     }
                 }
                 if (upProgress in 1..99) Text("下载进度：$upProgress%", fontSize = 12.sp)
@@ -593,7 +593,7 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val backupFile = File(ctx.filesDir, "thanox_backup.json")
-                    Button(onClick = {
+                    TextButton(onClick = {
                         val j = Backup.export()
                         ioText = j
                         msg = try {
@@ -602,8 +602,8 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                         } catch (e: Throwable) {
                             "写文件失败：${e.message}"
                         }
-                    }) { Text("导出") }
-                    Button(onClick = {
+                    }) { Text("导出", fontSize = 14.sp, color = OxColors.primary) }
+                    TextButton(onClick = {
                         val j = if (ioText.isNotBlank()) ioText
                         else if (backupFile.exists()) backupFile.readText() else ""
                         val ok = Backup.import(j)
@@ -616,8 +616,8 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                         } else {
                             msg = "导入失败：无可用 JSON"
                         }
-                    }) { Text("导入") }
-                    Button(onClick = { copyToClipboard(ctx, ioText); msg = "已复制到剪贴板" }) { Text("复制") }
+                    }) { Text("导入", fontSize = 14.sp, color = OxColors.primary) }
+                    TextButton(onClick = { copyToClipboard(ctx, ioText); msg = "已复制到剪贴板" }) { Text("复制", fontSize = 14.sp, color = OxColors.primary) }
                 }
                 OutlinedTextField(
                     value = ioText, onValueChange = { ioText = it },

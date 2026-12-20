@@ -354,8 +354,8 @@ private fun ProfileEditor(
                     ChipBtn("强停", action == "cleanup") { action = "cleanup" }
                 }
                 Text("目标 App：已选 ${selected.size} 个", fontSize = 13.sp)
-                Button(onClick = { pickerOpen = true }, modifier = Modifier.fillMaxWidth()) {
-                    Text("图形化选择 App")
+                TextButton(onClick = { pickerOpen = true }) {
+                    Text("图形化选择 App", fontSize = 14.sp, color = OxColors.primary)
                 }
             }
         }

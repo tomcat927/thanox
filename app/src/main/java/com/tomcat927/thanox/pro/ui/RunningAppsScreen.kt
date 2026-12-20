@@ -271,8 +271,10 @@ private fun ProcDetailScreen(pkg: String, label: String, onBack: () -> Unit) {
                         onCopy = { text -> copyToClipboard(ctx, text) }
                     )
                 }
-                Button(onClick = { confirmStop = true }, modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-                    Text("停止 $label")
+                Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                    TextButton(onClick = { confirmStop = true }) {
+                        Text("停止 $label", fontSize = 15.sp, color = OxColors.error)
+                    }
                 }
                 Spacer(Modifier.height(10.dp))
             }

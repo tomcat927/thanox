@@ -526,11 +526,11 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
 
         Section("操作")
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = {
+            TextButton(onClick = {
                 scope.launch { withContext(Dispatchers.IO) { AppOps.forceStop(listOf(pkg)) }; Stats.log("详情强停 $pkg"); status = "已强停"; refresh() }
-            }) { Text("强停") }
-            Button(onClick = { status = if (AppOps.launch(ctx, pkg)) "已请求打开" else "打开失败" }) { Text("打开") }
-            Button(onClick = {
+            }) { Text("强停", fontSize = 14.sp, color = OxColors.primary) }
+            TextButton(onClick = { status = if (AppOps.launch(ctx, pkg)) "已请求打开" else "打开失败" }) { Text("打开", fontSize = 14.sp, color = OxColors.primary) }
+            TextButton(onClick = {
                 scope.launch {
                     withContext(Dispatchers.IO) {
                         val s = Prefs.allow(); s.add(pkg); Prefs.setAllow(s)
@@ -541,8 +541,8 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
                     }
                     Stats.log("详情 允许后台 $pkg"); status = "已允许后台（加入白名单）"; refresh()
                 }
-            }) { Text("允许后台") }
-            Button(onClick = {
+            }) { Text("允许后台", fontSize = 14.sp, color = OxColors.primary) }
+            TextButton(onClick = {
                 scope.launch {
                     withContext(Dispatchers.IO) {
                         val s = Prefs.allow(); s.remove(pkg); Prefs.setAllow(s)
@@ -551,7 +551,7 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
                     }
                     Stats.log("详情 取消允许 $pkg"); status = "已取消允许（移出白名单）"; refresh()
                 }
-            }) { Text("取消允许") }
+            }) { Text("取消允许", fontSize = 14.sp, color = OxColors.primary) }
         }
         if (status.isNotBlank()) Text(status, fontSize = 12.sp, color = OxColors.primary,
             modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp))

@@ -121,10 +121,10 @@ fun NotifCenterScreen(onBack: () -> Unit) {
                     Text("通知记录（降级）", fontSize = 16.sp, color = OxColors.onSurface)
                     Text("通过系统「通知使用权」记录所有应用的通知，按应用筛选/统计；仅本地保存最近 200 条。不 hook 应用本体，完整拦截需 Xposed。",
                         fontSize = 12.sp, color = OxColors.onSurfaceVariant, modifier = Modifier.padding(vertical = 4.dp))
-                    Button(onClick = {
+                    TextButton(onClick = {
                         val i = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         runCatching { ctx.startActivity(i) }
-                    }, modifier = Modifier.fillMaxWidth()) { Text("开启通知使用权") }
+                    }) { Text("开启通知使用权", fontSize = 14.sp, color = OxColors.primary) }
                 }
             }
         }

@@ -66,6 +66,7 @@ object OxColors {
     val secondaryContainer: Color get() = if (isDark) Color(0xFF424659) else Color(0xFFDEE1F9)
     val onSecondaryContainer: Color get() = if (isDark) Color(0xFFDEE1F9) else Color(0xFF424659)
     val tertiary: Color get() = if (isDark) Color(0xFFE3BADA) else Color(0xFF75546F)
+    val tracking: Color get() = if (isDark) Color(0xFF4A4D63) else Color(0xFFDCE1FF)
     val error: Color get() = if (isDark) Color(0xFFFFB4AB) else Color(0xFFBA1A1A)
     val surfaceVariant: Color get() = if (isDark) Color(0xFF45464F) else Color(0xFFE2E1EC)
     val surfaceContainer: Color get() = if (isDark) Color(0xFF1E1F25) else Color(0xFFEDEEF0)
