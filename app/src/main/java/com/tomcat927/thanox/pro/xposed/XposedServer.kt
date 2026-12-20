@@ -26,11 +26,16 @@ object XposedServer {
     private const val REQ_KEY = "xposed_req"
     @Volatile private var lastReq = ""
     private val dbg = java.util.concurrent.atomic.AtomicInteger(0)
+    private fun trace(msg: String) {
+        val n = dbg.incrementAndGet()
+        if (n <= 80) XposedBridge.log("[Thanox] xposed $msg")
+    }
 
     fun install(cl: ClassLoader) {
         val cb = object : XC_MethodHook() {
             override fun beforeHookedMethod(param: MethodHookParam) {
                 try {
+                    trace("call " + (param.method?.name ?: "?"))
                     serve()
                 } catch (t: Throwable) {
                     XposedBridge.log(t)
@@ -55,19 +60,39 @@ object XposedServer {
 
     private fun serve() {
         val f = java.io.File(PREFS)
-        if (!f.exists() || !f.canRead()) return
-        val raw = try { f.readText() } catch (_: Throwable) { "" }
-        if (raw == null || raw.isEmpty()) return
-        // 本机 prefs 为 UTF-16：去掉 NUL 后得到明文 XML
+        val ex = try { f.exists() } catch (_: Throwable) { false }
+        val cr = if (ex) try { f.canRead() } catch (_: Throwable) { false } else false
+        if (!ex || !cr) {
+            trace("file missing ex=$ex cr=$cr")
+            return
+        }
+        var raw: String = ""
+        try {
+            raw = f.readText() ?: ""
+        } catch (t: Throwable) {
+            trace("read err " + (t.message ?: "?"))
+            return
+        }
+        if (raw.isEmpty()) {
+            trace("read empty")
+            return
+        }
+        // 兼容 UTF-16 与 UTF-8：去掉 NUL 后得到明文 XML
         val s = raw.replace("\u0000", "")
         val k = s.indexOf(REQ_KEY)
-        if (k < 0) return
+        if (k < 0) {
+            trace("no key len=" + s.length)
+            return
+        }
         val gt = s.indexOf(">", k)
         if (gt < 0) return
         val end = s.indexOf("</string>", gt)
         if (end < 0 || end <= gt) return
         val req = s.substring(gt + 1).substringBefore("</string>").trim()
-        if (req.isEmpty() || req == lastReq) return
+        if (req.isEmpty() || req == lastReq) {
+            trace("same or empty req=$req")
+            return
+        }
         lastReq = req
         val seq = req.substringBefore("|")
         val rest = if (req.contains("|")) req.substringAfter("|") else ""
