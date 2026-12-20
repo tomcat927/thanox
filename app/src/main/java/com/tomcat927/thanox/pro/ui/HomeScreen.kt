@@ -30,40 +30,32 @@ import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ContentCut
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.FormatListBulleted
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Pets
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PlayCircleFilled
-import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.SensorsOff
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -80,7 +72,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tomcat927.thanox.pro.core.Prefs
 import com.tomcat927.thanox.pro.core.Features
-import com.tomcat927.thanox.pro.core.AppOps
 import com.tomcat927.thanox.pro.core.Rules
 import com.tomcat927.thanox.pro.core.Shell
 import com.tomcat927.thanox.pro.core.Stats
@@ -162,84 +153,88 @@ fun HomeScreen(onTab: (Int) -> Unit) {
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).verticalScroll(rememberScrollState()).padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier = Modifier.fillMaxSize().background(OxColors.background).verticalScroll(rememberScrollState())
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { onTab(4) }) { Text("☰", fontSize = 22.sp) }
-            Spacer(Modifier.weight(1f))
-            Box(Modifier.size(34.dp).clip(CircleShape).background(Color(0xFFE3E6F2)).clickable { showReboot = true }, contentAlignment = Alignment.Center) {
-                Icon(Icons.Filled.PowerSettingsNew, contentDescription = "立即重启", tint = Color(0xFF3A3F66), modifier = Modifier.size(20.dp))
-            }
-        }
-        Text("Thanox Pro", fontSize = 30.sp, fontWeight = FontWeight.Bold)
+        OxLargeTopBar(
+            title = "Thanox Pro",
+            onNav = { onTab(4) },
+            onAction = { showReboot = true },
+            actionIcon = Icons.Filled.Refresh
+        )
+        Spacer(Modifier.height(18.dp))
 
-        // 状态卡：CPU 环 + Mem/Swap 环
-        Card(modifier = Modifier.fillMaxWidth().clickable { sub = "running" }, shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Ring(stats.cpu / 100f, Color(0xFF3B3F8F), 104.dp, 9.dp, "${stats.cpu}%", "CPU")
-                Spacer(Modifier.size(12.dp))
-                DoubleRing(stats.memPct / 100f, stats.swapPct / 100f, 106.dp)
-                Spacer(Modifier.size(10.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Legend(Color(0xFF7C5BFF), "Mem ${stats.memPct}%")
-                    Text("(可用 ${stats.availGb})", fontSize = 10.sp, color = Color(0xFF9AA0B4), maxLines = 1)
-                    Legend(Color(0xFF6B5B95), "Swap ${stats.swapPct}%")
-                    Text("(可用 ${stats.swapAvailGb})", fontSize = 10.sp, color = Color(0xFF9AA0B4), maxLines = 1)
+        // 状态卡：CPU 环 + Mem/Swap 双环 + 图例（对齐官方 NavCpuMemCard 截图）
+        Column(Modifier.fillMaxWidth().padding(horizontal = 15.dp)) {
+            OxCard(onClick = { sub = "running" }) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Ring(stats.cpu / 100f, stats.cpu)
+                    Spacer(Modifier.weight(1f))
+                    DoubleRing(stats.memPct / 100f, stats.swapPct / 100f)
+                    Spacer(Modifier.weight(1f))
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Legend(Color(0xFF4D5C92), "Mem ${stats.memPct}%")
+                        Text("(可用 ${stats.availGb})", fontSize = 12.sp, color = OxColors.onSurfaceVariant,
+                            maxLines = 1, modifier = Modifier.padding(start = 15.dp))
+                        Spacer(Modifier.height(4.dp))
+                        Legend(Color(0xFF75546F), "Swap ${stats.swapPct}%")
+                        Text("(可用 ${stats.swapAvailGb})", fontSize = 12.sp, color = OxColors.onSurfaceVariant,
+                            maxLines = 1, modifier = Modifier.padding(start = 15.dp))
+                    }
                 }
             }
         }
 
-        // 正在运行
-        Card(modifier = Modifier.fillMaxWidth().clickable { sub = "running" }, shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier.clip(RoundedCornerShape(20.dp))
-                        .background(Color(0xFFD9DCF7)).padding(horizontal = 18.dp, vertical = 10.dp)
-                ) { Text("正在运行  ${stats.running}", fontSize = 16.sp, fontWeight = FontWeight.Medium, color = Color(0xFF3A3F66)) }
-                Spacer(Modifier.weight(1f))
-                Row {
-                    runIcons.forEach { ic ->
-                        Image(bitmap = ic, contentDescription = null,
-                            modifier = Modifier.padding(start = 4.dp).size(26.dp))
+        Spacer(Modifier.height(26.dp))
+
+        // 正在运行：胶囊 + 数字徽标 + 右侧运行应用图标
+        Column(Modifier.fillMaxWidth().padding(horizontal = 15.dp)) {
+            OxCard(onClick = { sub = "running" }) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        Modifier.clip(RoundedCornerShape(18.dp)).background(OxColors.primaryContainer)
+                            .padding(start = 12.dp, end = 8.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("正在运行", fontSize = 17.sp, color = OxColors.onSurface)
+                        Spacer(Modifier.width(7.dp))
+                        Box(
+                            Modifier.size(24.dp).clip(CircleShape).background(OxColors.primary),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("${stats.running}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = OxColors.onPrimary)
+                        }
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Row {
+                        runIcons.forEach { ic ->
+                            Image(bitmap = ic, contentDescription = null,
+                                modifier = Modifier.padding(start = 2.dp).size(16.dp))
+                        }
                     }
                 }
             }
         }
 
         // 加速
-        SectionCard("加速") {
-            var showBoostMenu by remember { mutableStateOf(false) }
-            Box {
-                // 官方：长按「一键加速」磁贴弹出菜单（含「设置」→ OneKeyBoostSettings）；此处用长按磁贴较难统一，先用标题行小菜单入口
-                TextButton(onClick = { showBoostMenu = true }, modifier = Modifier.padding(0.dp)) { Text("一键加速 ⋮", fontSize = 12.sp, color = Color(0xFF9AA0B4)) }
-                DropdownMenu(expanded = showBoostMenu, onDismissRequest = { showBoostMenu = false }) {
-                    DropdownMenuItem(text = { Text("设置") }, onClick = { showBoostMenu = false; sub = "boostsettings" })
-                    DropdownMenuItem(text = { Text("立即清理后台") }, onClick = {
-                        showBoostMenu = false
-                        scope.launch {
-                            val n = withContext(Dispatchers.IO) { Rules.cleanBackground() }
-                            Stats.log("首页 一键加速(菜单) 清理后台 $n 个")
-                            stats = withContext(Dispatchers.IO) { readStats(ctx) }
-                            status = "一键加速：清理后台 $n 个"
-                        }
-                    })
-                }
-            }
+        Spacer(Modifier.height(26.dp))
+        FeatureSectionCard {
+            // 长按磁贴弹菜单（官方：菜单 + 创快捷方式；此处保留「设置/立即清理后台」）
+            Text("加速", fontSize = 16.sp, fontWeight = FontWeight.Medium, color = OxColors.sectionTitle)
+            Spacer(Modifier.height(14.dp))
             val items = listOf(
-                Tile("一键加速", Icons.Filled.Android, Color(0xFFCDEBD3), Color(0xFF2E7D32)),
-                Tile("后台启动", Icons.Filled.Block, Color(0xFFF7D6D6), Color(0xFFC0392B)),
-                Tile("后台运行", Icons.Filled.Autorenew, Color(0xFFCCE7E3), Color(0xFF00796B)),
-                Tile("任务清理", Icons.Filled.FormatListBulleted, Color(0xFFE7D6F5), Color(0xFF7B1FA2)),
-                Tile("智能冻结", Icons.Filled.AcUnit, Color(0xFFD6E5F7), Color(0xFF1565C0)),
-                Tile("最近打开", Icons.Filled.History, Color(0xFFF7E6C8), Color(0xFFB26A00)),
-                Tile("查看全部应用", Icons.Filled.Apps, Color(0xFFF5F0C8), Color(0xFF9E8A00))
+                Tile("一键加速", Icons.Filled.Android, Color(0xFFEDF6EE), Color(0xFF4CAF50), Color(0xFF152F16)),
+                Tile("后台启动", Icons.Filled.Block, Color(0xFFFEEFF0), Color(0xFFE57373), Color(0xFF3E1F1F)),
+                Tile("后台运行", Icons.Filled.Autorenew, Color(0xFFE7F4F3), Color(0xFF4DB6AC), Color(0xFF0C2D2D)),
+                Tile("任务清理", Icons.Filled.FormatListBulleted, Color(0xFFF5EAF7), Color(0xFFC37CCF), Color(0xFF2D1935)),
+                Tile("智能冻结", Icons.Filled.AcUnit, Color(0xFFE9F4FD), Color(0xFF64B5F6), Color(0xFF1B3142)),
+                Tile("最近打开的应用", Icons.Filled.History, Color(0xFFFEF4F6), Color(0xFFFFB74D), Color(0xFF453319)),
+                Tile("查看全部应用", Icons.Filled.Apps, Color(0xFFFDF1DA), Color(0xFFF5B23B), Color(0xFF413111))
             )
             TileGrid(items) { label ->
                 if (!Features.isEnabled(label)) {
@@ -266,21 +261,24 @@ fun HomeScreen(onTab: (Int) -> Unit) {
                     }
                     "后台启动" -> sub = "boot"
                     "任务清理" -> sub = "clean"
-                    "最近打开" -> sub = "recent"
+                    "最近打开的应用" -> sub = "recent"
                     else -> onTab(1)
                 }
             }
         }
 
         // 隐私
-        SectionCard("隐私") {
+        Spacer(Modifier.height(26.dp))
+        FeatureSectionCard {
+            Text("隐私", fontSize = 16.sp, fontWeight = FontWeight.Medium, color = OxColors.sectionTitle)
+            Spacer(Modifier.height(14.dp))
             val items = listOf(
-                Tile("隐匿", Icons.Filled.VisibilityOff, Color(0xFFEDE3F7), Color(0xFF7A4FB0)),
-                Tile("权限管理", Icons.Filled.Security, Color(0xFFE6ECEF), Color(0xFF5A6B72)),
-                Tile("应用锁", Icons.Filled.Lock, Color(0xFFE1F2E3), Color(0xFF2E7D32)),
-                Tile("卡片模糊", Icons.Filled.BlurOn, Color(0xFFFBE0EC), Color(0xFFC2185B)),
-                Tile("隐私提醒", Icons.Filled.NotificationsActive, Color(0xFFF3ECDD), Color(0xFF9A7B3F)),
-                Tile("关闭传感器", Icons.Filled.SensorsOff, Color(0xFFEDE3F7), Color(0xFF7A4FB0))
+                Tile("隐匿", Icons.Filled.VisibilityOff, Color(0xFFF5EAF7), Color(0xFFC37CCF), Color(0xFF2D1935)),
+                Tile("权限管理", Icons.Filled.Security, Color(0xFFEDF0F2), Color(0xFF7C93A0), Color(0xFF263036)),
+                Tile("应用锁", Icons.Filled.Lock, Color(0xFFEDF6EE), Color(0xFF4CAF50), Color(0xFF152F16)),
+                Tile("卡片模糊", Icons.Filled.BlurOn, Color(0xFFFEEFF0), Color(0xFFE57373), Color(0xFF3E1F1F)),
+                Tile("隐私提醒", Icons.Filled.NotificationsActive, Color(0xFFFDF1DA), Color(0xFFF5B23B), Color(0xFF413111)),
+                Tile("关闭传感器", Icons.Filled.SensorsOff, Color(0xFFF5EAF7), Color(0xFFC37CCF), Color(0xFF2D1935))
             )
             TileGrid(items) { label ->
                 if (!Features.isEnabled(label)) {
@@ -299,16 +297,19 @@ fun HomeScreen(onTab: (Int) -> Unit) {
         }
 
         // 拓展
-        SectionCard("拓展") {
+        Spacer(Modifier.height(26.dp))
+        FeatureSectionCard {
+            Text("拓展", fontSize = 16.sp, fontWeight = FontWeight.Medium, color = OxColors.sectionTitle)
+            Spacer(Modifier.height(14.dp))
             val items = listOf(
-                Tile("移花接木", Icons.Filled.SwapHoriz, Color(0xFFFBE6DA), Color(0xFFBF6A3A)),
-                Tile("情景模式", Icons.Filled.Bolt, Color(0xFFE3ECFB), Color(0xFF3F6FB0)),
-                Tile("乖巧模式", Icons.Filled.Pets, Color(0xFFE7EBEF), Color(0xFF5F6B75)),
-                Tile("唤醒锁拦截", Icons.Filled.ContentCut, Color(0xFFFBE0EA), Color(0xFFC2185B)),
-                Tile("经典双开", Icons.Filled.ContentCopy, Color(0xFFE1F2E3), Color(0xFF2E7D32)),
-                Tile("克隆双开", Icons.Filled.ContentCopy, Color(0xFFE1F2E3), Color(0xFF2E7D32)),
-                Tile("打开其他应用", Icons.Filled.OpenInNew, Color(0xFFF3ECDD), Color(0xFF9A7B3F)),
-                Tile("后台保护", Icons.Filled.VerifiedUser, Color(0xFFE1F2E3), Color(0xFF2E7D32))
+                Tile("移花接木", Icons.Filled.SwapHoriz, Color(0xFFFDF1DA), Color(0xFFF5B23B), Color(0xFF413111)),
+                Tile("情景模式", Icons.Filled.Bolt, Color(0xFFE9F4FD), Color(0xFF64B5F6), Color(0xFF1B3142)),
+                Tile("乖巧模式", Icons.Filled.Pets, Color(0xFFEDF0F2), Color(0xFF7C93A0), Color(0xFF263036)),
+                Tile("唤醒锁拦截", Icons.Filled.ContentCut, Color(0xFFFEEFF0), Color(0xFFE57373), Color(0xFF3E1F1F)),
+                Tile("经典双开", Icons.Filled.ContentCopy, Color(0xFFEDF6EE), Color(0xFF4CAF50), Color(0xFF152F16)),
+                Tile("克隆双开", Icons.Filled.ContentCopy, Color(0xFFEDF6EE), Color(0xFF4CAF50), Color(0xFF152F16)),
+                Tile("打开其他应用", Icons.Filled.OpenInNew, Color(0xFFFDF1DA), Color(0xFFF5B23B), Color(0xFF413111)),
+                Tile("后台保护", Icons.Filled.VerifiedUser, Color(0xFFEDF6EE), Color(0xFF4CAF50), Color(0xFF152F16))
             )
             TileGrid(items) { label ->
                 if (!Features.isEnabled(label)) {
@@ -330,11 +331,14 @@ fun HomeScreen(onTab: (Int) -> Unit) {
         }
 
         // 通知中心
-        SectionCard("通知中心") {
+        Spacer(Modifier.height(26.dp))
+        FeatureSectionCard {
+            Text("通知中心", fontSize = 16.sp, fontWeight = FontWeight.Medium, color = OxColors.sectionTitle)
+            Spacer(Modifier.height(14.dp))
             val items = listOf(
-                Tile("通知亮屏", Icons.Filled.Notifications, Color(0xFFE3ECFB), Color(0xFF3F6FB0)),
-                Tile("记录器", Icons.Filled.PlayCircleFilled, Color(0xFFEDE3F7), Color(0xFF7A4FB0)),
-                Tile("微信代收", Icons.Filled.Chat, Color(0xFFE1F2E3), Color(0xFF2E7D32))
+                Tile("通知亮屏", Icons.Filled.Notifications, Color(0xFFE9F4FD), Color(0xFF64B5F6), Color(0xFF1B3142)),
+                Tile("记录器", Icons.Filled.PlayCircleFilled, Color(0xFFF5EAF7), Color(0xFFC37CCF), Color(0xFF2D1935)),
+                Tile("微信代收", Icons.Filled.Chat, Color(0xFFEDF6EE), Color(0xFF4CAF50), Color(0xFF152F16))
             )
             TileGrid(items) { label ->
                 if (!Features.isEnabled(label)) {
@@ -350,8 +354,11 @@ fun HomeScreen(onTab: (Int) -> Unit) {
             }
         }
 
-        if (status.isNotBlank()) Text(status, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
-        Spacer(Modifier.height(4.dp))
+        if (status.isNotBlank()) {
+            Text(status, fontSize = 12.sp, color = OxColors.primary,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+        }
+        Spacer(Modifier.height(24.dp))
     }
 
     if (showReboot) {
@@ -417,36 +424,39 @@ fun HomeScreen(onTab: (Int) -> Unit) {
     }
 }
 
+/** 官方 FeatureGroup 卡片：横向 margin 15dp、内边距 15dp、底部 10dp。 */
 @Composable
-private fun SectionCard(title: String, content: @Composable () -> Unit) {
-    Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(title, fontSize = 18.sp, fontWeight = FontWeight.Medium)
-            content()
+private fun FeatureSectionCard(content: @Composable () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 15.dp)) {
+        OxCard {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 12.dp)) {
+                content()
+            }
         }
     }
 }
 
+/** 官方 4 列磁贴网格：每格 48dp 浅色圆 + 24dp 彩色图标 + 13sp 深色标签（最多 2 行）。 */
 @Composable
 private fun TileGrid(items: List<Tile>, onClick: (String) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         items.chunked(4).forEach { row ->
-            Row(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                 row.forEach { tile ->
                     Column(
                         modifier = Modifier.weight(1f).clickable { onClick(tile.label) },
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Box(
-                            modifier = Modifier.size(58.dp).clip(CircleShape)
-                                .background(if (tile.enabled) tile.bg else Color(0xFFEDEFF6)),
+                            modifier = Modifier.size(48.dp).clip(CircleShape).background(tile.bg),
                             contentAlignment = Alignment.Center
-                        ) { Icon(tile.icon, contentDescription = tile.label,
-                            tint = if (tile.enabled) tile.fg else Color(0xFFB6BCCB),
-                            modifier = Modifier.size(30.dp)) }
-                        Text(tile.label, fontSize = 12.sp, textAlign = TextAlign.Center,
-                            color = if (tile.enabled) Color(0xFF222222) else Color(0xFFB6BCCB),
-                            modifier = Modifier.padding(top = 8.dp), maxLines = 2)
+                        ) {
+                            Icon(tile.icon, contentDescription = tile.label,
+                                tint = tile.fg, modifier = Modifier.size(24.dp))
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text(tile.label, fontSize = 13.sp, textAlign = TextAlign.Center,
+                            color = tile.text, maxLines = 2)
                     }
                 }
                 repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
@@ -454,55 +464,57 @@ private fun TileGrid(items: List<Tile>, onClick: (String) -> Unit) {
         }
     }
 }
-private data class Tile(val label: String, val icon: ImageVector, val bg: Color, val fg: Color, val enabled: Boolean = true)
+private data class Tile(val label: String, val icon: ImageVector, val bg: Color, val fg: Color, val text: Color)
 
-// 修正 TileGrid 的类型：用 4 元组
 @Composable
 private fun Legend(color: Color, text: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(9.dp).clip(CircleShape).background(color))
-        Spacer(Modifier.size(5.dp))
-        Text(text, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+        Spacer(Modifier.size(6.dp))
+        Text(text, fontSize = 13.sp, color = OxColors.onSurface, maxLines = 1)
     }
 }
 
+/** CPU 单环：外径 82dp、线宽 14dp、轨道 primaryContainer、进度 primary（圆头，自顶顺时针）。 */
 @Composable
-private fun Ring(pct: Float, ringColor: Color, size: Dp, stroke: Dp, center: String, sub: String) {
+private fun Ring(pct: Float, cpu: Int) {
+    val size = 82.dp
+    val stroke = 14.dp
     Box(contentAlignment = Alignment.Center, modifier = Modifier.size(size)) {
         Canvas(Modifier.size(size)) {
             val sw = stroke.toPx()
             val inset = Offset(sw / 2, sw / 2)
             val sz = Size(this.size.width - sw, this.size.height - sw)
-            drawArc(Color(0xFFE9ECF7), 0f, 360f, false, style = Stroke(sw, cap = StrokeCap.Round), topLeft = inset, size = sz)
-            drawArc(ringColor, -90f, 360f * pct.coerceIn(0f, 1f), false,
+            drawArc(Color(0xFFDCE1FF), 0f, 360f, false, style = Stroke(sw, cap = StrokeCap.Round), topLeft = inset, size = sz)
+            drawArc(Color(0xFF4D5C92), -90f, 360f * pct.coerceIn(0f, 1f), false,
                 style = Stroke(sw, cap = StrokeCap.Round), topLeft = inset, size = sz)
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(center, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF3A3F66))
-            Text(sub, fontSize = 11.sp, color = Color(0xFF9AA0B4))
+            Text("CPU", fontSize = 13.sp, color = OxColors.onSurface)
+            Text("$cpu%", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = OxColors.onSurface)
         }
     }
 }
 
+/** Mem/Swap 双环：外环 82dp/线 14dp(primary)，内环 48dp/线 8dp(tertiary)，中心仅 "Mem"。 */
 @Composable
-private fun DoubleRing(mem: Float, swap: Float, box: Dp) {
+private fun DoubleRing(mem: Float, swap: Float) {
+    val box = 82.dp
     Box(contentAlignment = Alignment.Center, modifier = Modifier.size(box)) {
         Canvas(Modifier.size(box)) {
-            val sw = 12.dp.toPx(); val sw2 = 8.dp.toPx()
+            val sw = 14.dp.toPx()
+            val sw2 = 8.dp.toPx()
             val inset = Offset(sw / 2, sw / 2)
             val size1 = Size(this.size.width - sw, this.size.height - sw)
-            drawArc(Color(0xFFE9ECF7), 0f, 360f, false, style = Stroke(sw, cap = StrokeCap.Round), topLeft = inset, size = size1)
-            drawArc(Color(0xFF6B5B95), -90f, 360f * mem.coerceIn(0f, 1f), false, style = Stroke(sw, cap = StrokeCap.Round), topLeft = inset, size = size1)
-            val pad = sw + 6.dp.toPx() + sw2 / 2
+            drawArc(Color(0xFFDCE1FF), 0f, 360f, false, style = Stroke(sw, cap = StrokeCap.Round), topLeft = inset, size = size1)
+            drawArc(Color(0xFF4D5C92), -90f, 360f * mem.coerceIn(0f, 1f), false, style = Stroke(sw, cap = StrokeCap.Round), topLeft = inset, size = size1)
+            val pad = sw + 3.dp.toPx() + sw2 / 2
             val inset2 = Offset(pad, pad)
             val size2 = Size(this.size.width - 2 * pad, this.size.height - 2 * pad)
-            drawArc(Color(0xFFE9ECF7), 0f, 360f, false, style = Stroke(sw2, cap = StrokeCap.Round), topLeft = inset2, size = size2)
-            drawArc(Color(0xFFB9C0DD), -90f, 360f * swap.coerceIn(0f, 1f), false, style = Stroke(sw2, cap = StrokeCap.Round), topLeft = inset2, size = size2)
+            drawArc(Color(0xFFDCE1FF), 0f, 360f, false, style = Stroke(sw2, cap = StrokeCap.Round), topLeft = inset2, size = size2)
+            drawArc(Color(0xFF75546F), -90f, 360f * swap.coerceIn(0f, 1f), false, style = Stroke(sw2, cap = StrokeCap.Round), topLeft = inset2, size = size2)
         }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("Mem", fontSize = 11.sp, color = Color(0xFF9AA0B4))
-            Text("${(mem * 100).toInt()}%", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF3A3F66))
-        }
+        Text("Mem", fontSize = 12.sp, color = OxColors.onSurface)
     }
 }
 
@@ -513,7 +525,7 @@ private fun readStats(context: Context): HomeStats {
         val m = ActivityManager.MemoryInfo()
         am.getMemoryInfo(m)
         if (m.totalMem > 0) memPct = ((m.totalMem - m.availMem) * 100 / m.totalMem).toInt()
-        availGb = String.format("%.1f GB", m.availMem / 1024.0 / 1024.0 / 1024.0)
+        availGb = String.format("%.2f GB", m.availMem / 1024.0 / 1024.0 / 1024.0)
     } catch (_: Throwable) {}
     try {
         val mi = Shell.exec("cat /proc/meminfo")

@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
@@ -110,27 +112,27 @@ fun AppsScreen(onBack: () -> Unit = {}) {
     }
 
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(horizontal = 12.dp)) {
-            Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { if (searchMode) { searchMode = false; query = "" } else onBack() }) { Text("←", fontSize = 22.sp) }
-                if (searchMode) {
+        Column(Modifier.fillMaxSize().background(OxColors.background)) {
+            if (searchMode) {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(onClick = { searchMode = false; query = "" }) { Text("←", fontSize = 24.sp, color = OxColors.onSurface) }
                     OutlinedTextField(
                         value = query, onValueChange = { query = it },
                         placeholder = { Text("搜索应用") }, singleLine = true,
                         modifier = Modifier.weight(1f).padding(horizontal = 6.dp).focusRequester(focusRequester)
                     )
-                    TextButton(onClick = { query = "" }) { Text("✕", fontSize = 18.sp) }
-                } else {
-                    Spacer(Modifier.weight(1f))
-                    TextButton(onClick = { searchMode = true }) { Text("🔍", fontSize = 18.sp) }
+                    TextButton(onClick = { query = "" }) { Text("✕", fontSize = 18.sp, color = OxColors.onSurfaceVariant) }
                 }
-            }
-            if (!searchMode) {
-                Text("查看全部应用", fontSize = 30.sp, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp))
+            } else {
+                OxMediumTopBar(title = "查看全部应用", onBack = onBack, actions = {
+                    OxTopIconButton(Icons.Filled.Search, "搜索") { searchMode = true }
+                })
             }
 
-            Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 6.dp),
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 DropChip("▽", typeFilter, listOf("三方", "系统", "全部")) { typeFilter = it }
                 DropChip("≡", sortBy, listOf("默认", "名称", "包名")) { sortBy = it }
@@ -141,28 +143,31 @@ fun AppsScreen(onBack: () -> Unit = {}) {
                     Row(
                         Modifier.fillMaxWidth()
                             .clickable { detailPkg = a.pkg; detailLabel = a.label }
-                            .padding(horizontal = 6.dp, vertical = 12.dp),
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(Modifier.size(48.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFFEDEFF6)),
-                            contentAlignment = Alignment.Center) {
-                            val icon = remember(a.pkg) { loadAppIcon(ctx, a.pkg) }
-                            if (icon != null) Image(bitmap = icon, contentDescription = a.label, modifier = Modifier.size(40.dp))
-                            else Text(a.label.take(1), fontSize = 17.sp)
+                        val icon = remember(a.pkg) { loadAppIcon(ctx, a.pkg) }
+                        if (icon != null) {
+                            Image(bitmap = icon, contentDescription = a.label, modifier = Modifier.size(40.dp))
+                        } else {
+                            Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(OxColors.surfaceContainer),
+                                contentAlignment = Alignment.Center) {
+                                Text(a.label.take(1), fontSize = 17.sp, color = OxColors.onSurface)
+                            }
                         }
-                        Spacer(Modifier.width(16.dp))
+                        Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(a.label + if (a.system) "  [系统]" else "", fontSize = 16.sp,
+                            Text(a.label + if (a.system) "  [系统]" else "", fontSize = 16.sp, color = OxColors.onSurface,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
                             val showPkg = Prefs.getBool("app_list_show_pkg", false)
                             val showVer = Prefs.getBool("app_list_show_version", false)
-                            if (showPkg) Text(a.pkg, fontSize = 11.sp, color = Color(0xFF9AA0B4),
+                            if (showPkg) Text(a.pkg, fontSize = 12.sp, color = OxColors.onSurfaceVariant,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
                             if (showVer) {
                                 val ver = remember(a.pkg) {
                                     try { ctx.packageManager.getPackageInfo(a.pkg, 0).versionName ?: "" } catch (_: Throwable) { "" }
                                 }
-                                if (ver.isNotBlank()) Text("版本 $ver", fontSize = 11.sp, color = Color(0xFF9AA0B4))
+                                if (ver.isNotBlank()) Text("版本 $ver", fontSize = 12.sp, color = OxColors.onSurfaceVariant)
                             }
                         }
                     }
@@ -178,10 +183,10 @@ fun AppsScreen(onBack: () -> Unit = {}) {
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Box(
-                Modifier.clip(RoundedCornerShape(16.dp)).background(Color(0xFFDDE3F5))
+                Modifier.clip(RoundedCornerShape(16.dp)).background(OxColors.primaryContainer)
                     .clickable { showSets = true }
                     .padding(horizontal = 20.dp, vertical = 14.dp)
-            ) { Text("应用集", fontSize = 14.sp, color = Color(0xFF3A3F66)) }
+            ) { Text("应用集", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = OxColors.onPrimaryContainer) }
         }
     }
 }
@@ -191,9 +196,9 @@ private fun DropChip(prefix: String, current: String, options: List<String>, onP
     var open by remember { mutableStateOf(false) }
     Box {
         Box(
-            Modifier.clip(RoundedCornerShape(14.dp)).background(Color(0xFFE3E6F2))
+            Modifier.clip(RoundedCornerShape(16.dp)).background(OxColors.surfaceContainer)
                 .clickable { open = true }.padding(horizontal = 16.dp, vertical = 9.dp)
-        ) { Text("$prefix $current  ▾", fontSize = 14.sp, color = Color(0xFF3A3F66)) }
+        ) { Text("$prefix $current  ▾", fontSize = 14.sp, color = OxColors.onSurfaceVariant) }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             options.forEach { o ->
                 DropdownMenuItem(text = { Text(o) }, onClick = { onPick(o); open = false })

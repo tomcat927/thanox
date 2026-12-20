@@ -25,14 +25,14 @@ import androidx.compose.ui.unit.sp
 fun ThanoxApp() {
     var tab by remember { mutableStateOf(0) }
     BackHandler(enabled = tab != 0) { tab = 0 }
-    Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFFF2F3F7)) {
+    Surface(modifier = Modifier.fillMaxSize(), color = OxColors.background) {
         Column(Modifier.fillMaxSize()) {
-            if (tab >= 2) {
+            if (tab >= 2 && tab != 4) {
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TextButton(onClick = { tab = 0 }) { Text("←", fontSize = 22.sp) }
+                    TextButton(onClick = { tab = 0 }) { Text("←", fontSize = 22.sp, color = OxColors.onSurface) }
                 }
             }
             Box(Modifier.fillMaxWidth().weight(1f)) {

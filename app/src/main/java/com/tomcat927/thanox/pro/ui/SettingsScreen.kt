@@ -108,21 +108,20 @@ internal fun copyToClipboard(ctx: Context, text: String) {
     cm.setPrimaryClip(ClipData.newPlainText("thanox", text))
 }
 
-private val Faded = Color(0xFFB6BCCB)
-private val IconBg = Color(0xFFE3EAF6)
-private val IconTint = Color(0xFF3A5BA0)
+private val Faded: Color get() = OxColors.onSurfaceVariant
+private val IconTint: Color get() = OxColors.primary
 
 @Composable
 private fun IconBadge(icon: ImageVector) {
-    Box(Modifier.size(34.dp).clip(RoundedCornerShape(9.dp)).background(IconBg), contentAlignment = Alignment.Center) {
-        Icon(icon, contentDescription = null, tint = IconTint, modifier = Modifier.size(20.dp))
+    Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+        Icon(icon, contentDescription = null, tint = IconTint, modifier = Modifier.size(22.dp))
     }
 }
 
 @Composable
 private fun SwitchRow(title: String, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, fontSize = 15.sp, color = if (enabled) MaterialTheme.colorScheme.onSurface else Faded,
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, fontSize = 16.sp, color = if (enabled) OxColors.onSurface else Faded,
             modifier = Modifier.weight(1f))
         Switch(checked = checked, enabled = enabled, onCheckedChange = onChange)
     }
@@ -132,12 +131,12 @@ private fun SwitchRow(title: String, checked: Boolean, enabled: Boolean = true, 
 @Composable
 private fun SettingSwitch(icon: ImageVector, title: String, summary: String, checked: Boolean,
                           enabled: Boolean = true, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         IconBadge(icon)
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f).padding(end = 10.dp)) {
-            Text(title, fontSize = 16.sp, color = if (enabled) MaterialTheme.colorScheme.onSurface else Faded)
-            Text(summary, fontSize = 11.sp, color = Faded)
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(title, fontSize = 16.sp, color = if (enabled) OxColors.onSurface else Faded)
+            Text(summary, fontSize = 12.sp, color = Faded)
         }
         Switch(checked = checked, enabled = enabled, onCheckedChange = onChange)
     }
@@ -148,10 +147,10 @@ private fun SettingSwitch(icon: ImageVector, title: String, summary: String, che
 private fun DisabledRow(icon: ImageVector, title: String, summary: String = "") {
     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         IconBadge(icon)
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f).padding(end = 10.dp)) {
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text(title, fontSize = 16.sp, color = Faded)
-            if (summary.isNotBlank()) Text(summary, fontSize = 11.sp, color = Faded)
+            if (summary.isNotBlank()) Text(summary, fontSize = 12.sp, color = Faded)
         }
         Text("›", fontSize = 18.sp, color = Faded)
     }
@@ -159,8 +158,8 @@ private fun DisabledRow(icon: ImageVector, title: String, summary: String = "") 
 
 @Composable
 private fun SectionHeader(title: String) {
-    Text(title, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 4.dp, top = 16.dp, bottom = 6.dp))
+    Text(title, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = OxColors.primary,
+        modifier = Modifier.padding(start = 2.dp, top = 16.dp, bottom = 8.dp))
 }
 
 @Composable
@@ -170,12 +169,12 @@ private fun NavItem(icon: ImageVector, title: String, summary: String, onClick: 
         verticalAlignment = Alignment.CenterVertically
     ) {
         IconBadge(icon)
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 16.sp)
-            Text(summary, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f).padding(end = 8.dp)) {
+            Text(title, fontSize = 16.sp, color = OxColors.onSurface)
+            Text(summary, fontSize = 12.sp, color = OxColors.onSurfaceVariant)
         }
-        Text("›", fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("›", fontSize = 18.sp, color = OxColors.onSurfaceVariant)
     }
 }
 
@@ -296,17 +295,20 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().padding(12.dp).verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        modifier = Modifier.fillMaxSize().padding(horizontal = 15.dp).verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("设置", fontSize = 30.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            TextButton(onClick = { showGuide = true }) { Text("使用指导") }
+        Row(
+            Modifier.fillMaxWidth().padding(start = 1.dp, end = 0.dp, top = 10.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("设置", fontSize = 22.sp, color = OxColors.onSurface, modifier = Modifier.weight(1f))
+            TextButton(onClick = { showGuide = true }) { Text("使用指导", fontSize = 14.sp, color = OxColors.primary) }
         }
 
         // ===== 通用 =====
         SectionHeader("通用")
-        Card {
+        OxCard(tonal = true) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)) {
                 NavItem(Icons.Filled.Tune, "功能开关", "集中管理各项功能开关") { settingsSub = "switches" }
                 SettingSwitch(Icons.Filled.BatteryChargingFull, "尽力省电", "暂停后台启动记录、权限访问记录、隐匿记录，以尽可能节省系统资源和电量", eco) { v ->
@@ -334,17 +336,17 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text("反馈", fontSize = 16.sp)
-                        Text("复制 GitHub Issues 地址", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("复制 GitHub Issues 地址", fontSize = 11.sp, color = OxColors.onSurfaceVariant)
                     }
-                    Text("›", fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("›", fontSize = 18.sp, color = OxColors.onSurfaceVariant)
                 }
-                if (toast.isNotBlank()) Text(toast, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(bottom = 6.dp))
+                if (toast.isNotBlank()) Text(toast, fontSize = 12.sp, color = OxColors.primary, modifier = Modifier.padding(bottom = 6.dp))
             }
         }
 
         // ===== 界面 =====
         SectionHeader("界面")
-        Card {
+        OxCard(tonal = true) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)) {
                 SwitchRow("应用列表显示版本", showVer) { v ->
                     showVer = v; Prefs.putBool("app_list_show_version", v); Stats.log("界面 显示版本 -> $v")
@@ -361,9 +363,9 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text("深色模式", fontSize = 16.sp)
-                            Text(ThemeMode.label(), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(ThemeMode.label(), fontSize = 11.sp, color = OxColors.onSurfaceVariant)
                         }
-                        Text("›", fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("›", fontSize = 18.sp, color = OxColors.onSurfaceVariant)
                     }
                     DropdownMenu(expanded = darkOpen, onDismissRequest = { darkOpen = false }) {
                         listOf("system", "light", "dark").forEach { m ->
@@ -382,7 +384,7 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
 
         // ===== 开发者工具 =====
         SectionHeader("开发者工具")
-        Card {
+        OxCard(tonal = true) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)) {
                 SwitchRow("显示当前活动", showCurAct) { v ->
                     showCurAct = v
@@ -402,14 +404,14 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                     Stats.log("开发者工具 显示当前活动 -> $v")
                 }
                 Text("在屏幕顶部悬浮显示系统当前顶层 Activity（pkg/activity）。需悬浮窗权限，读取依赖 root/Shizuku。官方为 system_server 级悬浮，本版为应用悬浮窗降级。",
-                    fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 11.sp, color = OxColors.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = 8.dp))
                 Row(
                     Modifier.fillMaxWidth().clickable { showNetStats = true }.padding(vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("网络统计", fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
-                    Text("›", fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("网络统计", fontSize = 15.sp, color = OxColors.onSurface, modifier = Modifier.weight(1f))
+                    Text("›", fontSize = 18.sp, color = OxColors.onSurfaceVariant)
                 }
             }
         }
@@ -424,7 +426,7 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
             tplFlags == setOf("freeze") -> "冻结"
             else -> tplFlags.joinToString("+")
         }
-        Card {
+        OxCard(tonal = true) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)) {
                 SettingSwitch(Icons.Filled.Handyman, "启用自动配置", "为新安装的 App 自动套用所选模板配置", autoConfig) { v ->
                     autoConfig = v; Prefs.putBool(Prefs.KEY_AUTO_CONFIG, v); Stats.log("启用自动配置 -> $v")
@@ -437,18 +439,18 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text("模板设置", fontSize = 16.sp)
-                        Text("当前模板：$tplName", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("当前模板：$tplName", fontSize = 11.sp, color = OxColors.onSurfaceVariant)
                     }
-                    Text("›", fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("›", fontSize = 18.sp, color = OxColors.onSurfaceVariant)
                 }
                 Row(Modifier.fillMaxWidth().clickable { showTpl = true }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconBadge(Icons.Filled.FormatListBulleted)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text("配置模板", fontSize = 16.sp)
-                        Text("查看/切换模板（$tplName）", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("查看/切换模板（$tplName）", fontSize = 11.sp, color = OxColors.onSurfaceVariant)
                     }
-                    Text("›", fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("›", fontSize = 18.sp, color = OxColors.onSurfaceVariant)
                 }
             }
         }
@@ -465,13 +467,13 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                 title = { Text("模板设置") },
                 text = {
                     Column {
-                        Text("选择新装 App 自动套用的模板：", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("选择新装 App 自动套用的模板：", fontSize = 12.sp, color = OxColors.onSurfaceVariant)
                         presets.forEach { (nm, fl) ->
                             Row(Modifier.fillMaxWidth().clickable {
                                 tplFlags = fl; Prefs.setTemplateFlags(fl); Stats.log("模板设置 -> $nm"); showTpl = false
                             }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text(nm, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                                Text(if (tplFlags == fl) "✓" else "", fontSize = 16.sp, color = MaterialTheme.colorScheme.primary)
+                                Text(if (tplFlags == fl) "✓" else "", fontSize = 16.sp, color = OxColors.primary)
                             }
                         }
                     }
@@ -482,7 +484,7 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
 
         // ===== 本版扩展（非 Thanox 原版）=====
         SectionHeader("本版扩展（非 Thanox 原版）")
-        Card {
+        OxCard(tonal = true) {
             Column(Modifier.fillMaxWidth().padding(14.dp)) {
                 Text("执行后端：$backend", fontSize = 14.sp)
                 Spacer(Modifier.height(6.dp))
@@ -494,7 +496,7 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                 }) { Text("请求 Shizuku 授权 / 刷新") }
             }
         }
-        Card {
+        OxCard(tonal = true) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp)) {
                 NavItem(Icons.Filled.Apps, "全部应用", "浏览 / 三方·系统筛选 / 应用集") { onNavigate(1) }
                 NavItem(Icons.Filled.Bolt, "自动化", "锁屏清理 · 划卡即停 · 场景") { onNavigate(2) }
@@ -507,7 +509,7 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                 NavItem(Icons.Filled.Notifications, "通知亮屏(按应用)", "仅名单应用通知点亮屏幕") { onNavigate(7) }
             }
         }
-        Card {
+        OxCard(tonal = true) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)) {
                 if (hookCounts.isEmpty()) {
                     Text("读取中…", fontSize = 12.sp, color = Color(0xFF9AA0B4))
@@ -524,7 +526,7 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
 
         // ===== 更新 =====
         SectionHeader("更新")
-        Card {
+        OxCard(tonal = true) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("应用更新", fontSize = 15.sp)
                 SwitchRow("自动检查更新", autoChk) { v -> autoChk = v; UpdateManager.setBool(ctx, UpdateManager.KEY_AUTO, v) }
@@ -575,19 +577,19 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                     }
                 }
                 if (upProgress in 1..99) Text("下载进度：$upProgress%", fontSize = 12.sp)
-                if (upStatus.isNotBlank()) Text(upStatus, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
-                if (upInfo?.notes?.isNotBlank() == true) Text(upInfo!!.notes, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (upStatus.isNotBlank()) Text(upStatus, fontSize = 12.sp, color = OxColors.primary)
+                if (upInfo?.notes?.isNotBlank() == true) Text(upInfo!!.notes, fontSize = 12.sp, color = OxColors.onSurfaceVariant)
             }
         }
 
         // ===== 数据 / 迁移 =====
         SectionHeader("数据 / 迁移")
-        Card {
+        OxCard(tonal = true) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("导入 / 导出", fontSize = 15.sp)
                 Text(
                     "导出当前白名单/任务清理/后台启动名单 + 设置 + 场景为 JSON；或粘贴 JSON 后导入。",
-                    fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                    fontSize = 12.sp, color = OxColors.onSurfaceVariant
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val backupFile = File(ctx.filesDir, "thanox_backup.json")
@@ -621,20 +623,20 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                     value = ioText, onValueChange = { ioText = it },
                     label = { Text("JSON") }, minLines = 4, modifier = Modifier.fillMaxWidth()
                 )
-                if (msg.isNotBlank()) Text(msg, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                if (msg.isNotBlank()) Text(msg, fontSize = 12.sp, color = OxColors.primary)
             }
         }
 
         // ===== 关于 =====
         SectionHeader("关于")
-        Card {
+        OxCard(tonal = true) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)) {
                 Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                     Text("应用信息", fontSize = 16.sp)
                     Text("Thanox Pro v0.12.0 (12) · com.tomcat927.thanox.pro", fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        color = OxColors.onSurfaceVariant)
                     Text("纯 GitHub Actions 构建 · 无本地 Android 环境", fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        color = OxColors.onSurfaceVariant)
                 }
                 NavItem(Icons.Filled.Flag, "群组", "加入交流群（GitHub Discussions）") {
                     try {
@@ -674,15 +676,15 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                     exportOfficialLauncher.launch("Thanox-Backup-$ts.zip")
                 }
                 if (importMsg.isNotBlank()) Text("导入结果：$importMsg", fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(vertical = 6.dp))
-                if (toast.isNotBlank()) Text(toast, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary,
+                    color = OxColors.primary, modifier = Modifier.padding(vertical = 6.dp))
+                if (toast.isNotBlank()) Text(toast, fontSize = 12.sp, color = OxColors.primary,
                     modifier = Modifier.padding(bottom = 6.dp))
             }
         }
 
         // ===== 开发者 =====
         SectionHeader("开发者")
-        Card {
+        OxCard(tonal = true) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp)) {
                 NavItem(Icons.Filled.History, "导出日志", "导出运行日志到文件（SAF）") { exportLauncher.launch("thanox-log.txt") }
                 NavItem(Icons.Filled.Info, "显示当前活动", "读取当前前台 Activity（dumpsys）") {
@@ -757,7 +759,7 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
             text = {
                 Column {
                     Text("反馈建议请附运行日志/诊断信息以便定位问题。",
-                        fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 12.sp, color = OxColors.onSurfaceVariant,
                         modifier = Modifier.padding(bottom = 6.dp))
                     TextButton(onClick = {
                         copyToClipboard(ctx, "https://github.com/tomcat927/thanox/issues")
@@ -831,7 +833,7 @@ private fun NetStatsDialog(onClose: () -> Unit) {
                 Text("移动接收：${fmtBytes(mrx)}", fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
                 Text("移动发送：${fmtBytes(mtx)}", fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
                 Text("（自开机累计，设备级；官方为按应用实时流量跟踪的降级实现）",
-                    fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 11.sp, color = OxColors.onSurfaceVariant,
                     modifier = Modifier.padding(top = 10.dp))
             }
         },
