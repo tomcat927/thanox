@@ -75,6 +75,7 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
     var inHide by remember { mutableStateOf(false) }
     var inNotifWake by remember { mutableStateOf(false) }
     var inFreeze by remember { mutableStateOf(false) }
+    var recentExclude by remember { mutableStateOf(false) }
     var openAppSetting by remember { mutableStateOf(LaunchRules.SETTING_ALLOW) }
     var allowListCount by remember { mutableStateOf(0) }
     var showAllowList by remember { mutableStateOf(false) }
@@ -143,6 +144,7 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
             inTaskClean = Prefs.taskClean().contains(pkg)
             inBootAllow = !Rules.bootBlocked().contains(pkg)
             inFreeze = Prefs.freeze().contains(pkg)
+            recentExclude = Prefs.recentExcludes().contains(pkg)
             openAppSetting = LaunchRules.settingOf(pkg)
             allowListCount = LaunchRules.allowListOf(pkg).size
             inWatch = XposedFiles.contains("watch_apps", pkg)
@@ -461,6 +463,10 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
         }
 
         Section("管理")
+        Item("排除最近任务", "在最近任务页隐藏该应用（系统 Recents 需额外 hook）", recentExclude) { v ->
+            val s = Prefs.recentExcludes(); if (v) s.add(pkg) else s.remove(pkg); Prefs.setRecentExcludes(s)
+            recentExclude = v; Stats.log("详情 排除最近任务 $pkg -> $v"); status = "排除最近任务 -> $v"
+        }
         NavRow("活动管理", "组件级 Activity 禁用（系统 IFW，root 生效，无需 Xposed）") { mgmt = "activity" }
         NavRow("服务管理", "组件级 Service 禁用（系统 IFW，root 生效，无需 Xposed）") { mgmt = "service" }
         NavRow("广播接收器管理", "组件级 BroadcastReceiver 禁用（系统 IFW，root 生效，无需 Xposed）") { mgmt = "receiver" }

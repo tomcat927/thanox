@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tomcat927.thanox.pro.core.AppEntry
 import com.tomcat927.thanox.pro.core.AppOps
+import com.tomcat927.thanox.pro.core.Prefs
 import com.tomcat927.thanox.pro.core.Recents
 import com.tomcat927.thanox.pro.core.Stats
 import kotlinx.coroutines.Dispatchers
@@ -58,7 +59,7 @@ fun RecentAppsScreen(onBack: () -> Unit, onViewAll: () -> Unit) {
     suspend fun refresh() {
         val list = withContext(Dispatchers.IO) {
             val pm = ctx.packageManager
-            Recents.orderedPackages().mapNotNull { p ->
+            Recents.orderedPackages().filter { it !in Prefs.recentExcludes() }.mapNotNull { p ->
                 val ai: ApplicationInfo? = try { pm.getApplicationInfo(p, 0) } catch (e: Exception) { null }
                 if (ai == null) {
                     return@mapNotNull null

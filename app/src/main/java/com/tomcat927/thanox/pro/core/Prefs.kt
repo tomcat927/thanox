@@ -36,6 +36,7 @@ object Prefs {
     const val KEY_LOGGER = "logger_pkgs"            // 记录器：记录这些应用的前台活动
     const val KEY_WECHAT_LOG = "wechat_notif_log"    // 微信代收：监听到的通知记录
     const val KEY_FREEZE = "freeze_pkgs"             // 冻结名单（智能冻结列表回显）
+    const val KEY_RECENT_EXCLUDE = "recent_exclude_pkgs"  // 最近任务排除名单
     const val KEY_FREEZE_WARN_ACK = "freeze_warn_ack"  // 智能冻结：持久化警告是否已确认（首次进入提示一次）
     const val KEY_FREEZE_METHOD = "freeze_method"      // 冻结方式："suspend"(默认) / "disable"
     const val KEY_FREEZE_TIP = "freeze_tip_enabled"    // 冻结/解冻时显示提示（默认开）
@@ -116,6 +117,14 @@ object Prefs {
     /** 后台启动允许名单（可变副本）：仅记录，设备未暴露自启 op。 */
     fun bootAllow(): MutableSet<String> =
         (sp.getStringSet(KEY_BOOT_ALLOW, emptySet()) ?: emptySet()).toMutableSet()
+
+    /** 最近任务排除名单（本版用于最近任务页过滤；系统 Recents 需额外 hook）。 */
+    fun recentExcludes(): MutableSet<String> =
+        (sp.getStringSet(KEY_RECENT_EXCLUDE, emptySet()) ?: emptySet()).toMutableSet()
+
+    fun setRecentExcludes(s: Set<String>) {
+        sp.edit().putStringSet(KEY_RECENT_EXCLUDE, s.toHashSet()).apply()
+    }
 
     fun setBootAllow(s: Set<String>) {
         sp.edit().putStringSet(KEY_BOOT_ALLOW, s.toHashSet()).apply()
