@@ -398,6 +398,7 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
             scope.launch {
                 withContext(Dispatchers.IO) {
                     XposedFiles.setMembership("pkg_query_block", pkg, v)
+                }
                 pkgQueryBlock = v; Stats.log("详情 包查询拦截 $pkg -> $v"); status = "包查询拦截 -> $v"
             }
         }
@@ -476,6 +477,7 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
             scope.launch {
                 withContext(Dispatchers.IO) {
                     XposedFiles.setMembership("job_block", pkg, v)
+                }
                 jobBlock = v; Stats.log("详情 Job拦截 $pkg -> $v"); status = "Job拦截 -> $v"
             }
         }
