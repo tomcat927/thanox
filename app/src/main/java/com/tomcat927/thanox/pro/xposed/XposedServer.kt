@@ -140,6 +140,7 @@ object XposedServer {
             XposedBridge.log(t)
         }
         startPoller()
+        installBinder()
     }
 
     /** 后台线程轮询 app 的请求文件（本机 app 调用不进入 system_server，只能轮询取请求）。 */
@@ -151,11 +152,6 @@ object XposedServer {
                 while (true) {
                     try {
                         poll()
-                        val now = SystemClock.elapsedRealtime()
-                        if (now - lastAuto >= 2500) {
-                            lastAuto = now
-                            autoSnapshot()
-                        }
                     } catch (t: Throwable) {
                         XposedBridge.log(t)
                     }
@@ -167,6 +163,36 @@ object XposedServer {
             XposedBridge.log("[Thanox] XposedServer poller started")
         } catch (t: Throwable) {
             XposedBridge.log(t)
+        }
+    }
+
+    /** 在 system_server 注册 Binder 服务 thanox_xposed，app 通过 ServiceManager 直接 transact。 */
+    private fun installBinder() {
+        try {
+            val stub = object : android.os.Binder() {
+                override fun onTransact(code: Int, data: android.os.Parcel, reply: android.os.Parcel, flags: Int): Boolean {
+                    if (code == 1) {
+                        val req = try { data.readString() } catch (_: Throwable) { null } ?: ""
+                        if (req.isNotEmpty()) {
+                            val seq = req.substringBefore("|")
+                            val rest = if (req.contains("|")) req.substringAfter("|") else ""
+                            val op = rest.substringBefore("|")
+                            val arg = if (rest.contains("|")) rest.substringAfter("|") else ""
+                            trace("binder req seq=$seq op=$op")
+                            val body = runOp(op, arg)
+                            reply.writeString("$seq\n" + body)
+                            return true
+                        }
+                    }
+                    return super.onTransact(code, data, reply, flags)
+                }
+            }
+            val sm = Class.forName("android.os.ServiceManager")
+            sm.getMethod("addService", String::class.java, android.os.IBinder::class.java)
+                .invoke(null, "thanox_xposed", stub)
+            XposedBridge.log("[Thanox] XposedServer binder registered")
+        } catch (t: Throwable) {
+            XposedBridge.log("[Thanox] XposedServer binder fail: " + (t.message ?: "?"))
         }
     }
 
@@ -233,11 +259,7 @@ object XposedServer {
     private fun execute(seqStr: String, op: String, arg: String) {
         var body = ""
         try {
-            body = when (op) {
-                "proc" -> proc()
-                "ping" -> "ok"
-                else -> "ERR|unknown op $op"
-            }
+            body = runOp(op, arg)
         } catch (t: Throwable) {
             XposedBridge.log(t)
             body = "ERR|" + (t.message ?: "err")
@@ -247,6 +269,19 @@ object XposedServer {
             trace("done seq=$seqStr len=" + body.length)
         } catch (t: Throwable) {
             XposedBridge.log(t)
+        }
+    }
+
+    private fun runOp(op: String, arg: String): String {
+        return try {
+            when (op) {
+                "proc" -> proc()
+                "ping" -> "ok"
+                else -> "ERR|unknown op $op"
+            }
+        } catch (t: Throwable) {
+            XposedBridge.log(t)
+            "ERR|" + (t.message ?: "err")
         }
     }
 
