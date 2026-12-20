@@ -20,7 +20,7 @@ object TaskClean {
     /** 有通知的应用（dumpsys notification 中 pkg=）。 */
     fun notifApps(): Set<String> = try {
         Regex("pkg=([A-Za-z0-9_.]+)")
-            .findAll((Xposed.dumpsys("notification", "--noredact") ?: Shell.exec("dumpsys notification --noredact")))
+            .findAll((Xposed.dumpsys("notification", "--noredact") ?: ""))
             .map { it.groupValues[1] }.toSet()
     } catch (_: Throwable) { emptySet() }
 
@@ -29,13 +29,13 @@ object TaskClean {
         val music = Prefs.appCtx.getSystemService(android.media.AudioManager::class.java)?.isMusicActive == true
         if (!music) emptySet() else
             Regex("packages=([A-Za-z0-9_.]+)")
-                .findAll((Xposed.dumpsys("media_session") ?: Shell.exec("dumpsys media_session")))
+                .findAll((Xposed.dumpsys("media_session") ?: ""))
                 .map { it.groupValues[1] }.toSet()
     } catch (_: Throwable) { emptySet() }
 
     /** 正在提供 VPN 服务的应用：dumpsys connectivity 里 VPN 网络行的 OwnerUid / AdminUids。 */
     fun vpnApps(): Set<String> = try {
-        val out = (Xposed.dumpsys("connectivity") ?: Shell.exec("dumpsys connectivity"))
+        val out = (Xposed.dumpsys("connectivity") ?: "")
         val uids = HashSet<Int>()
         for (line in out.lineSequence()) {
             if (!line.contains("ni{VPN") && !line.contains("Transports: VPN")) continue
@@ -45,7 +45,7 @@ object TaskClean {
         }
         // uid → 包名 通过 pm list packages -U
         val map = HashMap<Int, String>()
-        val mapRaw = (Xposed.packages("uid") ?: Shell.exec("pm list packages -U"))
+        val mapRaw = (Xposed.packages("uid") ?: "")
         for (ln in mapRaw.lineSequence()) {
             val t = ln.trim().split(Regex("\\s+"))
             if (t.size >= 2) t[1].toIntOrNull()?.let { map.putIfAbsent(it, t[0]) }

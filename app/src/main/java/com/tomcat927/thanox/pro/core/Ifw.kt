@@ -73,13 +73,5 @@ object Ifw {
         val xml = sb.toString()
         val b64 = Base64.encodeToString(xml.toByteArray(), Base64.NO_WRAP)
         val r = try { Xposed.request(Prefs.appCtx, "ifw", "$pkg|" + if (any) b64 else "") } catch (_: Throwable) { null }
-        if (r != "ok") {
-            val cmd = if (any) {
-                "mkdir -p $DIR; echo $b64 | base64 -d > $DIR/$pkg.xml; chmod 644 $DIR/$pkg.xml"
-            } else {
-                "rm -f $DIR/$pkg.xml"
-            }
-            Shell.execPriv(cmd)
-        }
     }
 }

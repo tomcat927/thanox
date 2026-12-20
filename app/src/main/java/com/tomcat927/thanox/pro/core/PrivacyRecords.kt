@@ -22,38 +22,31 @@ object PrivacyRecords {
 
     /** 创建/放权记录文件，让 system_server 等进程可追加（幂等）。 */
     fun ensure() {
-        val cur = try { Xposed.request(Prefs.appCtx, "fileread", FILE_LOG) } catch (_: Throwable) { null }
-        if (cur != null) {
+        val cur = try { Xposed.request(Prefs.appCtx, "fileread", FILE_LOG) } catch (_: Throwable) { null }\r\n        if (cur != null) {
             try { Xposed.request(Prefs.appCtx, "filewrite", "$FILE_LOG|$cur") } catch (_: Throwable) { }
-            return
         }
-        Shell.exec(
-            "mkdir -p /data/system/thanox_x; touch $FILE_LOG; chmod 666 $FILE_LOG"
-        )
     }
 
     /** 尽力省电：暂停/恢复隐私伪装记录。 */
     fun setRecording(enabled: Boolean) {
         if (enabled) {
             val r = try { Xposed.request(Prefs.appCtx, "filedel", FILE_OFF) } catch (_: Throwable) { null }
-            if (r != "ok") Shell.exec("rm -f $FILE_OFF")
         } else {
             val r = try { Xposed.request(Prefs.appCtx, "filewrite", "$FILE_OFF|1") } catch (_: Throwable) { null }
-            if (r != "ok") Shell.exec("mkdir -p /data/system/thanox_x; echo 1 > $FILE_OFF; chmod 644 $FILE_OFF")
         }
     }
 
     fun isRecording(): Boolean = try {
         val s = Xposed.request(Prefs.appCtx, "fileread", FILE_OFF)
         if (s != null) s.trim().isEmpty()
-        else !Shell.exec("ls $FILE_OFF 2>/dev/null").trim().contains("cheat_log_off")
+        else true
     } catch (_: Throwable) { true }
 
     /** 读取全部记录（新→旧）。 */
     fun all(limit: Int = 500): List<Rec> {
         val out = try {
             Xposed.request(Prefs.appCtx, "fileread", FILE_LOG)
-                ?: Shell.exec("cat $FILE_LOG 2>/dev/null")
+                ?: ""
         } catch (_: Throwable) { "" }
         if (out.isBlank()) return emptyList()
         return out.lineSequence()
@@ -77,6 +70,5 @@ object PrivacyRecords {
 
     fun clear() {
         val r = try { Xposed.request(Prefs.appCtx, "filewrite", "$FILE_LOG|") } catch (_: Throwable) { null }
-        if (r != "ok") Shell.exec(": > $FILE_LOG; chmod 666 $FILE_LOG")
     }
 }

@@ -23,14 +23,13 @@ object WakeLocks {
 
     fun isEnabled(): Boolean = try {
         val out = (try { Xposed.request(Prefs.appCtx, "fileread", FILE_ENABLED) } catch (_: Throwable) { null })
-            ?: Shell.exec("cat $FILE_ENABLED 2>/dev/null").trim()
+            ?: ""
         // 文件存在以文件为准；文件缺失时回落到功能开关（首页磁贴/设置页共用同一状态）
         if (out.isNotEmpty()) out != "0" else Features.isEnabled("唤醒锁拦截")
     } catch (_: Throwable) { true }
 
     fun setEnabled(enabled: Boolean) {
         val r = try { Xposed.request(Prefs.appCtx, "filewrite", "$FILE_ENABLED|${if (enabled) "1" else "0"}") } catch (_: Throwable) { null }
-        if (r != "ok") Shell.exec("mkdir -p /data/system/thanox_x; echo ${if (enabled) "1" else "0"} > $FILE_ENABLED; chmod 644 $FILE_ENABLED")
         Features.setEnabled("唤醒锁拦截", enabled)
         Stats.log("唤醒锁拦截 总开关 -> $enabled")
     }
@@ -40,7 +39,7 @@ object WakeLocks {
     /** 名单原始行（`pkg` 或 `pkg#tag`）。 */
     fun blockLines(): List<String> = try {
         val raw = (try { Xposed.request(Prefs.appCtx, "fileread", FILE_BLOCK) } catch (_: Throwable) { null })
-            ?: Shell.exec("cat $FILE_BLOCK 2>/dev/null")
+            ?: ""
         raw.lineSequence().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("(") }.toList()
     } catch (_: Throwable) { emptyList() }
 
@@ -55,7 +54,6 @@ object WakeLocks {
             append("chmod 644 $FILE_BLOCK")
         }
         val r = try { Xposed.request(Prefs.appCtx, "filewrite", "$FILE_BLOCK|" + clean.joinToString("\n")) } catch (_: Throwable) { null }
-        if (r != "ok") Shell.exec(cmd)
     }
 
     /** 拦截/放行一条 (pkg, tag)；tag 为空表示整包。 */
@@ -87,21 +85,25 @@ object WakeLocks {
 
     /** uid → 包名（`pm list packages -U`，支持一行多 uid）。 */
     fun uidMap(): Map<Int, String> {
-        val out = Shell.exec("pm list packages -U")
+        val out = Xposed.packages("uid") ?: ""
         val map = HashMap<Int, String>()
-        val re = Regex("package:(\\S+)\\s+uid:([0-9,]+)")
-        for (m in re.findAll(out)) {
-            val pkg = m.groupValues[1]
-            for (u in m.groupValues[2].split(",")) {
-                u.trim().toIntOrNull()?.let { map.putIfAbsent(it, pkg) }
+        if (out.contains("package:")) {
+            Regex("package:(\\S+)\\s+uid:([0-9,]+)").findAll(out).forEach { m ->
+                for (u in m.groupValues[2].split(",")) u.trim().toIntOrNull()?.let { map.putIfAbsent(it, m.groupValues[1]) }
             }
+        } else {
+            for (ln in out.lineSequence()) {
+                val t = ln.trim().split(Regex("\\s+"))
+                if (t.size >= 2) t[1].toIntOrNull()?.let { map.putIfAbsent(it, t[0]) }
+            }
+        }
         }
         return map
     }
 
     /** 当前持有中的唤醒锁（`dumpsys power` 的 Wake Locks 段）。 */
     fun held(): List<Item> {
-        val out = try { (Xposed.dumpsys("power") ?: Shell.exec("dumpsys power")) } catch (_: Throwable) { "" }
+        val out = try { (Xposed.dumpsys("power") ?: "") } catch (_: Throwable) { "" }
         val items = ArrayList<Item>()
         val start = out.indexOf("Wake Locks:")
         if (start < 0) return items
@@ -127,7 +129,7 @@ object WakeLocks {
      * 行形如 `Wake lock u0a260 AudioMix: 16h 37m ...` / `Wake lock 1041 AudioMix: ...`。
      */
     fun history(limitPerApp: Int = 12): List<Item> {
-        val out = try { (Xposed.dumpsys("batterystats") ?: Shell.exec("dumpsys batterystats")) } catch (_: Throwable) { "" }
+        val out = try { (Xposed.dumpsys("batterystats") ?: "") } catch (_: Throwable) { "" }
         if (out.isBlank()) return emptyList()
         val items = ArrayList<Item>()
         var inSection = false

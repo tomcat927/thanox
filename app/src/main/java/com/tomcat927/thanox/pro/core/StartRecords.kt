@@ -26,20 +26,20 @@ object StartRecords {
     /** 尽力省电：暂停/恢复后台启动记录（对齐官方「尽力省电」摘要里的「暂停后台启动记录」）。 */
     fun setRecording(enabled: Boolean) {
         if (enabled) {
-            Shell.exec("rm -f $FILE_OFF")
+            Xposed.request(Prefs.appCtx, "filedel", FILE_OFF)
         } else {
-            Shell.exec("mkdir -p /data/system/thanox_x; echo 1 > $FILE_OFF; chmod 644 $FILE_OFF")
+            Xposed.request(Prefs.appCtx, "filewrite", "$FILE_OFF|1")
         }
     }
 
     fun isRecording(): Boolean = try {
-        val out = Shell.exec("ls $FILE_OFF 2>/dev/null").trim()
-        !out.contains("start_log_off")
+        val out = Xposed.request(Prefs.appCtx, "fileread", FILE_OFF) ?: ""
+        out.trim().isEmpty()
     } catch (_: Throwable) { true }
 
     /** 读取全部记录（新→旧）；pkg 非空时只看该应用。 */
     fun all(pkg: String? = null, limit: Int = 1000): List<Rec> {
-        val out = try { Shell.exec("cat $FILE_LOG 2>/dev/null") } catch (_: Throwable) { "" }
+        val out = try { Xposed.request(Prefs.appCtx, "fileread", FILE_LOG) ?: "" } catch (_: Throwable) { "" }
         if (out.isBlank()) return emptyList()
         return out.lineSequence()
             .map { it.trim() }
@@ -63,7 +63,7 @@ object StartRecords {
     }
 
     fun clear() {
-        Shell.exec(": > $FILE_LOG; chmod 644 $FILE_LOG")
+        Xposed.request(Prefs.appCtx, "filewrite", "$FILE_LOG|")
     }
 
     /** 按分类统计各应用启动次数（对齐官方 StartChartViewModel：允许/阻止/合并，排除 android 与 systemui）。 */
@@ -85,7 +85,7 @@ object StartRecords {
      */
     fun clearOf(keepResults: Set<String>) {
         if (keepResults.isEmpty()) { clear(); return }
-        val out = try { Shell.exec("cat $FILE_LOG 2>/dev/null") } catch (_: Throwable) { "" }
+        val out = try { Xposed.request(Prefs.appCtx, "fileread", FILE_LOG) ?: "" } catch (_: Throwable) { "" }
         val kept = out.lineSequence().map { it.trim() }
             .filter { it.isNotEmpty() && it.count { c -> c == '|' } >= 4 }
             .filter { it.split("|")[1] in keepResults }
@@ -95,6 +95,7 @@ object StartRecords {
         val b64 = android.util.Base64.encodeToString(
             text.toByteArray(Charsets.UTF_8), android.util.Base64.NO_WRAP
         )
-        Shell.exec("echo '$b64' | base64 -d > $FILE_LOG; chmod 644 $FILE_LOG")
+        val txt = try { String(android.util.Base64.decode(b64, android.util.Base64.NO_WRAP)) } catch (_: Throwable) { text }
+        Xposed.request(Prefs.appCtx, "filewrite", "$FILE_LOG|$txt")
     }
 }
