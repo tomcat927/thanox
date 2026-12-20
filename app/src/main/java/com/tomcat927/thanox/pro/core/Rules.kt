@@ -14,8 +14,7 @@ object Rules {
                 .map { it.trim().substringBefore(":") }
                 .filter { it.contains(".") }.toSet()
         }
-        return (try { Shell.exec("ps -A -o NAME") } catch (_: Throwable) { "" })
-            .lineSequence().map { it.trim().substringBefore(":") }.filter { it.contains(".") }.toSet()
+        return emptySet()
     }
 
     /** 重新确保白名单应用「允许后台」（RUN/WAKE allow + 待机 active），用于开机重放。 */
@@ -33,7 +32,7 @@ object Rules {
     /** 后台启动黑名单（/data/system/thanox_x/autostart_block，Xposed hook 读取）：名单内应用被禁止后台自启。 */
     fun bootBlocked(): MutableSet<String> {
         val raw = (try { Xposed.request(Prefs.appCtx, "fileread", "/data/system/thanox_x/autostart_block") } catch (_: Throwable) { null })
-            ?: Shell.exec("cat /data/system/thanox_x/autostart_block 2>/dev/null")
+            ?: ""
         return raw.lineSequence().map { it.trim() }
             .filter { it.isNotBlank() && !it.startsWith("(") }.toMutableSet()
     }
@@ -41,14 +40,6 @@ object Rules {
     fun setBootBlocked(pkgs: Set<String>) {
         val content = pkgs.joinToString("\n") { it.trim() }.trim()
         val r = try { Xposed.request(Prefs.appCtx, "filewrite", "/data/system/thanox_x/autostart_block|$content") } catch (_: Throwable) { null }
-        if (r != "ok") {
-            val cmd = buildString {
-                append("mkdir -p /data/system/thanox_x; : > /data/system/thanox_x/autostart_block; ")
-                for (p in pkgs) append("echo ").append(p).append(" >> /data/system/thanox_x/autostart_block; ")
-                append("chmod 644 /data/system/thanox_x/autostart_block")
-            }
-            Shell.exec(cmd)
-        }
     }
 
     /**
@@ -74,7 +65,6 @@ object Rules {
         }
         if ("bgrestrict" in flags) {
             val rb = try { Xposed.request(Prefs.appCtx, "fileappend", "/data/system/thanox_x/bg_restrict|$pkg") } catch (_: Throwable) { null }
-            if (rb != "ok") Shell.runSu("mkdir -p /data/system/thanox_x; grep -qxF '$pkg' /data/system/thanox_x/bg_restrict 2>/dev/null || echo $pkg >> /data/system/thanox_x/bg_restrict; chmod 644 /data/system/thanox_x/bg_restrict")
             done.add("后台限制")
         }
         return done.joinToString("+").ifBlank { "无动作" }
@@ -84,11 +74,7 @@ object Rules {
     fun setFileList(path: String, pkgs: Collection<String>) {
         val content = pkgs.joinToString("\n") { it.trim() }.trim()
         val r = try { Xposed.request(Prefs.appCtx, "filewrite", "$path|$content") } catch (_: Throwable) { null }
-        if (r == "ok") return
-        val sb = StringBuilder("mkdir -p /data/system/thanox_x; : > ").append(path).append("; ")
-        for (p in pkgs) sb.append("echo ").append(p).append(" >> ").append(path).append("; ")
-        sb.append("chmod 644 ").append(path)
-        Shell.exec(sb.toString())
+        return
     }
 
     /** 清理全部后台第三方应用（排除前台/自身/白名单）。 */
@@ -107,17 +93,17 @@ object Rules {
         val keepRecent = Prefs.getBool(Prefs.KEY_RUN_KEEP_RECENT, false)
         val keepAudio = Prefs.getBool(Prefs.KEY_RUN_KEEP_AUDIO, false)
         val running = runningNames()
-        val third = try { Xposed.packages("third") ?: Shell.exec("pm list packages -3") } catch (e: Throwable) { "" }
+        val third = try { Xposed.packages("third") ?: "" } catch (e: Throwable) { "" }
             .lineSequence().map { it.removePrefix("package:").trim() }.filter { it.isNotBlank() }.toSet()
-        val fgLine = try { (Xposed.dumpsys("activity", "activities") ?: Shell.exec("dumpsys activity activities")) } catch (e: Throwable) { "" }
+        val fgLine = try { (Xposed.dumpsys("activity", "activities") ?: "") } catch (e: Throwable) { "" }
         val fg = Regex("topResumedActivity[^\\n]*?([A-Za-z0-9_.]+)/").find(fgLine)?.groupValues?.get(1) ?: ""
         val notifSet: Set<String> = if (!keepNotif) emptySet() else
             Regex("pkg=([A-Za-z0-9_.]+)")
-                .findAll(try { (Xposed.dumpsys("notification", "--noredact") ?: Shell.exec("dumpsys notification --noredact")) } catch (e: Throwable) { "" })
+                .findAll(try { (Xposed.dumpsys("notification", "--noredact") ?: "") } catch (e: Throwable) { "" })
                 .map { it.groupValues[1] }.toSet()
         val recentSet: Set<String> = if (!keepRecent) emptySet() else
             Regex("realActivity=\\{([A-Za-z0-9_.]+)/")
-                .findAll(try { (Xposed.dumpsys("activity", "recents") ?: Shell.exec("dumpsys activity recents")) } catch (e: Throwable) { "" })
+                .findAll(try { (Xposed.dumpsys("activity", "recents") ?: "") } catch (e: Throwable) { "" })
                 .map { it.groupValues[1] }.toSet()
         // 不清理音频：仅当当前确有音乐播放(isMusicActive)时，保留 media_session 记录的在播应用
         val audioSet: Set<String> = if (!keepAudio) emptySet() else {
@@ -126,7 +112,7 @@ object Rules {
             } catch (_: Throwable) { false }
             if (!music) emptySet() else
                 Regex("packages=([A-Za-z0-9_.]+)")
-                    .findAll(try { (Xposed.dumpsys("media_session") ?: Shell.exec("dumpsys media_session")) } catch (e: Throwable) { "" })
+                    .findAll(try { (Xposed.dumpsys("media_session") ?: "") } catch (e: Throwable) { "" })
                     .map { it.groupValues[1] }.toSet()
         }
         var n = 0
@@ -149,9 +135,9 @@ object Rules {
     fun freezeBackground(): Int {
         val allow = try { Prefs.allow() } catch (_: Throwable) { mutableSetOf<String>() }
         val running = runningNames()
-        val third = try { Xposed.packages("third") ?: Shell.exec("pm list packages -3") } catch (e: Throwable) { "" }
+        val third = try { Xposed.packages("third") ?: "" } catch (e: Throwable) { "" }
             .lineSequence().map { it.removePrefix("package:").trim() }.filter { it.isNotBlank() }.toSet()
-        val fgLine = try { (Xposed.dumpsys("activity", "activities") ?: Shell.exec("dumpsys activity activities")) } catch (e: Throwable) { "" }
+        val fgLine = try { (Xposed.dumpsys("activity", "activities") ?: "") } catch (e: Throwable) { "" }
         val fg = Regex("topResumedActivity[^\\n]*?([A-Za-z0-9_.]+)/").find(fgLine)?.groupValues?.get(1) ?: ""
         var n = 0
         for (p in running.intersect(third)) {
