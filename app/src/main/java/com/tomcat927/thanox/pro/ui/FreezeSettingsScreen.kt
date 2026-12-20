@@ -108,8 +108,8 @@ fun FreezeSettingsScreen(onBack: () -> Unit) {
             }
             SettingsNavRow("全部临时解冻列表中的应用", "将智能冻结列表中的应用全部临时解冻", "") {
                 for (p in Prefs.freeze()) {
-                    com.tomcat927.thanox.pro.core.Shell.exec("pm unsuspend --user 0 $p")
-                    com.tomcat927.thanox.pro.core.Shell.exec("pm enable $p")
+                    AppOps.unsuspendApp(p)
+                    AppOps.enableApp(p)
                 }
                 Stats.log("智能冻结 临时解冻全部")
                 hint = "已临时解冻全部应用"

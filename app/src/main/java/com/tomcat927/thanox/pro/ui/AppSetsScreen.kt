@@ -332,12 +332,8 @@ private fun appLabel(ctx: android.content.Context, pkg: String): String {
 /** 把一组包名幂等地追加进 /data/system/thanox_x 下的某名单文件（root）。 */
 private fun applyXposedList(file: String, pkgs: Collection<String>) {
     if (pkgs.isEmpty()) return
-    val sb = StringBuilder("mkdir -p /data/system/thanox_x; touch ").append(file).append("; ")
-    for (p in pkgs) {
-        sb.append("grep -qxF '").append(p).append("' ").append(file).append(" || echo ").append(p).append(" >> ").append(file).append("; ")
-    }
-    sb.append("chmod 644 ").append(file)
-    Shell.exec(sb.toString())
+    val name = file.removePrefix("/data/system/thanox_x/")
+    for (p in pkgs) XposedFiles.add(name, p)
 }
 
 @Composable

@@ -253,7 +253,7 @@ private fun ProcDetailScreen(pkg: String, label: String, onBack: () -> Unit) {
                         ctx, pkg, g,
                         onStopProcess = { pid ->
                             scope.launch {
-                                val out = withContext(Dispatchers.IO) { runPrivileged("kill -9 $pid") }
+                                val out = withContext(Dispatchers.IO) { (Xposed.killPid(pid) ?: "ERR") }
                                 Stats.log("进程详情 停止进程 $pkg pid=$pid -> ${out.take(60)}")
                                 android.widget.Toast.makeText(ctx, "停止进程 $pid: ${out.take(40)}", android.widget.Toast.LENGTH_SHORT).show()
                                 reload()
@@ -261,7 +261,7 @@ private fun ProcDetailScreen(pkg: String, label: String, onBack: () -> Unit) {
                         },
                         onStopService = { full ->
                             scope.launch {
-                                val out = withContext(Dispatchers.IO) { runPrivileged("am stopservice -n " + full.replace("$", "\\$")) }
+                                val out = withContext(Dispatchers.IO) { (Xposed.stopService(full) ?: "ERR") }
                                 Stats.log("进程详情 停止服务 $full -> ${out.take(60)}")
                                 android.widget.Toast.makeText(ctx, "停止服务: ${out.take(40)}", android.widget.Toast.LENGTH_SHORT).show()
                                 reload()
@@ -402,60 +402,28 @@ private data class ProcGroup(val pid: Int, val name: String, val memMb: Long, va
 
 /** 读取某应用的进程与按进程归属的服务（ps + top CPU + dumpsys activity services）。 */
 private fun loadProcGroups(pkg: String): List<ProcGroup> {
-    // CPU 映射 pid -> 百分比字符串
-    val cpuMap = HashMap<Int, String>()
-    try {
-        Shell.exec("top -b -n 1 -o PID,%CPU,RES,CMDLINE").lineSequence().forEach { line ->
-            val parts = line.trim().split(Regex("\\s+"))
-            if (parts.size >= 2) {
-                val pid = parts[0].toIntOrNull()
-                if (pid != null && parts[1].matches(Regex("[0-9]+(\\.[0-9]+)?"))) cpuMap[pid] = parts[1]
-            }
-        }
-    } catch (_: Throwable) { }
-    // 进程列表（ps NAME 可能是完整进程名，如 com.tencent.mm / com.tencent.mm:push）
     val procs = ArrayList<Triple<Int, Long, String>>()
-    try {
-        Shell.exec("ps -A -o PID,RSS,NAME").lineSequence().forEach { line ->
-            val p = line.trim().split(Regex("\\s+"))
-            if (p.size >= 3) {
-                val pid = p[0].toIntOrNull()
-                val name = p[2]
-                if (pid != null && (name == pkg || name.startsWith("$pkg:"))) {
-                    procs.add(Triple(pid, (p[1].toLongOrNull() ?: 0L) / 1024, name))
-                }
-            }
-        }
-    } catch (_: Throwable) { }
-    // 每进程 oom_score_adj（用于区分 运行中/缓存中：>=900 视为缓存）
+    val cpuMap = HashMap<Int, String>()
     val oom = HashMap<Int, Int>()
-    if (procs.isNotEmpty()) {
-        try {
-            val cmd = "for p in " + procs.joinToString(" ") { it.first.toString() } +
-                    "; do echo \"\$p \$(cat /proc/\$p/oom_score_adj 2>/dev/null)\"; done"
-            for (line in Shell.exec(cmd).lineSequence()) {
-                val t = line.trim().split(" ")
-                if (t.size >= 2) {
-                    val pid = t[0].toIntOrNull(); val adj = t[1].toIntOrNull()
-                    if (pid != null && adj != null) oom[pid] = adj
-                }
-            }
-        } catch (_: Throwable) { }
-    }
-    // 每进程 PSS（对齐官方内存口径；root/shell 读 /proc/<pid>/smaps_rollup）
     val pssKb = HashMap<Int, Long>()
-    if (procs.isNotEmpty()) {
-        try {
-            val cmd = "for p in " + procs.joinToString(" ") { it.first.toString() } +
-                    "; do echo \"P \$p \$(grep '^Pss:' /proc/\$p/smaps_rollup 2>/dev/null | head -1)\"; done"
-            Regex("P (\\d+) Pss:\\s+(\\d+)").findAll(Shell.exec(cmd)).forEach { m ->
-                val pid = m.groupValues[1].toIntOrNull()
-                val kb = m.groupValues[2].toLongOrNull()
-                if (pid != null && kb != null) pssKb[pid] = kb
-            }
-        } catch (_: Throwable) { }
+    val raw = try { Xposed.request(Prefs.appCtx, "proc") } catch (_: Throwable) { null } ?: ""
+    for (line in raw.lineSequence()) {
+        if (!line.startsWith("P|")) continue
+        val t = line.split("|")
+        if (t.size < 9) continue
+        val pid = t[1].toIntOrNull() ?: continue
+        val elap = t[3].toLongOrNull() ?: 0L
+        val adj = t[4].toIntOrNull() ?: 0
+        val pss = t[5].toLongOrNull() ?: 0L
+        val ut = t[6].toLongOrNull() ?: 0L
+        val st = t[7].toLongOrNull() ?: 0L
+        val name = t[8]
+        if (name != pkg && !name.startsWith("$pkg:")) continue
+        procs.add(Triple(pid, pss / 1024, name))
+        oom[pid] = adj
+        pssKb[pid] = pss
+        cpuMap[pid] = if (elap > 0) ((ut + st) / elap).toString() else "0"
     }
-    // 服务：解析 dumpsys activity services 的每个 ServiceRecord 块，按 processName 归属
     val svcByProc = HashMap<String, MutableList<ProcSvcInfo>>()
     var comp: String? = null
     var procName: String? = null
@@ -470,12 +438,13 @@ private fun loadProcGroups(pkg: String): List<ProcGroup> {
         comp = null; procName = null; createTime = null; startRequested = false
     }
     try {
-        Shell.exec("dumpsys activity services $pkg").lineSequence().forEach { raw ->
-            val line = raw.trim()
+        val dump = Xposed.dumpsys("activity", "services", pkg) ?: ""
+        dump.lineSequence().forEach { rawLine ->
+            val line = rawLine.trim()
             when {
                 line.startsWith("* ServiceRecord{") -> {
                     flush()
-                    Regex("ServiceRecord\\{[^ ]+ \\S+ ([^/\\s}]+/[^\\s}]+)").find(line)?.let { comp = it.groupValues[1] }
+                    Regex("ServiceRecord\{[^ ]+ \S+ ([^/\s}]+/[^\s}]+)").find(line)?.let { comp = it.groupValues[1] }
                 }
                 line.startsWith("processName=") -> procName = line.removePrefix("processName=").trim()
                 line.startsWith("createTime=") -> createTime = line.removePrefix("createTime=").trim().split(" ").firstOrNull()
@@ -484,7 +453,6 @@ private fun loadProcGroups(pkg: String): List<ProcGroup> {
         }
         flush()
     } catch (_: Throwable) { }
-
     return procs.map { (pid, mem, name) ->
         val memMb = if (pssKb.containsKey(pid)) (pssKb[pid]!! / 1024) else mem
         ProcGroup(pid, name, memMb, cpuMap[pid] ?: "0", svcByProc[name] ?: emptyList(), (oom[pid] ?: 0) >= 900)
@@ -492,14 +460,6 @@ private fun loadProcGroups(pkg: String): List<ProcGroup> {
 }
 
 /** 优先 Shizuku(shell/root) 执行；遇权限类错误再回退 root su。 */
-private fun runPrivileged(cmd: String): String {
-    val a = try { Shell.exec(cmd) } catch (_: Throwable) { "" }
-    val denied = a.contains("not permitted", true) || a.contains("denied", true) ||
-            a.contains("Operation not allowed", true) || a.contains("错误(su)")
-    return if (denied) {
-        try { Shell.runSu(cmd) } catch (_: Throwable) { a }
-    } else a
-}
 
 /** 把 dumpsys createTime 负时长（如 -1d2h55m6s803ms）换算成 [H:]MM:SS。 */
 private fun fmtDur(dur: String): String {

@@ -38,6 +38,30 @@ object Xposed {
     fun pkgState(pkg: String): String? =
         try { request(Prefs.appCtx, "pkgstate", pkg) } catch (_: Throwable) { null }
 
+    fun globalGet(key: String): String? =
+        try { request(Prefs.appCtx, "globalget", key) } catch (_: Throwable) { null }
+
+    fun globalSet(key: String, value: String): String? =
+        try { request(Prefs.appCtx, "globalset", "$key|$value") } catch (_: Throwable) { null }
+
+    fun propGet(key: String): String? =
+        try { request(Prefs.appCtx, "propget", key) } catch (_: Throwable) { null }
+
+    fun propSet(key: String, value: String): String? =
+        try { request(Prefs.appCtx, "propset", "$key|$value") } catch (_: Throwable) { null }
+
+    fun reboot(): String? =
+        try { request(Prefs.appCtx, "reboot") } catch (_: Throwable) { null }
+
+    fun sysStat(kind: String): String? =
+        try { request(Prefs.appCtx, "sysstat", kind) } catch (_: Throwable) { null }
+
+    fun killPid(pid: Int): String? =
+        try { request(Prefs.appCtx, "killpid", pid.toString()) } catch (_: Throwable) { null }
+
+    fun stopService(component: String): String? =
+        try { request(Prefs.appCtx, "stopservice", component) } catch (_: Throwable) { null }
+
     fun request(ctx: Context, op: String, arg: String = ""): String? {
         next++
         val now = try { System.currentTimeMillis() } catch (_: Throwable) { 0L }

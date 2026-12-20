@@ -95,7 +95,6 @@ private fun backendLabelText(ctx: Context? = null): String {
     }
     return when {
         ShizukuManager.canExec() -> "Shizuku"
-        Shell.hasRoot() -> "Root"
         else -> "No backend"
     }
 }
@@ -257,7 +256,7 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
             if (info != null) upStatus = "发现新版本 v${info.versionCode}（当前 $vc）"
         }
         hookCounts = withContext(Dispatchers.IO) {
-            fun c(p: String) = try { Shell.runSu("grep -c . $p 2>/dev/null").trim().toIntOrNull() ?: 0 } catch (_: Throwable) { 0 }
+            fun c(p: String) = XposedFiles.lines(p.removePrefix("/data/system/thanox_x/")).size
             listOf(
                 "应用锁" to "${Prefs.applockLocal().size}",
                 "白名单(免清理)" to "${Prefs.allow().size}",
@@ -266,7 +265,7 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                 "唤醒锁拦截" to "${c("/data/system/thanox_x/wakelock_block")}",
                 "后台运行限制" to "${c("/data/system/thanox_x/bg_restrict")}",
                 "隐匿" to "${c("/data/system/thanox_x/hide_apps")}",
-                "权限记录" to (if (runCatching { Shell.runSu("cat /data/system/thanox_x/perm_notify 2>/dev/null") }.getOrDefault("").contains("*")) "开" else "关")
+                "权限记录" to (if (XposedFiles.read("perm_notify").contains("*")) "开" else "关")
             )
         }
     }
@@ -398,9 +397,7 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                     if (v) {
                         if (!android.provider.Settings.canDrawOverlays(ctx)) {
                             try {
-                                com.tomcat927.thanox.pro.core.Shell.execPriv(
-                                    "appops set ${ctx.packageName} SYSTEM_ALERT_WINDOW allow"
-                                )
+                                AppOps.setOp(ctx.packageName, "SYSTEM_ALERT_WINDOW", "allow")
                             } catch (_: Throwable) {}
                         }
                         com.tomcat927.thanox.pro.core.CurrentActivityOverlayService.start(ctx)
@@ -696,7 +693,7 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                 NavItem(Icons.Filled.Info, "显示当前活动", "读取当前前台 Activity（dumpsys）") {
                     updateScope.launch {
                         devActivity = withContext(Dispatchers.IO) {
-                            val o = Shell.exec("dumpsys activity activities")
+                            val o = Xposed.dumpsys("activity", "activities") ?: ""
                             Regex("topResumedActivity[^\\n]*").find(o)?.value ?: "未取到"
                         }
                         devShowActivity = true

@@ -373,7 +373,7 @@ fun HomeScreen(onTab: (Int) -> Unit) {
                 TextButton(onClick = {
                     showReboot = false
                     Stats.log("立即重启")
-                    scope.launch { withContext(Dispatchers.IO) { Shell.runSu("reboot") } }
+                    scope.launch { withContext(Dispatchers.IO) { Xposed.reboot() } }
                 }) { Text("确定") }
             },
             dismissButton = { TextButton(onClick = { showReboot = false }) { Text("取消") } }
@@ -416,7 +416,7 @@ fun HomeScreen(onTab: (Int) -> Unit) {
                     showNotifW = false
                     scope.launch {
                         withContext(Dispatchers.IO) {
-                            Shell.runSu("mkdir -p /data/system/thanox_x; echo ${if (on) "1" else "0"} > /data/system/thanox_x/notif_wake; chmod 644 /data/system/thanox_x/notif_wake")
+                            XposedFiles.writeLines("notif_wake", listOf(if (on) "1" else "0"))
                         }
                         status = "通知亮屏 -> ${if (on) "开" else "关"}"
                     }
@@ -531,7 +531,7 @@ private fun readStats(context: Context): HomeStats {
         availGb = String.format("%.2f GB", m.availMem / 1024.0 / 1024.0 / 1024.0)
     } catch (_: Throwable) {}
     try {
-        val mi = Shell.exec("cat /proc/meminfo")
+        val mi = Xposed.sysStat("meminfo") ?: ""
         fun kb(key: String): Long = Regex("$key:\\s+(\\d+)").find(mi)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
         val st = kb("SwapTotal"); val sf = kb("SwapFree")
         if (st > 0) { swapPct = ((st - sf) * 100 / st).toInt(); swapAvailGb = String.format("%.1f GB", sf / 1024.0 / 1024.0) }
@@ -540,7 +540,7 @@ private fun readStats(context: Context): HomeStats {
     var cpu = 0
     try {
         fun sample(): Pair<Long, Long> {
-            val l = try { Shell.exec("head -1 /proc/stat").trim() } catch (_: Throwable) { "" }
+            val l = try { (Xposed.sysStat("stat") ?: "").lineSequence().firstOrNull()?.trim() ?: "" } catch (_: Throwable) { "" }
             val p = l.trim().split(Regex("\\s+"))
             var total = 0L; var idle = 0L
             for (i in 1 until p.size) {
@@ -558,10 +558,8 @@ private fun readStats(context: Context): HomeStats {
     } catch (_: Throwable) {}
     var running = 0
     try {
-        val names = Shell.exec("ps -A -o NAME").lineSequence()
-            .map { it.trim().substringBefore(":") }.filter { it.contains(".") }.toSet()
-        val third = Shell.exec("pm list packages -3").lineSequence()
-            .map { it.removePrefix("package:").trim() }.filter { it.isNotBlank() }.toSet()
+        val names = runningNames()
+        val third = thirdPackages()
         running = names.count { it in third }
     } catch (_: Throwable) {}
     var restricted = 0
@@ -571,13 +569,23 @@ private fun readStats(context: Context): HomeStats {
 
 private fun topRunningIcons(ctx: android.content.Context): List<ImageBitmap> {
     return try {
-        val ps = Shell.exec("ps -A -o NAME").lineSequence()
-            .map { it.trim().substringBefore(":") }.filter { it.contains(".") }.toSet()
-        val third = Shell.exec("pm list packages -3").lineSequence()
-            .map { it.removePrefix("package:").trim() }.toSet()
+        val ps = runningNames()
+        val third = thirdPackages()
         ps.intersect(third).filter { it != ctx.packageName }.take(8)
             .mapNotNull { loadAppIcon(ctx, it) }
     } catch (_: Throwable) {
         emptyList()
     }
 }
+
+
+private fun runningNames(): Set<String> {
+    val raw = try { Xposed.request(Prefs.appCtx, "proc") } catch (_: Throwable) { null } ?: return emptySet()
+    return raw.lineSequence().filter { it.startsWith("P|") }
+        .mapNotNull { it.split("|").getOrNull(8) }
+        .map { it.trim().substringBefore(":") }.filter { it.contains(".") }.toSet()
+}
+
+private fun thirdPackages(): Set<String> =
+    (try { Xposed.packages("third") } catch (_: Throwable) { null })?.lineSequence()
+        ?.map { it.removePrefix("package:").trim() }?.filter { it.isNotBlank() }?.toSet() ?: emptySet()

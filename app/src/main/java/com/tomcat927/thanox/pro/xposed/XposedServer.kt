@@ -352,6 +352,14 @@ object XposedServer {
                 "standbyget" -> standbyGet(arg)
                 "launch" -> launchPkg(arg)
                 "pkgstate" -> pkgState(arg)
+                "globalget" -> globalGet(arg)
+                "globalset" -> globalSet(arg)
+                "propget" -> propGet(arg)
+                "propset" -> propSet(arg)
+                "reboot" -> rebootSys()
+                "sysstat" -> sysStat(arg)
+                "killpid" -> killPid(arg)
+                "stopservice" -> stopService(arg)
                 else -> "ERR|unknown op $op"
             }
         } catch (t: Throwable) {
@@ -854,6 +862,107 @@ object XposedServer {
         } catch (t: Throwable) {
             XposedBridge.log(t)
             "ERR|pkgstate " + (t.message ?: "?")
+        }
+    }
+
+    private fun globalGet(key: String): String {
+        val c = sysCtx() ?: return "ERR|noctx"
+        return try {
+            android.provider.Settings.Global.getString(c.contentResolver, key) ?: ""
+        } catch (t: Throwable) {
+            XposedBridge.log(t)
+            "ERR|globalget"
+        }
+    }
+
+    /** arg = key|value；value 为空串等价删除。 */
+    private fun globalSet(arg: String): String {
+        val p = arg.split("|", limit = 2)
+        val key = p.getOrElse(0) { "" }
+        val v = p.getOrElse(1) { "" }
+        if (key.isEmpty()) return "ERR|key"
+        val c = sysCtx() ?: return "ERR|noctx"
+        return try {
+            android.provider.Settings.Global.putString(c.contentResolver, key, v.ifEmpty { null })
+            "ok"
+        } catch (t: Throwable) {
+            XposedBridge.log(t)
+            "ERR|globalset"
+        }
+    }
+
+    private fun propGet(key: String): String {
+        return try {
+            val sp = Class.forName("android.os.SystemProperties")
+            sp.getMethod("get", String::class.java, String::class.java).invoke(null, key, "") as? String ?: ""
+        } catch (t: Throwable) {
+            XposedBridge.log(t)
+            "ERR|propget"
+        }
+    }
+
+    /** arg = key|value；value 为空串则置空。 */
+    private fun propSet(arg: String): String {
+        val p = arg.split("|", limit = 2)
+        val key = p.getOrElse(0) { "" }
+        val v = p.getOrElse(1) { "" }
+        if (key.isEmpty()) return "ERR|key"
+        return try {
+            val sp = Class.forName("android.os.SystemProperties")
+            sp.getMethod("set", String::class.java, String::class.java).invoke(null, key, v)
+            "ok"
+        } catch (t: Throwable) {
+            XposedBridge.log(t)
+            "ERR|propset"
+        }
+    }
+
+    private fun rebootSys(): String {
+        val c = sysCtx() ?: return "ERR|noctx"
+        return try {
+            val pm = XposedHelpers.callMethod(c, "getSystemService", android.content.Context.POWER_SERVICE)
+                ?: return "ERR|nopm"
+            XposedHelpers.callMethod(pm, "reboot", null)
+            "ok"
+        } catch (t: Throwable) {
+            XposedBridge.log(t)
+            "ERR|reboot"
+        }
+    }
+
+    /** arg = meminfo|stat；返回 /proc 对应文件文本。 */
+    private fun sysStat(kind: String): String = when (kind) {
+        "meminfo" -> readF("/proc/meminfo")
+        "stat" -> readF("/proc/stat")
+        else -> "ERR|kind"
+    }
+
+    private fun killPid(arg: String): String {
+        val pid = arg.trim().toIntOrNull() ?: return "ERR|pid"
+        return try {
+            android.os.Process.killProcess(pid)
+            "ok"
+        } catch (t: Throwable) {
+            XposedBridge.log(t)
+            "ERR|killpid"
+        }
+    }
+
+    /** arg = pkg/cls；用系统上下文 stopService。 */
+    private fun stopService(arg: String): String {
+        val i = arg.indexOf('/')
+        if (i <= 0) return "ERR|component"
+        val pkg = arg.substring(0, i)
+        val cls = arg.substring(i + 1)
+        val c = sysCtx() ?: return "ERR|noctx"
+        return try {
+            val intent = android.content.Intent()
+            intent.setClassName(pkg, cls)
+            c.stopService(intent)
+            "ok"
+        } catch (t: Throwable) {
+            XposedBridge.log(t)
+            "ERR|stopservice"
         }
     }
 

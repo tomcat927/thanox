@@ -60,12 +60,11 @@ fun PermissionScreen(onBack: () -> Unit) {
 
     suspend fun loadRecords() {
         rows = withContext(Dispatchers.IO) {
-            Shell.runSu("tail -n 200 /data/system/thanox_x/perm_log 2>/dev/null")
-                .lineSequence().map { it.trim() }.filter { it.isNotBlank() && !it.startsWith("(") }.toList().asReversed()
+            XposedFiles.read("perm_log").lineSequence().map { it.trim() }.filter { it.isNotBlank() && !it.startsWith("(") }.toList().takeLast(200).asReversed()
         }
     }
     suspend fun loadState() {
-        val v = withContext(Dispatchers.IO) { Shell.runSu("cat /data/system/thanox_x/perm_notify 2>/dev/null") }
+        val v = withContext(Dispatchers.IO) { XposedFiles.read("perm_notify") }
         recording = v.contains("*")
     }
     LaunchedEffect(Unit) { loadState(); loadRecords() }
@@ -85,7 +84,7 @@ fun PermissionScreen(onBack: () -> Unit) {
             TextButton(onClick = { scope.launch { loadRecords(); msg = "已刷新" } }) { Text("刷新", fontSize = 14.sp, color = OxColors.primary) }
             TextButton(onClick = {
                 scope.launch {
-                    withContext(Dispatchers.IO) { Shell.runSu(": > /data/system/thanox_x/perm_log; chmod 666 /data/system/thanox_x/perm_log") }
+                    withContext(Dispatchers.IO) { XposedFiles.writeLines("perm_log", emptyList()) }
                     msg = "已清空记录"
                     filterPkg = null
                     loadRecords()
@@ -105,9 +104,9 @@ fun PermissionScreen(onBack: () -> Unit) {
                         scope.launch {
                             withContext(Dispatchers.IO) {
                                 if (v) {
-                                    Shell.runSu("mkdir -p /data/system/thanox_x; touch /data/system/thanox_x/perm_log; chmod 666 /data/system/thanox_x/perm_log; printf '*' > /data/system/thanox_x/perm_notify; chmod 644 /data/system/thanox_x/perm_notify")
+                                    XposedFiles.writeLines("perm_notify", listOf("*"))
                                 } else {
-                                    Shell.runSu(": > /data/system/thanox_x/perm_notify; chmod 644 /data/system/thanox_x/perm_notify")
+                                    XposedFiles.writeLines("perm_notify", emptyList())
                                 }
                             }
                             msg = if (v) "已开启记录" else "已关闭记录"

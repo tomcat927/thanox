@@ -143,9 +143,9 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
             inFreeze = Prefs.freeze().contains(pkg)
             openAppSetting = LaunchRules.settingOf(pkg)
             allowListCount = LaunchRules.allowListOf(pkg).size
-            inWatch = try { Shell.exec("grep -qxF '$pkg' /data/system/thanox_x/watch_apps 2>/dev/null && echo 1 || echo 0").contains("1") } catch (_: Throwable) { false }
-            inHide = try { Shell.exec("grep -qxF '$pkg' /data/system/thanox_x/hide_apps 2>/dev/null && echo 1 || echo 0").contains("1") } catch (_: Throwable) { false }
-            inNotifWake = try { Shell.exec("grep -qxF '$pkg' /data/system/thanox_x/notif_wake_apps 2>/dev/null && echo 1 || echo 0").contains("1") } catch (_: Throwable) { false }
+            inWatch = XposedFiles.contains("watch_apps", pkg)
+            inHide = XposedFiles.contains("hide_apps", pkg)
+            inNotifWake = XposedFiles.contains("notif_wake_apps", pkg)
             clipBlock = AppOps.readOp(pkg, "READ_CLIPBOARD").contains("ignore")
             camBlock = AppOps.readOp(pkg, "CAMERA").contains("ignore")
             micBlock = AppOps.readOp(pkg, "RECORD_AUDIO").contains("ignore")
@@ -154,16 +154,16 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
             smsBlock = AppOps.readOp(pkg, "READ_SMS").contains("ignore")
             callLogBlock = AppOps.readOp(pkg, "READ_CALL_LOG").contains("ignore")
             callPhoneBlock = AppOps.readOp(pkg, "CALL_PHONE").contains("ignore")
-            pkgQueryBlock = try { Shell.exec("grep -qxF '$pkg' /data/system/thanox_x/pkg_query_block 2>/dev/null && echo 1 || echo 0").contains("1") } catch (_: Throwable) { false }
-            jobBlock = try { Shell.exec("grep -qxF '$pkg' /data/system/thanox_x/job_block 2>/dev/null && echo 1 || echo 0").contains("1") } catch (_: Throwable) { false }
-            deviceSpoof = try { val c = Shell.exec("settings get global thanox_device_spoof").trim(); c != "null" && c.split(',').map { it.trim() }.contains(pkg) } catch (_: Throwable) { false }
-            sensorBlock = try { val c = Shell.exec("settings get global thanox_sensor_block").trim(); c != "null" && c.split(',').map { it.trim() }.contains(pkg) } catch (_: Throwable) { false }
+            pkgQueryBlock = XposedFiles.contains("pkg_query_block", pkg)
+            jobBlock = XposedFiles.contains("job_block", pkg)
+            deviceSpoof = try { val c = (Xposed.globalGet("thanox_device_spoof") ?: "").trim(); c.split(',').map { it.trim() }.contains(pkg) } catch (_: Throwable) { false }
+            sensorBlock = try { val c = (Xposed.globalGet("thanox_sensor_block") ?: "").trim(); c.split(',').map { it.trim() }.contains(pkg) } catch (_: Throwable) { false }
             androidIdSpoof = try {
-                val c = Shell.exec("getprop thanox.androidid_spoof").trim()
+                val c = (Xposed.propGet("thanox.androidid_spoof") ?: "").trim()
                 c.isNotBlank() && c.split(',').map { it.trim() }.contains(pkg)
             } catch (_: Throwable) { false }
             serialSpoof = try {
-                val c = Shell.exec("getprop thanox.serial_spoof").trim()
+                val c = (Xposed.propGet("thanox.serial_spoof") ?: "").trim()
                 c.isNotBlank() && c.split(',').map { it.trim() }.contains(pkg)
             } catch (_: Throwable) { false }
         }
@@ -290,8 +290,7 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
         Item("隐匿", if (inHide) "已隐藏（对其他应用不可见；Xposed）" else "默认", inHide) { v ->
             scope.launch {
                 withContext(Dispatchers.IO) {
-                    if (v) Shell.exec("mkdir -p /data/system/thanox_x; touch /data/system/thanox_x/hide_apps; grep -qxF '$pkg' /data/system/thanox_x/hide_apps || echo $pkg >> /data/system/thanox_x/hide_apps; chmod 644 /data/system/thanox_x/hide_apps")
-                    else Shell.exec("touch /data/system/thanox_x/hide_apps; grep -vxF '$pkg' /data/system/thanox_x/hide_apps > /data/system/thanox_x/hide_apps.tmp 2>/dev/null; mv /data/system/thanox_x/hide_apps.tmp /data/system/thanox_x/hide_apps; chmod 644 /data/system/thanox_x/hide_apps")
+                    XposedFiles.setMembership("hide_apps", pkg, v)
                 }
                 inHide = v; Stats.log("详情 隐匿 ${pkg} -> $v"); status = "隐匿 -> $v"
             }
@@ -299,8 +298,7 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
         Item("受监视的应用", "应用使用某些权限(相机/定位/通讯录等)时发出提醒（Xposed）", inWatch) { v ->
             scope.launch {
                 withContext(Dispatchers.IO) {
-                    if (v) Shell.exec("mkdir -p /data/system/thanox_x; touch /data/system/thanox_x/watch_apps; grep -qxF '$pkg' /data/system/thanox_x/watch_apps || echo $pkg >> /data/system/thanox_x/watch_apps; chmod 644 /data/system/thanox_x/watch_apps")
-                    else Shell.exec("touch /data/system/thanox_x/watch_apps; grep -vxF '$pkg' /data/system/thanox_x/watch_apps > /data/system/thanox_x/watch_apps.tmp 2>/dev/null; mv /data/system/thanox_x/watch_apps.tmp /data/system/thanox_x/watch_apps; chmod 644 /data/system/thanox_x/watch_apps")
+                    XposedFiles.setMembership("watch_apps", pkg, v)
                 }
                 inWatch = v
                 Stats.log("详情 受监视 ${pkg} -> $v"); status = "受监视 -> $v"
@@ -309,8 +307,7 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
         Item("通知亮屏", "", inNotifWake) { v ->
             scope.launch {
                 withContext(Dispatchers.IO) {
-                    if (v) Shell.exec("mkdir -p /data/system/thanox_x; touch /data/system/thanox_x/notif_wake_apps; grep -qxF '$pkg' /data/system/thanox_x/notif_wake_apps || echo $pkg >> /data/system/thanox_x/notif_wake_apps; chmod 644 /data/system/thanox_x/notif_wake_apps")
-                    else Shell.exec("touch /data/system/thanox_x/notif_wake_apps; grep -vxF '$pkg' /data/system/thanox_x/notif_wake_apps > /data/system/thanox_x/notif_wake_apps.tmp 2>/dev/null; mv /data/system/thanox_x/notif_wake_apps.tmp /data/system/thanox_x/notif_wake_apps; chmod 644 /data/system/thanox_x/notif_wake_apps")
+                    XposedFiles.setMembership("notif_wake_apps", pkg, v)
                 }
                 inNotifWake = v; Stats.log("详情 通知亮屏 ${pkg} -> $v"); status = "通知亮屏 -> $v"
             }
@@ -399,12 +396,7 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
         Item("禁止包查询（隐藏已装应用）", "对本应用隐藏系统已装应用列表（system_server hook，需 Xposed 生效）", pkgQueryBlock) { v ->
             scope.launch {
                 withContext(Dispatchers.IO) {
-                    if (v) {
-                        Shell.exec("mkdir -p /data/system/thanox_x; touch /data/system/thanox_x/pkg_query_block; grep -qxF '$pkg' /data/system/thanox_x/pkg_query_block || echo $pkg >> /data/system/thanox_x/pkg_query_block; chmod 644 /data/system/thanox_x/pkg_query_block")
-                    } else {
-                        Shell.exec("touch /data/system/thanox_x/pkg_query_block; grep -vxF '$pkg' /data/system/thanox_x/pkg_query_block > /data/system/thanox_x/pkg_query_block.tmp 2>/dev/null; mv /data/system/thanox_x/pkg_query_block.tmp /data/system/thanox_x/pkg_query_block; chmod 644 /data/system/thanox_x/pkg_query_block")
-                    }
-                }
+                    XposedFiles.setMembership("pkg_query_block", pkg, v)
                 pkgQueryBlock = v; Stats.log("详情 包查询拦截 $pkg -> $v"); status = "包查询拦截 -> $v"
             }
         }
@@ -412,13 +404,12 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
             scope.launch {
                 withContext(Dispatchers.IO) {
                     PrivacyRecords.ensure()
-                    val cur = Shell.exec("settings get global thanox_device_spoof").trim()
+                    val cur = (Xposed.globalGet("thanox_device_spoof") ?: "").trim()
                     val s = if (cur == "null" || cur.isBlank()) linkedSetOf()
                         else cur.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toCollection(linkedSetOf())
                     if (v) s.add(pkg) else s.remove(pkg)
                     val nv = s.joinToString(",")
-                    if (nv.isBlank()) Shell.exec("settings delete global thanox_device_spoof")
-                    else Shell.exec("settings put global thanox_device_spoof $nv")
+                    Xposed.globalSet("thanox_device_spoof", nv)
                 }
                 deviceSpoof = v; Stats.log("详情 设备伪装 $pkg -> $v"); status = "设备伪装 -> $v"
             }
@@ -427,11 +418,11 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
             scope.launch {
                 withContext(Dispatchers.IO) {
                     PrivacyRecords.ensure()
-                    val cur = Shell.exec("getprop thanox.androidid_spoof").trim()
+                    val cur = (Xposed.propGet("thanox.androidid_spoof") ?: "").trim()
                     val s = cur.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toCollection(linkedSetOf())
                     if (v) s.add(pkg) else s.remove(pkg)
                     val nv = s.joinToString(",")
-                    if (nv.isBlank()) Shell.exec("setprop thanox.androidid_spoof ''") else Shell.exec("setprop thanox.androidid_spoof $nv")
+                    Xposed.propSet("thanox.androidid_spoof", nv)
                 }
                 androidIdSpoof = v; Stats.log("详情 Android ID 伪装 $pkg -> $v"); status = "Android ID 伪装 -> $v"
             }
@@ -440,11 +431,11 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
             scope.launch {
                 withContext(Dispatchers.IO) {
                     PrivacyRecords.ensure()
-                    val cur = Shell.exec("getprop thanox.serial_spoof").trim()
+                    val cur = (Xposed.propGet("thanox.serial_spoof") ?: "").trim()
                     val s = cur.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toCollection(linkedSetOf())
                     if (v) s.add(pkg) else s.remove(pkg)
                     val nv = s.joinToString(",")
-                    if (nv.isBlank()) Shell.exec("setprop thanox.serial_spoof ''") else Shell.exec("setprop thanox.serial_spoof $nv")
+                    Xposed.propSet("thanox.serial_spoof", nv)
                 }
                 serialSpoof = v; Stats.log("详情 序列号伪装 $pkg -> $v"); status = "序列号伪装 -> $v"
             }
@@ -455,13 +446,12 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
         Item("关闭传感器", "阻止该应用注册/查询传感器（需 Xposed，且模块作用域含该应用）", sensorBlock) { v ->
             scope.launch {
                 withContext(Dispatchers.IO) {
-                    val cur = Shell.exec("settings get global thanox_sensor_block").trim()
+                    val cur = (Xposed.globalGet("thanox_sensor_block") ?: "").trim()
                     val s = if (cur == "null" || cur.isBlank()) linkedSetOf()
                         else cur.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toCollection(linkedSetOf())
                     if (v) s.add(pkg) else s.remove(pkg)
                     val nv = s.joinToString(",")
-                    if (nv.isBlank()) Shell.exec("settings delete global thanox_sensor_block")
-                    else Shell.exec("settings put global thanox_sensor_block $nv")
+                    Xposed.globalSet("thanox_sensor_block", nv)
                 }
                 sensorBlock = v; Stats.log("详情 关闭传感器 $pkg -> $v"); status = "关闭传感器 -> $v"
             }
@@ -484,12 +474,7 @@ fun AppConfigScreen(pkg: String, label: String, onBack: () -> Unit) {
         Item("禁止系统 Job 调度", "阻止系统调度该应用的 JobScheduler 任务（system_server hook，需 Xposed 生效）", jobBlock) { v ->
             scope.launch {
                 withContext(Dispatchers.IO) {
-                    if (v) {
-                        Shell.exec("mkdir -p /data/system/thanox_x; touch /data/system/thanox_x/job_block; grep -qxF '$pkg' /data/system/thanox_x/job_block || echo $pkg >> /data/system/thanox_x/job_block; chmod 644 /data/system/thanox_x/job_block")
-                    } else {
-                        Shell.exec("touch /data/system/thanox_x/job_block; grep -vxF '$pkg' /data/system/thanox_x/job_block > /data/system/thanox_x/job_block.tmp 2>/dev/null; mv /data/system/thanox_x/job_block.tmp /data/system/thanox_x/job_block; chmod 644 /data/system/thanox_x/job_block")
-                    }
-                }
+                    XposedFiles.setMembership("job_block", pkg, v)
                 jobBlock = v; Stats.log("详情 Job拦截 $pkg -> $v"); status = "Job拦截 -> $v"
             }
         }
