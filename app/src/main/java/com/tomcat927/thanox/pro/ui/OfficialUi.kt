@@ -42,11 +42,14 @@ import androidx.compose.ui.unit.sp
  * 深色：primary #B6C4FF / bg #121318 / card #72555555。
  */
 object OxColors {
+    /** 由 MainActivity 在组合根节点写入当前系统/模式是否深色（避免在非 @Composable getter 中调用 @Composable API）。 */
+    var systemDark: Boolean = false
+
     val isDark: Boolean
         get() = when (ThemeMode.mode) {
             "dark" -> true
             "light" -> false
-            else -> isSystemInDarkTheme()
+            else -> systemDark
         }
 
     val background: Color get() = if (isDark) Color(0xFF121318) else Color(0xFFF5F5F5)
@@ -62,7 +65,8 @@ object OxColors {
     val error: Color get() = if (isDark) Color(0xFFFFB4AB) else Color(0xFFBA1A1A)
     val surfaceVariant: Color get() = if (isDark) Color(0xFF45464F) else Color(0xFFE2E1EC)
     val surfaceContainer: Color get() = if (isDark) Color(0xFF1E1F25) else Color(0xFFEDEEF0)
-    val cardBg: Color get() = if (isDark) Color(0x72555555) else Color(0xEAFFFFFF)
+    /** 官方 CardDefaults.cardBgColor 浅色 0xEAFFFFFF 叠在 #F5F5F5 上实测 #FEFEFE；深色 0x72555555 叠在 #121318 上约 #303133。 */
+    val cardBg: Color get() = if (isDark) Color(0xFF303133) else Color(0xFFFEFEFE)
     /** 官方 themedTextColor 浅色 = 颜色 HSV 明度 *0.27 后的深色；用于分组标题与磁贴标签。 */
     val sectionTitle: Color get() = if (isDark) Color(0xFFE3E1E9) else Color(0xFF151927)
 }
@@ -130,7 +134,7 @@ fun OxLargeTopBar(
 @Composable
 fun OxMediumTopBar(title: String, onBack: () -> Unit, actions: @Composable () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, vertical = 6.dp),
+        Modifier.fillMaxWidth().padding(start = 4.dp, top = 6.dp, end = 4.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(

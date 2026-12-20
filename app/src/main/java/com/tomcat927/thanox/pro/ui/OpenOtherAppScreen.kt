@@ -96,7 +96,7 @@ fun OpenOtherAppScreen(onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().background(OxColors.background)) {
         if (showSearch) {
             Row(
-                Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, vertical = 6.dp),
+                Modifier.fillMaxWidth().padding(start = 4.dp, top = 6.dp, end = 4.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 OxTopIconButton(Icons.Filled.Search, "搜索") {}

@@ -24,6 +24,7 @@ import com.tomcat927.thanox.pro.core.Prefs
 import com.tomcat927.thanox.pro.core.UpdateDownloadManager
 import com.tomcat927.thanox.pro.core.UpdateManager
 import com.tomcat927.thanox.pro.ui.ThanoxApp
+import com.tomcat927.thanox.pro.ui.OxColors
 import com.tomcat927.thanox.pro.ui.ThemeMode
 
 class MainActivity : ComponentActivity() {
@@ -54,6 +55,7 @@ class MainActivity : ComponentActivity() {
                 "light" -> false
                 else -> isSystemInDarkTheme()
             }
+            OxColors.systemDark = dark
             val dyn = ThemeMode.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
             val scheme = when {
                 dyn && dark -> dynamicDarkColorScheme(this@MainActivity)

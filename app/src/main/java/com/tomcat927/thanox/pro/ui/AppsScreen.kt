@@ -115,7 +115,7 @@ fun AppsScreen(onBack: () -> Unit = {}) {
         Column(Modifier.fillMaxSize().background(OxColors.background)) {
             if (searchMode) {
                 Row(
-                    Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, vertical = 6.dp),
+                    Modifier.fillMaxWidth().padding(start = 4.dp, top = 6.dp, end = 4.dp, bottom = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     TextButton(onClick = { searchMode = false; query = "" }) { Text("←", fontSize = 24.sp, color = OxColors.onSurface) }
