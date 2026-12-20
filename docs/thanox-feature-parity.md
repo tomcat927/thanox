@@ -87,6 +87,7 @@
 - 收尾：旧 `Card`（非 `OxCard`）已全部移除；`CFaded`/`SwitchDefaults.colors`/旧硬编码浅色已清理为 `OxColors`；`OxColors.onSecondaryContainer`/`tracking` 补齐；剩余 `Button` 全换 `TextButton`(primary/error)；深色模式真机取证（`dark_home3.png`/`dark_scene.png`/`dark_dialog.png`）：首页环/图例走 `OxColors`、磁贴标签深色改用 `onSurface`、chip 选中用 `onPrimary`、弹窗`OutlinedTextField`/chip 随 ColorScheme 深色正常。
 - 其它页面基础配色统一改走 `OxColors`（原 `MaterialTheme.colorScheme.*` 及旧硬编码浅色已替换）。
 - 性能：`ProcManage.load` 每 pid 外部 `cat`/`grep` 循环改为单 shell 内建 `read/while`（红米 ~830 进程实测 16.9s+18.7s → 0.01s+0.22s），真机 `perf_running.png` 3s 内加载完。
+- 执行后端 / Xposed：2026-12-20 用 mobile-mcp 重新启用 LSPosed 模块（`com.tomcat927.thanox.pro`，`enabled=1`，scope=`system`+自身），重启验证日志 `[Thanox] hook loaded in android (pid=1788)` 及 sensor/serial hook 活动 → 通知亮屏/自启/唤醒锁/权限提醒/隐匿/应用锁/后台限制等 hook 重新激活；进程列表等读取型数据仍走 Shizuku/root shell，后续迁 system_server hook。
 
 ## 复刻范围对齐清单（可验证口径，2026-12-12）
 | 项 | 官方形态 | 本版状态 | 依据 |

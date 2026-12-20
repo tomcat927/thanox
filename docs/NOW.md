@@ -15,15 +15,13 @@ Last updated: 2026-12-20
 当前状态：**进行中**；工作区干净；无功能性阻塞。
 
 ## 最近完成（2026-12-20）
+- **Xposed 模块已启用（移动端 mobile-mcp 操作）**：LSPosed 管理器（`org.lsposed.manager`）→ 模块 → Thanox（`com.tomcat927.thanox.pro`）→ 启用模块；作用域勾选「系统框架 system」。重启后实测 `modules_config.db`：id 7445 `enabled=1`，scope=`system`+`com.tomcat927.thanox.pro`；LSPosed 日志 `[Thanox] hook loaded in android (pid=1788)`（system_server uid1000）并有 `[Thanox] sensor/serial call` 活动，开机稳定无 bootloop。执行后端已具备 system_server hook 能力；后续逐步把 shell 采集/动作迁到 hook（先迁 ProcManage 数据层）。注意：上次重装 APK 后出现过 `enabled=0`/scope 空，装新包后需复查并重启用。
 - `863ab95`：**进程管理加载提速**——`ProcManage.load` 原每 pid 外部 `cat`/`grep` 循环（红米 ~830 进程实测 16.9s+18.7s）改单 shell 内建 `read/while`（0.01s+0.22s），真机 `perf_running.png` 加载秒开。LSPosed 模块仍 enabled=0（id7445）→ 执行后端仍 Shizuku/root，后续迁 system_server hook。
 - `687fc23`~`f3920d3`：**UI 视觉/交互对齐官方 + 深色模式收尾**——`OfficialUi.kt` 官方浅/深色板与 `oxLight/oxDarkColorScheme` 接入 `MainActivity`；全页统一 `OxColors.background`+`OxMediumTopBar`+`OxCard`；旧 `Card`/硬编码浅色/`Button` 清退，首页环/图例/磁贴与 chip 深色可读；CI `50569648705`/`50570192858` success；bd6e7d6b 深色/弹窗取证 `dark_home3/dark_scene/dark_dialog/light_home_final.png`。
 - `6050ba5`~`95b8699`：**打开其他应用全套对齐官方**——四态（允许/询问/拒绝/部分允许，`launch_other_app_options_*` 文案+图标色）、总开关 `openapp_enabled`（hook 关闭态不介入）、批量「全部允许/询问/拒绝」；`AllowListActivity`/`LaunchOtherAppRuleActivity` 对齐官方顶栏/行/弹窗（详见 progress-log）。真机取证（bd6e7d6b，`al16~al32.png`）：开关落盘 1/删、四态弹窗落盘 0/1/-1/2、部分允许→允许列表增/整行删/空、批量 217 包询问/拒绝/清零、规则页指南+显示+删除；测试文件已删、恢复 1/0、总开关关。
 - `ad02706`：规则页对齐官方（详见 progress-log）。
 - `7a57f98`：**隐私记录页**对齐 `CheatRecordViewerActivity`——`PrivacyRecords.kt`(cheat_log 读写/666/`setRecording`→`cheat_log_off`)、`CheatRecordsScreen.kt`(徽标/伪值/相对时间/清空)、伪装 hook 写日志、详情两伪装开关；取证 `pr9~pr15.png`。
-- `601efa0`+`16cae1b`：**启动记录图表页**对齐 `ComposeStartChartActivity`——环形图/图例/按分类清空(`clearOf`)/最多 24 段；取证 `sc13~sc18.png`。
-- `b699fc6`：**任务清理设置页**对齐 `CleanTaskRemovalSettingsActivity`——三开关+notif/audio/vpn 检测，`CleanupService` 按 `TaskClean.skipped()` 跳过。
-- `e708374`：**自启详细记录页**对齐 `DetailedStartRecordsActivity`——`StartRecords.kt/Screen`(双 chip/详情弹窗/清空/目标过滤)、`ProcStartObserver` 落盘 `start_log`；取证 `sr5~13.png`。
-- `9cd0fcd`：`WakeLockScreen` 对齐 `WakeLockBlockerScreen`——总开关+应用集+只看持有中+按应用展开 tag；取证（ad0061c）`wl_scr5~8.png`。
+- `601efa0`/`16cae1b`/`b699fc6`/`e708374`/`9cd0fcd`：启动图表页、任务清理设置页、自启详细记录页、唤醒锁拦截页对齐官方（详见 progress-log）。
 
 ## 更早完成（2026-12-19，细节见 progress-log）
 `PermissionScreen` 时间线/筛选/清空(`8e93e27`)；应用详情 4 个 AppOps 开关(`ad93920`)；通知记录统计行可点(`2ecdec4`)；设置反馈弹窗(`61ecec8`)；详情 ⋮ 信息/卸载(`8a32bff`)。
@@ -32,13 +30,14 @@ Last updated: 2026-12-20
 - 无代码半成品；已提交功能均红米验证并还原设备。
 - **native `sensorservice` 拦截**：纯 Java LSPosed 不可行（需 Zygisk/native hook），存档 `docs/sensorservice-feasibility.md`；不要做深 hook（防 bootloop）。
 - **情景 DSL**：固定事件枚举 + 自研表达式子集（`core/SceneFacts.kt`），非官方 JS 引擎；parity 🟡。
-- **红米 LSPosed 模块状态**：重装后 `mid=7445 enabled=0`、scope 为空 → hook 类功能默认未激活；未获授权不要改启用/作用域。
+- **红米 LSPosed 模块状态**：已启用（id 7445 `enabled=1`，scope=`system`+`com.tomcat927.thanox.pro`，2026-12-20 重启后 `[Thanox] hook loaded in android`）；更改启用/作用域后须重启并核对日志与启动稳定。
 - **微信代收/卡片模糊**：用户确认无需复刻；移花接木/乖巧/DOL/应用稳定性维护按「需 Xposed」禁用标注。
 
 ## 下一步（按顺序）
-1. 继续 UI 对齐：清理 ui 各文件未使用的旧 import（Card/CardDefaults/MaterialTheme）；对照 `docs/thanox-feature-parity.md` 未对齐/🟡 项继续功能复刻（候选：`CheatFieldSettingsActivity`、`BuildPropActivity` 等）→ 改代码 + push → CI → 真机取证 → 更新文档/parity。
-2. 改动前先 `grep`/读现有文件，避免同名覆盖（教训：曾误覆盖 `LogsScreen.kt`）。
-3. 文档更新后 `git add <仅本任务路径>` → `git diff --cached --check` → commit → push（`git ls-remote origin refs/heads/main` 与本地 HEAD 一致）。
+1. 后端迁移：把 Shizuku/root shell 的采数据与动作逐项迁到 Xposed system_server hook（先进程列表/内存/CPU，对齐官方快路径）；设置页「执行后端」显示 Xposed 状态。
+2. 继续 UI 对齐：清理 ui 各文件未使用的旧 import（Card/CardDefaults/MaterialTheme）；对照 `docs/thanox-feature-parity.md` 未对齐/🟡 项继续功能复刻（候选：`CheatFieldSettingsActivity`、`BuildPropActivity` 等）→ 改代码 + push → CI → 真机取证 → 更新文档/parity。
+3. 改动前先 `grep`/读现有文件，避免同名覆盖（教训：曾误覆盖 `LogsScreen.kt`）。
+4. 文档更新后 `git add <仅本任务路径>` → `git diff --cached --check` → commit → push（`git ls-remote origin refs/heads/main` 与本地 HEAD 一致）。
 
 ## 关键决策 / 约定
 - 只做真功能；做不到的在 UI 明确「需 Xposed/不支持」并禁用，不做假开关。

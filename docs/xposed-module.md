@@ -34,11 +34,20 @@ github.tornaco.android.thanos.pro | enabled=1  ← 官方 Thanox
 ```
 说明 APK 是有效 LSPosed 模块。
 
-## 启用步骤（设备端，用户操作）
-1. 打开 LSPosed 管理器 → 模块 → 勾选「Thanox」(com.tomcat927.thanox.pro)
-2. 作用域：先只勾「Thanox」自身验证加载；要做系统级拦截再勾「系统框架(android)」
-3. 重启手机
-4. 验证：`adb logcat -d | grep -i '\[Thanox\]'` 或看 `/data/adb/lspd/log/modules_*.log`
+## 启用步骤（设备端，2026-12-20 已由 mobile-mcp 完成）
+1. 用 mobile-mcp `mobile_launch_app` 打开 LSPosed 管理器（`org.lsposed.manager`）→ 模块 tab → 滚动/搜索到「Thanox」（`com.tomcat927.thanox.pro`，描述「Thanox 个人版 Hook 模块（LSPosed）」）
+2. 点开详情 → 打开「启用模块」开关（首次会弹 Magisk su 授权）
+3. 作用域列表勾选「系统框架 system」（自身 `com.tomcat927.thanox.pro` 已在列）
+4. 重启手机（`adb -s bd6e7d6b reboot`，等 `sys.boot_completed=1`）
+5. 验证：`su -c 'grep -i thanox /data/adb/lspd/log/modules_*.log'` 或 `/data/adb/lspd/config/modules_config.db` 的 `modules`/`scope` 表
+
+## 2026-12-20 重新启用记录（mobile-mcp）
+- 起因：重装 APK 后模块回到 `enabled=0`、scope 空，执行后端仍走 Shizuku/root。
+- 用 mobile-mcp 在 LSPosed 管理器启用模块并勾选「系统框架 system」，重启后核验：
+  - `modules`：`(7445, 'com.tomcat927.thanox.pro', ..., 1)`
+  - `scope`：`(7445, 'system', 0)`、`(7445, 'com.tomcat927.thanox.pro', 0)`
+  - 日志：`[Thanox] hook loaded in android (pid=1788)`（system_server uid=1000），随后有 `[Thanox] sensor call` / `serial call` 活动；开机稳定，uptime 正常。
+- 后续：把 app 侧 `Shell.exec` 的采数据/动作逐项迁到 system_server hook，先迁进程管理（ProcManage）数据层；重装 APK 后每次复查 enabled/scope。
 
 ## 后续路线（逐功能移植，参考官方 patchx 结构）
 - 自启拦截：hook `ActivityThread` / `Instrumentation` 或 `ActivityManagerService` 的启动路径（system_server 侧）
