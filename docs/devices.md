@@ -1,0 +1,54 @@
+# 设备登记与测试基准（Thanox 个人版）
+
+Last updated: 2026-12-20
+
+## 主测试机（核心结论以此为准）
+
+- 名称：**OnePlus Ace 3 Pro**
+- 型号/代号：`PJX110` / `OP5D06L1`（Android 16，SDK 36）
+- adb 序列号：`2ef961c6`
+- 分辨率/密度：1264x2780（uiautomator 坐标即屏幕像素）
+- Root：**APatch**（`su -v` → `11224:APatch`；`su -c id` → `uid=0 context=u:r:magisk:s0`）
+- Xposed：**Vector v2.2（3080-88f8e1fa-JingMatrix-Vector）**，Zygisk 版；模块目录 `/data/adb/modules/zygisk_vector`，框架数据/日志 `/data/adb/lspd`
+- Thanox 模块：`com.tomcat927.thanox.pro`，Vector DB `/data/adb/lspd/config/modules_config.db` 中 `mid=931`，`enabled=1`；scope=`system`、`com.android.phone`、`com.android.providers.settings`
+- 安装包路径：`/data/app/~~0p6o2FDNq1Kt1HYsugv4Vg==/com.tomcat927.thanox.pro-My0jzj_JimKZLBqdZU8cGA==/base.apk`
+- 当前版本：`0.12.0 (12)`，targetSdk 35；最后一次安装 2026-12-20 23:23
+- 默认屏幕旋转：`user_rotation=0`、`accelerometer_rotation=0`（竖屏；不要按红米规则强制改 1）
+
+### 2026-12-20 日用手测（v0.12.0）
+
+- 进程管理：`proc count=972`，页面「运行中 - 23」，显示微信/支付宝/SystemUI 等进程数、内存、CPU；来自 Xposed `proc` op。
+- 精细自启/通知亮屏历史日志正常（VectorLegacyBridge）：`blocked autostart: ...`、`notif -> wake screen`。
+- **锁屏延时清理（核心需求）已验证**：
+  - 设置：后台守护服务开启、锁屏延时清理开启、延时 3 分钟、划卡即停开启（白名单模型）。
+  - 测试：启动 `com.camel.corp.universalcopy`（pid 6021），回桌面并 `input keyevent 26` 息屏；等待 ~200s 后：
+    - `ps -A | grep universalcopy` → **none**（后台进程被清理）
+    - Stats：`锁屏 3 分] 已清理 18 个后台应用（白名单保留）`
+    - 白名单保留：`com.tencent.mm`、`app.revanced.android.gms` 仍在运行
+    - `dumpsys activity services com.tomcat927.thanox.pro` → `CleanupService` 仍 active
+    - `logcat -b crash` 无 Thanox 崩溃
+  - 结论：**可满足“息屏后自动清理无用后台应用省电”的日用需求**；需把要保活的应用加入「后台运行」白名单（默认白名单仅微信与 revanced GMS）。
+- 尚未逐项回归：一键加速手动流程、系统 Recents 排除、场景脚本/JSON、IFW/组件管理、应用锁等。
+
+## 副测试机（历史证据）
+
+- Redmi Note 12 Turbo（marble，`23049RAD8C`），adb `bd6e7d6b`，Android 13，Magisk+LSPosed（模块 id 7445）。
+  - 2026-12-20 前的 Xposed binder、进程管理、Recent、精细自启、Provider/场景等真机证据均来自此机；结论需在 OnePlus 上复测后才作为当前结论。
+- Redmi Note 12 Turbo（marble，`23049RAD8C`），adb `f182a69b`，Android 14（备用，未纳入本轮）。
+
+## 常用命令
+
+```powershell
+adb devices -l
+adb -s 2ef961c6 shell "getprop ro.product.model; getprop ro.serialno; getprop ro.build.version.release"
+adb -s 2ef961c6 shell "su -c id"
+adb -s 2ef961c6 install -r <app-debug.apk>
+adb -s 2ef961c6 shell "am start -n com.tomcat927.thanox.pro/.MainActivity"
+adb -s 2ef961c6 shell "su -c 'grep -E \"Thanox|tomcat927\" /data/adb/lspd/log/modules_*.log | tail -20'"
+```
+
+## 已知限制/注意
+
+- Vector 的模块 scope 不含 `com.tomcat927.thanox.pro` 自身时，app 进程仍会加载 HookEntry（Vector 行为），但若要按应用 hook（如关闭传感器），需把目标应用加入 scope 并重启。
+- 重装 APK 后仍需核对 Vector DB 的 `enabled/scope` 与实际 hook 日志。
+- 收尾：清空测试规则/日志文件、`git status --short` 空、远端 SHA 与 HEAD 一致。
