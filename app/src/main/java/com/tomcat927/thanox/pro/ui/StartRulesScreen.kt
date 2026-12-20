@@ -37,7 +37,7 @@ fun StartRulesScreen(onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().background(OxColors.background)) {
         OxMediumTopBar(title = "精细自启规则", onBack = onBack, actions = {})
         Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(14.dp)) {
-            Text("按目标包 + intent action / 调用方包名拦截显式广播与服务启动（需 Xposed；仅显式组件生效）。",
+            Text("按目标包 + intent action / 调用方包名拦截显式广播与服务启动；目标包名填 * 可匹配隐式广播（需 Xposed）。",
                 fontSize = 13.sp, color = OxColors.onSurfaceVariant)
             Spacer(Modifier.height(12.dp))
 

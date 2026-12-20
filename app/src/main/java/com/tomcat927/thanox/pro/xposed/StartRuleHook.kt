@@ -57,15 +57,16 @@ object StartRuleHook {
                     val mn = param.method?.name ?: return
                     if (!mn.startsWith("broadcastIntent") && mn != "startService") return
                     val intent = param.args.filterIsInstance<android.content.Intent>().firstOrNull() ?: return
-                    val pkg = intent.component?.packageName ?: intent.`package` ?: return
+                    val explicitPkg = intent.component?.packageName ?: intent.`package`
+                    val pkg = explicitPkg ?: "*"
                     refresh()
                     if (actions.isEmpty() && callers.isEmpty()) return
                     val action = intent.action ?: ""
                     var why = ""
-                    if (actions.any { it.first == pkg && (it.second == "*" || it.second == action) }) why = "action"
+                    if (actions.any { (it.first == pkg || it.first == "*") && (it.second == "*" || it.second == action) }) why = "action"
                     if (why.isEmpty() && callers.isNotEmpty()) {
                         val caller0 = callerPkgs(cl).firstOrNull { it != pkg } ?: ""
-                        if (callers.any { it.first == pkg && it.second == caller0 }) why = "caller"
+                        if (callers.any { (it.first == pkg || it.first == "*") && it.second == caller0 }) why = "caller"
                     }
                     if (why.isEmpty()) return
                     val kind = if (mn.startsWith("broadcast")) "broadcast" else "service"
