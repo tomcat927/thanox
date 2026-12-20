@@ -203,9 +203,9 @@ fun OxLargeTopBar(
         }
         Text(
             title,
-            fontSize = 26.sp,
+            fontSize = 30.sp,
             color = OxColors.onSurface,
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 8.dp)
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp)
         )
     }
 }

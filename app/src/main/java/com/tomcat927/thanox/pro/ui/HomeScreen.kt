@@ -164,26 +164,26 @@ fun HomeScreen(onTab: (Int) -> Unit) {
             onAction = { showReboot = true },
             actionIcon = Icons.Filled.Refresh
         )
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(34.dp))
 
         // 状态卡：CPU 环 + Mem/Swap 双环 + 图例（对齐官方 NavCpuMemCard 截图）
         Column(Modifier.fillMaxWidth().padding(horizontal = 15.dp)) {
             OxCard(onClick = { sub = "running" }) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 10.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Ring(stats.cpu / 100f, stats.cpu)
                     Spacer(Modifier.weight(1f))
                     DoubleRing(stats.memPct / 100f, stats.swapPct / 100f)
                     Spacer(Modifier.weight(1f))
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Column {
                         Legend(Color(0xFF4D5C92), "Mem ${stats.memPct}%")
-                        Text("(可用 ${stats.availGb})", fontSize = 12.sp, color = OxColors.onSurfaceVariant,
+                        Text("(可用 ${stats.availGb})", fontSize = 11.sp, color = OxColors.onSurfaceVariant,
                             maxLines = 1, modifier = Modifier.padding(start = 15.dp))
-                        Spacer(Modifier.height(4.dp))
+                        Spacer(Modifier.height(2.dp))
                         Legend(Color(0xFF75546F), "Swap ${stats.swapPct}%")
-                        Text("(可用 ${stats.swapAvailGb})", fontSize = 12.sp, color = OxColors.onSurfaceVariant,
+                        Text("(可用 ${stats.swapAvailGb})", fontSize = 11.sp, color = OxColors.onSurfaceVariant,
                             maxLines = 1, modifier = Modifier.padding(start = 15.dp))
                     }
                 }
@@ -427,22 +427,22 @@ fun HomeScreen(onTab: (Int) -> Unit) {
     }
 }
 
-/** 官方 FeatureGroup 卡片：横向 margin 15dp、内边距 15dp、底部 10dp。 */
+/** 官方 FeatureGroup 卡片：横向 margin 15dp、FeatureGrid 内边距 8dp。 */
 @Composable
 private fun FeatureSectionCard(content: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 15.dp)) {
         OxCard {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 12.dp)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp)) {
                 content()
             }
         }
     }
 }
 
-/** 官方 4 列磁贴网格：每格 48dp 浅色圆 + 24dp 彩色图标 + 13sp 深色标签（最多 2 行）。 */
+/** 官方 4 列磁贴网格：每格 52dp 浅色圆 + 26dp 彩色图标 + 12sp 深色标签（最多 2 行）。 */
 @Composable
 private fun TileGrid(items: List<Tile>, onClick: (String) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         items.chunked(4).forEach { row ->
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                 row.forEach { tile ->
@@ -451,14 +451,14 @@ private fun TileGrid(items: List<Tile>, onClick: (String) -> Unit) {
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Box(
-                            modifier = Modifier.size(48.dp).clip(CircleShape).background(tile.bg),
+                            modifier = Modifier.size(52.dp).clip(CircleShape).background(tile.bg),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(tile.icon, contentDescription = tile.label,
-                                tint = tile.fg, modifier = Modifier.size(24.dp))
+                                tint = tile.fg, modifier = Modifier.size(26.dp))
                         }
-                        Spacer(Modifier.height(8.dp))
-                        Text(tile.label, fontSize = 13.sp, textAlign = TextAlign.Center,
+                        Spacer(Modifier.height(6.dp))
+                        Text(tile.label, fontSize = 12.sp, textAlign = TextAlign.Center,
                             color = tile.text, maxLines = 2)
                     }
                 }
@@ -474,7 +474,7 @@ private fun Legend(color: Color, text: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(9.dp).clip(CircleShape).background(color))
         Spacer(Modifier.size(6.dp))
-        Text(text, fontSize = 13.sp, color = OxColors.onSurface, maxLines = 1)
+        Text(text, fontSize = 12.sp, color = OxColors.onSurface, maxLines = 1)
     }
 }
 
