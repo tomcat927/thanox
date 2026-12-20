@@ -31,6 +31,7 @@ class HookEntry : IXposedHookLoadPackage {
                 JobBlockHook.install(lpparam.classLoader)
                 SerialSpoofHook.install(lpparam.classLoader)
                 XposedServer.install(lpparam.classLoader)
+                StartRuleHook.install(lpparam.classLoader)
             } else if (lpparam.packageName == "com.android.phone") {
                 DeviceSpoofHook.install(lpparam.classLoader)
             } else if (lpparam.packageName == "com.android.providers.settings") {
