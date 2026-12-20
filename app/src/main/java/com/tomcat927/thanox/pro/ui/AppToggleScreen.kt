@@ -94,10 +94,15 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
     var recordPkg by remember { mutableStateOf<String?>(null) }
     var showCleanSettings by remember { mutableStateOf(false) }
     var showChart by remember { mutableStateOf(false) }
+    var showStartRules by remember { mutableStateOf(false) }
     var typeFilter by remember { mutableStateOf(if (mode == "protect") "全部" else "三方") }
     var sortBy by remember { mutableStateOf("默认") }
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
+    if (showStartRules) {
+        StartRulesScreen(onBack = { showStartRules = false })
+        return
+    }
     LaunchedEffect(searchMode) {
         // 进入搜索：搜索框在顶栏内，自动聚焦并弹出键盘
         if (searchMode) {
@@ -197,6 +202,7 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
                 }
                 if (mode == "boot") {
                     OxTopIconButton(Icons.Filled.History, "启动记录") { showChart = true }
+                    TextButton(onClick = { showStartRules = true }) { Text("规则", fontSize = 14.sp, color = OxColors.primary) }
                     TextButton(onClick = { showRecords = true }) { Text("详细记录", fontSize = 14.sp, color = OxColors.primary) }
                 }
                 if (mode == "clean") {
