@@ -74,15 +74,8 @@ fun LaunchRulesScreen(onBack: () -> Unit) {
 
     LaunchedEffect(Unit) { reload() }
 
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            TextButton(onClick = onBack) { Text("←", fontSize = 22.sp) }
-            Text("规则", fontSize = 20.sp, fontWeight = FontWeight.Medium,
-                modifier = Modifier.padding(start = 6.dp))
-            Spacer(Modifier.weight(1f))
+    Column(Modifier.fillMaxSize().background(OxColors.background)) {
+        OxMediumTopBar(title = "规则", onBack = onBack, actions = {
             TextButton(onClick = {
                 try {
                     val ctx = context
@@ -90,16 +83,18 @@ fun LaunchRulesScreen(onBack: () -> Unit) {
                         android.net.Uri.parse("https://tornaco.github.io/Thanox-Docs/zh/guide/launch_other_app.html"))
                         .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
                 } catch (_: Throwable) { }
-            }) { Text("指南", fontSize = 14.sp) }
-            TextButton(onClick = { input = ""; error = ""; showAdd = true }) { Text("＋", fontSize = 20.sp) }
-        }
+            }) { Text("指南", fontSize = 14.sp, color = OxColors.primary) }
+            TextButton(onClick = { input = ""; error = ""; showAdd = true }) {
+                Text("＋", fontSize = 22.sp, color = OxColors.onSurfaceVariant)
+            }
+        })
 
         // 级联查询模式（对齐官方 ListItem + Switch）
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("级联查询模式", fontSize = 16.sp, modifier = Modifier.weight(1f))
+            Text("级联查询模式", fontSize = 16.sp, color = OxColors.onSurface, modifier = Modifier.weight(1f))
             Switch(checked = cascade, onCheckedChange = { v ->
                 cascade = v
                 scope.launch {
@@ -111,13 +106,13 @@ fun LaunchRulesScreen(onBack: () -> Unit) {
         if (cascade) {
             Text(
                 "开启后 ALLOW 规则匹配时，还会再查询应用的单独设置；只有用户明确设置过的单独配置才能覆盖 ALLOW 规则。DENY 规则始终优先。",
-                fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 12.sp, color = OxColors.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
             )
         }
         if (status.isNotBlank()) {
-            Text(status, fontSize = 12.sp, color = Color(0xFF6B5B95),
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
+            Text(status, fontSize = 12.sp, color = OxColors.primary,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
         }
 
         if (rules.isEmpty()) return@Column
@@ -131,11 +126,12 @@ fun LaunchRulesScreen(onBack: () -> Unit) {
                     Text(
                         r.text,
                         fontSize = 14.sp, fontFamily = FontFamily.Monospace,
+                        color = OxColors.onSurface,
                         maxLines = 2, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
                     Text(
-                        "🗑", fontSize = 16.sp, color = Color(0xFFC62828),
+                        "🗑", fontSize = 16.sp, color = OxColors.error,
                         modifier = Modifier.clickable {
                             scope.launch {
                                 withContext(Dispatchers.IO) { LaunchRules.remove(r) }

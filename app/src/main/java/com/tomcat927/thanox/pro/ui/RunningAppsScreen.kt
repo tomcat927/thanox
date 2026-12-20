@@ -21,14 +21,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -110,60 +111,60 @@ fun RunningAppsScreen(onBack: () -> Unit) {
         if (query.isBlank()) list
         else list.filter { it.label.contains(query, ignoreCase = true) || it.pkg.contains(query, ignoreCase = true) }
 
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { if (showSearch) { showSearch = false; query = "" } else onBack() }) { Text("←", fontSize = 22.sp) }
-            if (showSearch) {
+    Column(Modifier.fillMaxSize().background(OxColors.background)) {
+        if (showSearch) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 4.dp, top = 6.dp, end = 4.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(onClick = { showSearch = false; query = "" }) { Text("←", fontSize = 24.sp, color = OxColors.onSurface) }
                 OutlinedTextField(
                     value = query, onValueChange = { query = it }, singleLine = true,
                     placeholder = { Text("搜索应用") },
                     modifier = Modifier.weight(1f).padding(horizontal = 6.dp).focusRequester(focusRequester)
                 )
-                TextButton(onClick = { query = "" }) { Text("✕", fontSize = 18.sp) }
-            } else {
-                Spacer(Modifier.weight(1f))
-                IconButton(onClick = { showSearch = true }) {
-                    Icon(Icons.Filled.Search, contentDescription = "搜索", tint = Color(0xFF6B5B95))
-                }
-                TextButton(onClick = { scope.launch { refresh() } }) { Text("刷新") }
+                TextButton(onClick = { query = "" }) { Text("✕", fontSize = 18.sp, color = OxColors.onSurfaceVariant) }
             }
+        } else {
+            OxMediumTopBar(title = "进程管理", onBack = onBack, actions = {
+                OxTopIconButton(Icons.Filled.Refresh, "刷新") { scope.launch { refresh() } }
+                OxTopIconButton(Icons.Filled.Search, "搜索") { showSearch = true }
+            })
         }
-        if (!showSearch) {
-            Text("进程管理", fontSize = 30.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
-        }
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            FilterChip(selected = !thirdOnly, onClick = { thirdOnly = false }, label = { Text("全部") })
-            FilterChip(selected = thirdOnly, onClick = { thirdOnly = true }, label = { Text("三方") })
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            FilterChip("全部", !thirdOnly) { thirdOnly = false }
+            FilterChip("三方", thirdOnly) { thirdOnly = true }
         }
 
         Box(Modifier.fillMaxWidth().weight(1f)) {
             if (loading) {
-                Text("读取中…", fontSize = 13.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(16.dp))
+                Text("读取中…", fontSize = 13.sp, color = OxColors.onSurfaceVariant, modifier = Modifier.padding(16.dp))
             } else {
                 val run = filtered(running)
                 val cache = filtered(cached)
                 LazyColumn(Modifier.fillMaxSize()) {
                     if (backendHint != null) {
                         item {
-                            Card(
-                                Modifier.fillMaxWidth().padding(12.dp),
-                                colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF1EF)),
-                                shape = RoundedCornerShape(14.dp)
-                            ) {
-                                Column(Modifier.padding(16.dp)) {
-                                    Text("⚠ ${backendHint!!}", fontSize = 13.sp, color = Color(0xFFB23A2E))
-                                    Spacer(Modifier.height(8.dp))
-                                    TextButton(onClick = { scope.launch { refresh() } }) { Text("刷新") }
+                            Column(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 8.dp)) {
+                                OxCard {
+                                    Column(Modifier.padding(16.dp)) {
+                                        Text("⚠ ${backendHint!!}", fontSize = 13.sp, color = OxColors.error)
+                                        Spacer(Modifier.height(8.dp))
+                                        TextButton(onClick = { scope.launch { refresh() } }) {
+                                            Text("刷新", fontSize = 14.sp, color = OxColors.primary)
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
-                    item { SectionHeader("运行中 - ${run.size}") }
+                    item { Spacer(Modifier.height(6.dp)) }
+                    item { OxSectionHeader("运行中 - ${run.size}") }
                     items(run, key = { "r-" + it.pkg }) { ProcRow(ctx, it) { detail = it } }
-                    item { SectionHeader("缓存中 - ${cache.size}") }
+                    item { OxSectionHeader("缓存中 - ${cache.size}") }
                     items(cache, key = { "c-" + it.pkg }) { ProcRow(ctx, it) { detail = it } }
-                    item { SectionHeader("未在运行 - $notRunning") }
+                    item { OxSectionHeader("未在运行 - $notRunning") }
                     item { Spacer(Modifier.height(90.dp)) }
                 }
             }
@@ -184,34 +185,31 @@ fun RunningAppsScreen(onBack: () -> Unit) {
 }
 
 @Composable
-private fun SectionHeader(text: String) {
-    Text(text, fontSize = 13.sp, color = Color(0xFF9AA0B4), fontWeight = FontWeight.Medium,
-        modifier = Modifier.fillMaxWidth().background(Color(0xFFF2F3F7)).padding(horizontal = 18.dp, vertical = 10.dp))
-}
-
-@Composable
 private fun ProcRow(ctx: android.content.Context, a: ProcApp, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFEDEFF6)),
-            contentAlignment = Alignment.Center
-        ) {
-            val icon = remember(a.pkg) { loadAppIcon(ctx, a.pkg) }
-            if (icon != null) Image(bitmap = icon, contentDescription = a.label, modifier = Modifier.size(36.dp))
-            else Text(a.label.take(1), fontSize = 16.sp)
+        val icon = remember(a.pkg) { loadAppIcon(ctx, a.pkg) }
+        if (icon != null) {
+            Image(bitmap = icon, contentDescription = a.label, modifier = Modifier.size(38.dp))
+        } else {
+            Box(
+                Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(OxColors.surfaceContainer),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(a.label.take(1), fontSize = 16.sp, color = OxColors.onSurface)
+            }
         }
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(a.label, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(a.label, fontSize = 16.sp, color = OxColors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val procSvc = if (a.serviceCount > 0) "${a.procCount}个进程和${a.serviceCount}个服务" else "${a.procCount}个进程"
-            Text("$procSvc · 已运行 ${a.runTime}", fontSize = 11.sp, color = Color(0xFF9AA0B4))
+            Text("$procSvc · 已运行 ${a.runTime}", fontSize = 12.sp, color = OxColors.onSurfaceVariant)
         }
         Column(horizontalAlignment = Alignment.End) {
-            Text("${a.memMb} MB", fontSize = 13.sp, color = Color(0xFF3A3F66))
-            Text("CPU ${a.cpuPct}%", fontSize = 11.sp, color = Color(0xFF9AA0B4))
+            Text("${a.memMb} MB", fontSize = 13.sp, color = OxColors.onSurface)
+            Text("CPU ${a.cpuPct}%", fontSize = 12.sp, color = OxColors.onSurfaceVariant)
         }
     }
 }
@@ -240,19 +238,16 @@ private fun ProcDetailScreen(pkg: String, label: String, onBack: () -> Unit) {
         return
     }
 
-    Box(Modifier.fillMaxSize().background(Color(0xFFF2F3F5))) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onBack) { Text("←", fontSize = 22.sp, color = Color(0xFF222222)) }
-                Spacer(Modifier.weight(1f))
-                TextButton(onClick = { showConfig = true }) { Text("⚙", fontSize = 22.sp, color = Color(0xFF222222)) }
-            }
-            Text(label, fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 18.dp, vertical = 2.dp))
+    Column(Modifier.fillMaxSize().background(OxColors.background)) {
+        OxMediumTopBar(title = label, onBack = onBack, actions = {
+            OxTopIconButton(Icons.Filled.Tune, "应用配置") { showConfig = true }
+        })
+        Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
             if (loading) {
-                Text("读取中…", fontSize = 13.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(16.dp))
+                Text("读取中…", fontSize = 13.sp, color = OxColors.onSurfaceVariant, modifier = Modifier.padding(16.dp))
             } else {
                 if (groups.isEmpty()) {
-                    Text("无进程", fontSize = 13.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(18.dp))
+                    Text("无进程", fontSize = 13.sp, color = OxColors.onSurfaceVariant, modifier = Modifier.padding(18.dp))
                 }
                 groups.forEach { g ->
                     ProcCard(
@@ -314,47 +309,45 @@ private fun ProcCard(
     onStopService: (String) -> Unit,
     onCopy: (String) -> Unit,
 ) {
-    Card(
-        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White)
-    ) {
-        Column(Modifier.fillMaxWidth().padding(16.dp)) {
-            var procMenu by remember { mutableStateOf(false) }
-            Box(Modifier.fillMaxWidth()) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("▶ 进程", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF222222))
-                    if (g.name == pkg) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 6.dp)) {
+        OxCard {
+            Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                var procMenu by remember { mutableStateOf(false) }
+                Box(Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("▶ 进程", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = OxColors.onSurface)
+                        if (g.name == pkg) {
+                            Spacer(Modifier.width(6.dp))
+                            Pill("主进程", OxColors.primaryContainer, OxColors.onPrimaryContainer)
+                        }
                         Spacer(Modifier.width(6.dp))
-                        Pill("主进程", Color(0xFFE6F0FF), Color(0xFF2F6BFF))
+                        Text("(id: ${g.pid})", fontSize = 12.sp, color = OxColors.onSurfaceVariant)
+                        Spacer(Modifier.weight(1f))
+                        Pill("${g.memMb} MB", OxColors.primaryContainer, OxColors.onPrimaryContainer)
+                        Spacer(Modifier.width(6.dp))
+                        Pill("CPU ${g.cpuPct}%", OxColors.surfaceContainer, OxColors.onSurfaceVariant)
                     }
-                    Spacer(Modifier.width(6.dp))
-                    Text("(id: ${g.pid})", fontSize = 12.sp, color = Color(0xFF9AA0B4))
-                    Spacer(Modifier.weight(1f))
-                    Pill("${g.memMb} MB", Color(0xFFE6EAFF), Color(0xFF3D5AFE))
-                    Spacer(Modifier.width(6.dp))
-                    Pill("CPU ${g.cpuPct}%", Color(0xFFEDEFF3), Color(0xFF6B7280))
+                    DropdownMenu(expanded = procMenu, onDismissRequest = { procMenu = false }) {
+                        DropdownMenuItem(text = { Text("复制进程名") }, onClick = { onCopy(g.name); procMenu = false })
+                        DropdownMenuItem(text = { Text("停止该进程") }, onClick = { onStopProcess(g.pid); procMenu = false })
+                    }
                 }
-                DropdownMenu(expanded = procMenu, onDismissRequest = { procMenu = false }) {
-                    DropdownMenuItem(text = { Text("复制进程名") }, onClick = { onCopy(g.name); procMenu = false })
-                    DropdownMenuItem(text = { Text("停止该进程") }, onClick = { onStopProcess(g.pid); procMenu = false })
+                Spacer(Modifier.height(10.dp))
+                Row(Modifier.fillMaxWidth().clickable { procMenu = true }, verticalAlignment = Alignment.CenterVertically) {
+                    IconBox(ctx, pkg, g.name, 26)
+                    Spacer(Modifier.width(8.dp))
+                    Column {
+                        Text(g.name, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = OxColors.onSurface)
+                        Text(if (g.cached) "缓存中" else "运行中", fontSize = 12.sp, color = OxColors.onSurfaceVariant)
+                    }
                 }
-            }
-            Spacer(Modifier.height(10.dp))
-            Row(Modifier.fillMaxWidth().clickable { procMenu = true }, verticalAlignment = Alignment.CenterVertically) {
-                IconBox(ctx, pkg, g.name, 26)
-                Spacer(Modifier.width(8.dp))
-                Column {
-                    Text(g.name, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Color(0xFF222222))
-                    Text(if (g.cached) "缓存中" else "运行中", fontSize = 11.sp, color = Color(0xFF9AA0B4))
+                Spacer(Modifier.height(12.dp))
+                Text("${g.services.size}个服务", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = OxColors.onSurface)
+                if (g.services.isEmpty()) {
+                    Text("无运行中的服务", fontSize = 13.sp, color = OxColors.onSurfaceVariant, modifier = Modifier.padding(vertical = 8.dp))
                 }
+                g.services.forEach { s -> SvcRow(ctx, pkg, s, onStopService, onCopy) }
             }
-            Spacer(Modifier.height(12.dp))
-            Text("${g.services.size}个服务", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color(0xFF222222))
-            if (g.services.isEmpty()) {
-                Text("无运行中的服务", fontSize = 13.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(vertical = 8.dp))
-            }
-            g.services.forEach { s -> SvcRow(ctx, pkg, s, onStopService, onCopy) }
         }
     }
 }
@@ -373,9 +366,9 @@ private fun SvcRow(
             IconBox(ctx, pkg, null, 26)
             Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
-                Text(s.short, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Color(0xFF222222), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("由应用启动 • 已运行 ${s.runTime}", fontSize = 11.sp, color = Color(0xFF9AA0B4))
-                Text(s.full, fontSize = 10.sp, color = Color(0xFFB0B4C0), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(s.short, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = OxColors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("由应用启动 • 已运行 ${s.runTime}", fontSize = 12.sp, color = OxColors.onSurfaceVariant)
+                Text(s.full, fontSize = 10.sp, color = OxColors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -388,7 +381,7 @@ private fun SvcRow(
 @Composable
 private fun IconBox(ctx: android.content.Context, pkg: String, name: String?, sizeDp: Int) {
     Box(
-        Modifier.size(sizeDp.dp).clip(RoundedCornerShape(7.dp)).background(Color(0xFFEDEFF6)),
+        Modifier.size(sizeDp.dp).clip(RoundedCornerShape(7.dp)).background(OxColors.surfaceContainer),
         contentAlignment = Alignment.Center
     ) {
         val ic = remember(pkg) { loadAppIcon(ctx, pkg) }

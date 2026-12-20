@@ -16,7 +16,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
@@ -71,14 +72,10 @@ fun RecentAppsScreen(onBack: () -> Unit, onViewAll: () -> Unit) {
     }
     LaunchedEffect(Unit) { refresh() }
 
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("←", fontSize = 22.sp) }
-            Spacer(Modifier.weight(1f))
-            TextButton(onClick = { scope.launch { loading = true; refresh() } }) { Text("刷新") }
-        }
-        Text("最近打开的应用", fontSize = 30.sp, fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+    Column(Modifier.fillMaxSize().background(OxColors.background)) {
+        OxMediumTopBar(title = "最近打开的应用", onBack = onBack, actions = {
+            OxTopIconButton(Icons.Filled.Refresh, "刷新") { scope.launch { loading = true; refresh() } }
+        })
 
         val shown = remember(rows, typeFilter, sortBy) {
             val f = rows.filter { a -> when (typeFilter) { "系统" -> a.system; "全部" -> true; else -> !a.system } }
@@ -88,45 +85,54 @@ fun RecentAppsScreen(onBack: () -> Unit, onViewAll: () -> Unit) {
                 else -> f
             }
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             DropChip("▽", typeFilter, listOf("三方", "系统", "全部")) { typeFilter = it }
             DropChip("≡", sortBy, listOf("默认", "名称", "包名")) { sortBy = it }
             Spacer(Modifier.weight(1f))
-            Text("共 ${shown.size} 个", fontSize = 12.sp, color = Color(0xFF9AA0B4))
+            Text("共 ${shown.size} 个", fontSize = 12.sp, color = OxColors.onSurfaceVariant)
         }
 
         if (loading) {
-            Text("读取中…", fontSize = 13.sp, color = Color(0xFF9AA0B4), modifier = Modifier.padding(16.dp))
+            Text("读取中…", fontSize = 13.sp, color = OxColors.onSurfaceVariant, modifier = Modifier.padding(16.dp))
         } else {
             LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
                 items(shown, key = { it.pkg }) { a ->
                     Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        androidx.compose.foundation.layout.Box(
-                            Modifier.size(48.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFFEDEFF6)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            val icon = remember(a.pkg) { loadAppIcon(ctx, a.pkg) }
-                            if (icon != null) Image(bitmap = icon, contentDescription = a.label, modifier = Modifier.size(40.dp))
-                            else Text(a.label.take(1), fontSize = 17.sp)
+                        val icon = remember(a.pkg) { loadAppIcon(ctx, a.pkg) }
+                        if (icon != null) {
+                            Image(bitmap = icon, contentDescription = a.label, modifier = Modifier.size(38.dp))
+                        } else {
+                            androidx.compose.foundation.layout.Box(
+                                Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(OxColors.surfaceContainer),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(a.label.take(1), fontSize = 16.sp, color = OxColors.onSurface)
+                            }
                         }
-                        Spacer(Modifier.width(16.dp))
-                        Text(a.label, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        Spacer(Modifier.width(12.dp))
+                        Text(a.label, fontSize = 16.sp, color = OxColors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         TextButton(onClick = {
                             scope.launch {
                                 withContext(Dispatchers.IO) { AppOps.forceStop(listOf(a.pkg)) }
                                 Stats.log("最近打开 强停 ${a.pkg}")
                                 refresh()
                             }
-                        }) { Text("强停") }
+                        }) { Text("强停", fontSize = 14.sp, color = OxColors.error) }
                     }
                 }
             }
         }
-        Button(onClick = onViewAll, modifier = Modifier.fillMaxWidth().padding(16.dp)) { Text("查看全部应用") }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Spacer(Modifier.weight(1f))
+            androidx.compose.foundation.layout.Box(
+                Modifier.clip(RoundedCornerShape(16.dp)).background(OxColors.primaryContainer)
+                    .clickable { onViewAll() }.padding(horizontal = 20.dp, vertical = 14.dp)
+            ) { Text("查看全部应用", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = OxColors.onPrimaryContainer) }
+        }
     }
 }
 
@@ -135,9 +141,9 @@ private fun DropChip(prefix: String, current: String, options: List<String>, onP
     var open by remember { mutableStateOf(false) }
     androidx.compose.foundation.layout.Box {
         androidx.compose.foundation.layout.Box(
-            Modifier.clip(RoundedCornerShape(14.dp)).background(Color(0xFFE3E6F2))
+            Modifier.clip(RoundedCornerShape(16.dp)).background(OxColors.surfaceContainer)
                 .clickable { open = true }.padding(horizontal = 16.dp, vertical = 9.dp)
-        ) { Text("$prefix $current  ▾", fontSize = 14.sp, color = Color(0xFF3A3F66)) }
+        ) { Text("$prefix $current  ▾", fontSize = 14.sp, color = OxColors.onSurfaceVariant) }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             options.forEach { o ->
                 DropdownMenuItem(text = { Text(o) }, onClick = { onPick(o); open = false })

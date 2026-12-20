@@ -79,26 +79,32 @@ fun LaunchAllowListScreen(callerPkg: String, callerLabel: String, onBack: () -> 
 
     LaunchedEffect(callerPkg) { reload() }
 
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Column(Modifier.fillMaxSize().background(OxColors.background)) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+            Modifier.fillMaxWidth().padding(start = 4.dp, top = 6.dp, end = 4.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            TextButton(onClick = onBack) { Text("←", fontSize = 22.sp) }
+            Box(
+                Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).clickable { onBack() },
+                contentAlignment = Alignment.Center
+            ) { Text("←", fontSize = 24.sp, color = OxColors.onSurface) }
             val icon = remember(callerPkg) { loadAppIcon(ctx, callerPkg) }
             if (icon != null) Image(bitmap = icon, contentDescription = callerLabel,
                 modifier = Modifier.size(32.dp).clip(RoundedCornerShape(8.dp)))
             Spacer(Modifier.width(8.dp))
-            Text(callerLabel, fontSize = 19.sp, fontWeight = FontWeight.Medium,
+            Text(callerLabel, fontSize = 21.sp, color = OxColors.onSurface,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            TextButton(onClick = {
-                query = ""
-                scope.launch {
-                    apps = withContext(Dispatchers.IO) { AppOps.listLaunchable(ctx) }
-                    sysSet = withContext(Dispatchers.IO) { AppOps.systemProtected(ctx) }
-                    showPicker = true
-                }
-            }) { Text("＋", fontSize = 20.sp) }
+            Box(
+                Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).clickable {
+                    query = ""
+                    scope.launch {
+                        apps = withContext(Dispatchers.IO) { AppOps.listLaunchable(ctx) }
+                        sysSet = withContext(Dispatchers.IO) { AppOps.systemProtected(ctx) }
+                        showPicker = true
+                    }
+                },
+                contentAlignment = Alignment.Center
+            ) { Text("＋", fontSize = 24.sp, color = OxColors.onSurfaceVariant) }
         }
 
         LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
@@ -113,17 +119,17 @@ fun LaunchAllowListScreen(callerPkg: String, callerLabel: String, onBack: () -> 
                         }.padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(
-                        Modifier.size(42.dp).clip(RoundedCornerShape(11.dp)).background(Color(0xFFEDEFF6)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        val icon = remember(t) { loadAppIcon(ctx, t) }
-                        if (icon != null) Image(bitmap = icon, contentDescription = labelOf(t),
-                            modifier = Modifier.size(36.dp))
-                        else Text(labelOf(t).take(1), fontSize = 15.sp)
+                    val icon = remember(t) { loadAppIcon(ctx, t) }
+                    if (icon != null) {
+                        Image(bitmap = icon, contentDescription = labelOf(t), modifier = Modifier.size(38.dp))
+                    } else {
+                        Box(
+                            Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(OxColors.surfaceContainer),
+                            contentAlignment = Alignment.Center
+                        ) { Text(labelOf(t).take(1), fontSize = 16.sp, color = OxColors.onSurface) }
                     }
                     Spacer(Modifier.width(12.dp))
-                    Text(labelOf(t), fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(labelOf(t), fontSize = 16.sp, color = OxColors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }

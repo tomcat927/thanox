@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -22,6 +23,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -164,41 +168,41 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
         return
     }
 
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Column(Modifier.fillMaxSize().background(OxColors.background)) {
         // 顶栏（搜索态：搜索框直接在顶栏内，对齐官方 AioAppList）
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { if (searchMode) { searchMode = false; query = "" } else onBack() }) { Text("←", fontSize = 22.sp) }
-            if (searchMode) {
+        if (searchMode) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 4.dp, top = 6.dp, end = 4.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(onClick = { searchMode = false; query = "" }) { Text("←", fontSize = 24.sp, color = OxColors.onSurface) }
                 OutlinedTextField(
                     value = query, onValueChange = { query = it },
                     placeholder = { Text("搜索应用") }, singleLine = true,
                     modifier = Modifier.weight(1f).padding(horizontal = 6.dp).focusRequester(focusRequester)
                 )
-                TextButton(onClick = { query = "" }) { Text("✕", fontSize = 18.sp) }
-            } else {
-                Spacer(Modifier.weight(1f))
+                TextButton(onClick = { query = "" }) { Text("✕", fontSize = 18.sp, color = OxColors.onSurfaceVariant) }
+            }
+        } else {
+            OxMediumTopBar(title = title, onBack = onBack, actions = {
                 if (mode == "run" && onOpenSettings != null) {
-                    TextButton(onClick = { onOpenSettings() }) { Text("⚙ 设置", fontSize = 14.sp) }
+                    TextButton(onClick = { onOpenSettings() }) { Text("设置", fontSize = 14.sp, color = OxColors.primary) }
                 }
                 if (mode == "applock") {
-                    TextButton(onClick = { pinInput = ""; showPin = true }) { Text("⚙ 设置", fontSize = 14.sp) }
+                    TextButton(onClick = { pinInput = ""; showPin = true }) { Text("设置", fontSize = 14.sp, color = OxColors.primary) }
                 }
                 if (mode == "freeze" && onOpenSettings != null) {
-                    TextButton(onClick = { onOpenSettings() }) { Text("⚙ 设置", fontSize = 14.sp) }
+                    TextButton(onClick = { onOpenSettings() }) { Text("设置", fontSize = 14.sp, color = OxColors.primary) }
                 }
                 if (mode == "boot") {
-                    TextButton(onClick = { showChart = true }) { Text("📊", fontSize = 16.sp) }
-                    TextButton(onClick = { showRecords = true }) { Text("查看详细记录", fontSize = 14.sp) }
+                    OxTopIconButton(Icons.Filled.History, "启动记录") { showChart = true }
+                    TextButton(onClick = { showRecords = true }) { Text("详细记录", fontSize = 14.sp, color = OxColors.primary) }
                 }
                 if (mode == "clean") {
-                    TextButton(onClick = { showCleanSettings = true }) { Text("⚙ 设置", fontSize = 14.sp) }
+                    TextButton(onClick = { showCleanSettings = true }) { Text("设置", fontSize = 14.sp, color = OxColors.primary) }
                 }
-                TextButton(onClick = { searchMode = true }) { Text("🔍", fontSize = 18.sp) }
-            }
-        }
-        if (!searchMode) {
-            Text(title, fontSize = 30.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+                OxTopIconButton(Icons.Filled.Search, "搜索") { searchMode = true }
+            })
         }
 
         val hint = when (mode) {
@@ -216,34 +220,36 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
             "logger" -> ""
             else -> ""
         }
-        if (!searchMode && hint.isNotBlank()) Text(hint, fontSize = 12.sp, color = Color(0xFF9AA0B4),
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
+        if (!searchMode && hint.isNotBlank()) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(hint, fontSize = 12.sp, color = OxColors.onSurfaceVariant, modifier = Modifier.weight(1f))
+                TextButton(onClick = { showInfo = true }) { Text("ⓘ", fontSize = 14.sp, color = OxColors.primary) }
+            }
+        }
 
-        // 总开关卡（官方「后台保护」页无此卡，隐藏）
-        if (mode != "protect") {
-            Card(Modifier.fillMaxWidth().padding(16.dp), shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("使用“$title”", fontSize = 16.sp, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface)
-                    Text("ⓘ", fontSize = 16.sp, color = Color(0xFF9AA0B4), modifier = Modifier.clickable { showInfo = true })
-                    Spacer(Modifier.width(12.dp))
-                    Switch(checked = master, onCheckedChange = { v ->
-                        master = v
-                        Features.setEnabled(featKey, v)
-                        // 通知亮屏：主开关需同时写全局 notif_wake(NotifWakeHook.enabled 读取)，否则总开关不生效
-                        if (mode == "notifwake") {
-                            Thread {
-                                Shell.exec("mkdir -p /data/system/thanox; echo ${if (v) "1" else "0"} > /data/system/thanox/notif_wake; chmod 644 /data/system/thanox/notif_wake")
-                            }.start()
-                        }
-                        Stats.log("$title 总开关 -> $v")
-                    })
-                }
+        // 总开关（官方 SwitchBar；「后台保护」页官方无此卡，隐藏）
+        if (!searchMode && mode != "protect") {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                OxSwitchBar(title = "使用“$title”", isChecked = master, onCheckChange = { v ->
+                    master = v
+                    Features.setEnabled(featKey, v)
+                    // 通知亮屏：主开关需同时写全局 notif_wake(NotifWakeHook.enabled 读取)，否则总开关不生效
+                    if (mode == "notifwake") {
+                        Thread {
+                            Shell.exec("mkdir -p /data/system/thanox; echo ${if (v) "1" else "0"} > /data/system/thanox/notif_wake; chmod 644 /data/system/thanox/notif_wake")
+                        }.start()
+                    }
+                    Stats.log("$title 总开关 -> $v")
+                })
             }
         }
 
         // 筛选 chips（样式复刻）
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             DropChip("▽", typeFilter, listOf("三方", "系统", "全部")) { typeFilter = it }
             DropChip("≡", sortBy, listOf("默认", "名称", "包名")) { sortBy = it }
         }
@@ -253,21 +259,25 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
                 // boot 默认允许(未显式禁止即 true)；其余模式默认禁止(仅在启用名单即 true)
                 val on = if (mode == "boot") (states[a.pkg] ?: true) else (states[a.pkg] == true)
                 Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp),
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFEDEFF6)), contentAlignment = Alignment.Center) {
-                        val icon = remember(a.pkg) { loadAppIcon(ctx, a.pkg) }
-                        if (icon != null) Image(bitmap = icon, contentDescription = a.label, modifier = Modifier.size(34.dp))
-                        else Text(a.label.take(1), fontSize = 16.sp)
+                    val icon = remember(a.pkg) { loadAppIcon(ctx, a.pkg) }
+                    if (icon != null) {
+                        Image(bitmap = icon, contentDescription = a.label, modifier = Modifier.size(38.dp))
+                    } else {
+                        Box(Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(OxColors.surfaceContainer),
+                            contentAlignment = Alignment.Center) {
+                            Text(a.label.take(1), fontSize = 16.sp, color = OxColors.onSurface)
+                        }
                     }
-                    Spacer(Modifier.width(14.dp))
+                    Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f).clickable(enabled = mode == "boot") {
                         recordPkg = a.pkg
                         showRecords = true
                     }) {
-                        Text(a.label, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (mode == "boot") Text("查看该应用启动记录", fontSize = 11.sp, color = Color(0xFF9AA0B4))
+                        Text(a.label, fontSize = 16.sp, color = OxColors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (mode == "boot") Text("查看该应用启动记录", fontSize = 12.sp, color = OxColors.onSurfaceVariant)
                     }
                     Switch(checked = on, enabled = master, onCheckedChange = { v ->
                         states = states + (a.pkg to v)
