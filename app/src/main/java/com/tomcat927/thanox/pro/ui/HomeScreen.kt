@@ -459,7 +459,7 @@ private fun TileGrid(items: List<Tile>, onClick: (String) -> Unit) {
                         }
                         Spacer(Modifier.height(6.dp))
                         Text(tile.label, fontSize = 12.sp, textAlign = TextAlign.Center,
-                            color = tile.text, maxLines = 2)
+                            color = if (OxColors.isDark) OxColors.onSurface else tile.text, maxLines = 2)
                     }
                 }
                 repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }

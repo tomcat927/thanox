@@ -258,5 +258,5 @@ private fun SrcChip(text: String, active: Boolean, onClick: () -> Unit) {
         Modifier.clip(RoundedCornerShape(14.dp))
             .background(if (active) OxColors.primary else OxColors.surfaceContainer)
             .clickable { onClick() }.padding(horizontal = 14.dp, vertical = 7.dp)
-    ) { Text(text, fontSize = 13.sp, color = if (active) Color.White else OxColors.onSurface) }
+    ) { Text(text, fontSize = 13.sp, color = if (active) OxColors.onPrimary else OxColors.onSurface) }
 }
