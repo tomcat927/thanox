@@ -82,7 +82,8 @@ object ProcManage {
             }
             labels[p] = try { pm.getApplicationLabel(ai).toString().ifBlank { p } } catch (_: Throwable) { p }
         }
-        val agg = LinkedHashMap<String, AggX>()        for (line in xp.lineSequence()) {
+        val agg = LinkedHashMap<String, AggX>()
+        for (line in xp.lineSequence()) {
             if (!line.startsWith("P|")) continue
             val t = line.split("|")
             if (t.size < 9) continue
