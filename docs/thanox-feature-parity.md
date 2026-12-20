@@ -141,3 +141,4 @@
 **情景脚本 DSL 评估**：官方「情景」为 JSON+condition DSL（可引用 `btConnectionStateChanged`/`powerConnected`/`screenOn` 等 fact 与 io/hw/profileManager API）。完整支持需内嵌 JS 引擎(Rhino 等)+实现 Thanox 全套 fact/API 面，工作量大且易崩溃，故不引入；本版用固定事件枚举(灭屏/亮屏/充电/断电/耳机插拔/蓝牙连断/解锁/前台App)覆盖官方高频 fact 作为降级（parity「场景」标 🟡）。**条件 DSL facts 已由 `SceneFacts` 统一求值(共享给运行时与情景页「测试当前条件」)：charging/screenOn/screenLocked/lowBattery/powerSave/airplane/wifi/mobileData/bluetooth/headset/nfc/autoRotate；红米实测 airplane、autoRotate 随系统状态翻转 ✅/❌**
 
 收口结论：可等价实现的官方页/行均已按上表落地并真机取证；"不做等价"项均为需 Xposed/专有能力的（微信代收·卡片模糊属 README 排除；其余按“禁用/降级 + 明示需 Xposed”呈现）。此为可核验的覆盖边界。
+- 执行后端（2026-12-20 更新）：进程管理数据层已切纯 Xposed——`XposedServer` 在 system_server 采集 `/proc` 并经 hook `ActivityManagerService.onTransact` 自定义 transaction（0x54484E58）返回；app 反射 `ServiceManager.getService("activity")` + `Parcel.transact` 调用。真机 bd6e7d6b 日志 `binder req op=proc`、`proc count=857`，进程管理页显示真实标签/内存/运行时长，设置页后端显示 `Xposed hook`。其余动作类 shell 调用待继续迁入 `runOp`。

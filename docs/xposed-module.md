@@ -253,3 +253,12 @@ github.tornaco.android.thanos.pro | enabled=1  ← 官方 Thanox
 - 事故：此前「智能冻结/冻结后台」测试把 10 个第三方 App（含官方 Thanox Pro 自身）`pm suspend`，导致 Thanox Pro 弹“应用无法使用/由 root 管理”。已逐个 `pm unsuspend --user 0` 全部解冻（官方 Thanox 恢复首页）。
 - 官方核对（2026-12-12 复核官方文档 smart-freeze）：官方「智能冻结」是右上角 `+` 加入列表后**立即冻结**，**没有“每次进入先弹窗等 10s”**这一步；上文原先记录的“警告弹窗(取消/确定10s)”系误记（实为 Suspend 方式的“卸载后仍持久”提示，被错当成入口倒计时）。
 - 我方改造：点磁贴直接打开「智能冻结」按应用开关列表页（toggle=pm suspend/解冻，Prefs.freeze 回显），不再一键冻结全部；2026-12-12 起**首次进入弹一次警告（确定/取消，仅一次、无强制倒计时），确认后持久记忆，之后直接进列表**（`Prefs.KEY_FREEZE_WARN_ACK`）。
+
+## 纯 Xposed 数据通道：Binder 自定义 transaction（2026-12-20）
+- 背景实测（bd6e7d6b / JetBrains 模拟环境）：app 侧 ActivityManager/PackageManager/AppOps/广播/startActivity/剪贴板 调用不会进入被 hook 的 system_server；各进程文件系统是隔离快照（app 与 system_server 互看不到对方新建文件，MemoryInfo 参数捎带也不触发）。因此全部放弃文件邮箱/参数捎带方案。
+- 最终方案（与官方 Thanox binder 架构一致）：
+  - system_server：`XposedServer.install` 用 `hookAllMethods(ActivityManagerService, "onTransact")` 拦截自定义 transaction code `0x54484E58`；从 `data.readString()` 取 `seq|op|arg`，执行 `runOp(op,arg)`（`proc` 采集 `/proc`：cmdline/uid/elapsed/oom_score_adj/smaps_rollup Pss/utime/stime），`reply.writeString(seq+"\n"+body)` 后 `param.setResult(true)`。
+  - app：`core/Xposed.kt` 反射 `android.os.ServiceManager.getService("activity")` 得到 IBinder，`Parcel.writeString(payload)` + `ib.transact(0x54484E58, data, reply, 0)` + `reply.readString()`；`seq` 校验前缀。
+- 进程管理 `ProcManage.load` 优先走该通道（`ProcApp` 聚合：uid→包名 cmdline、uid>=10000 判三方、`AppOps.listLaunchable` 补标签），失败才回退 shell；`SettingsScreen.backendLabelText` 用 `Xposed.request(ctx,"ping")=="ok"` 显示 `Xposed hook`。
+- 真机证据：`/data/adb/lspd/log/modules_*.log` 出现 `[Thanox] XposedServer binder hooks=1`、`[Thanox] xposed binder req seq=... op=proc`、`[Thanox] xposed proc count=857`；`进程管理` 页 `运行中 - 22`、标签「媒体存储设备/Google Play 服务」、内存/运行时长正常；prefs 调试键 `xposed_dbg=xp=36082 hasP=true`。
+- 注意：`ActivityManagerService.onTransact` 自定义 code 必须避开系统既有 transaction code（选 0x54484E58）；只在 code 命中时 `setResult(true)`，其他 code 原样放行。
