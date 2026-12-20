@@ -39,9 +39,9 @@ object WakeLocks {
 
     /** 名单原始行（`pkg` 或 `pkg#tag`）。 */
     fun blockLines(): List<String> = try {
-        (try { Xposed.request(Prefs.appCtx, "fileread", FILE_BLOCK) } catch (_: Throwable) { null })
-            ?.lineSequence() ?: Shell.exec("cat $FILE_BLOCK 2>/dev/null").lineSequence()
-            .map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("(") }.toList()
+        val raw = (try { Xposed.request(Prefs.appCtx, "fileread", FILE_BLOCK) } catch (_: Throwable) { null })
+            ?: Shell.exec("cat $FILE_BLOCK 2>/dev/null")
+        raw.lineSequence().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("(") }.toList()
     } catch (_: Throwable) { emptyList() }
 
     private fun pkgOf(line: String): String =
