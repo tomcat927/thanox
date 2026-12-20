@@ -82,9 +82,7 @@ object ProcManage {
             }
             labels[p] = try { pm.getApplicationLabel(ai).toString().ifBlank { p } } catch (_: Throwable) { p }
         }
-        if (all.isEmpty()) return null
-        val agg = LinkedHashMap<String, AggX>()
-        for (line in xp.lineSequence()) {
+        val agg = LinkedHashMap<String, AggX>()        for (line in xp.lineSequence()) {
             if (!line.startsWith("P|")) continue
             val t = line.split("|")
             if (t.size < 9) continue
@@ -97,7 +95,7 @@ object ProcManage {
             val name = t[8]
             if (!name.contains(".")) continue
             val pkg = uidToPkg[uid] ?: name.substringBefore(":")
-            if (thirdOnly && pkg !in third) continue
+            if (thirdOnly && third.isNotEmpty() && pkg !in third) continue
             val a = agg.getOrPut(pkg) { AggX() }
             a.count += 1
             a.pss += pssV
@@ -133,6 +131,7 @@ object ProcManage {
     fun load(ctx: Context, thirdOnly: Boolean): Triple<List<ProcApp>, List<ProcApp>, Int> {
         // 优先走 Xposed 通道（system_server hook 直接读 /proc）；失败再回退 shell 路径
         val xp = try { Xposed.request(ctx, "proc") } catch (_: Throwable) { null }
+        try { Prefs.putStr("xposed_dbg", if (xp == null) "xp=null" else "xp=" + xp.length + " hasP=" + xp.contains("P|")) } catch (_: Throwable) { }
         if (xp != null && xp.contains("P|")) {
             try {
                 val r = loadXposed(ctx, thirdOnly, xp)
