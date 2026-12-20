@@ -30,11 +30,11 @@ object Freeze {
     fun freeze(pkg: String): Boolean {
         if (!AppOps.canDisable(pkg)) return false
         val ok = if (method() == METHOD_SUSPEND) {
-            Shell.exec("pm suspend --user 0 $pkg")
-            AppOps.isSuspended(pkg)
+            val r = AppOps.suspendApp(pkg)
+            r == "ok" || AppOps.isSuspended(pkg)
         } else {
-            val o = Shell.exec("pm disable-user --user 0 $pkg")
-            o.contains("new state: disabled", true) || AppOps.isDisabled(pkg)
+            val o = AppOps.disableApp(pkg)
+            o == "ok" || o.contains("new state: disabled", true) || AppOps.isDisabled(pkg)
         }
         val f = Prefs.freeze()
         if (f.add(pkg)) Prefs.setFreeze(f)
@@ -45,8 +45,8 @@ object Freeze {
 
     /** 解冻：两种方式都还原一遍，避免切换方式后遗留状态。 */
     fun unfreeze(pkg: String): Boolean {
-        Shell.exec("pm unsuspend --user 0 $pkg")
-        Shell.exec("pm enable $pkg")
+        AppOps.unsuspendApp(pkg)
+        AppOps.enableApp(pkg)
         val f = Prefs.freeze()
         if (f.remove(pkg)) Prefs.setFreeze(f)
         if (Prefs.getBool(Prefs.KEY_FREEZE_TIP, true)) toast("智能冻结：解冻 ${label(pkg)}")
@@ -58,8 +58,8 @@ object Freeze {
     fun unfreezeAll(): Int {
         val list = Prefs.freeze()
         for (p in list) {
-            Shell.exec("pm unsuspend --user 0 $p")
-            Shell.exec("pm enable $p")
+            AppOps.unsuspendApp(p)
+            AppOps.enableApp(p)
         }
         Prefs.setFreeze(emptySet())
         Stats.log("智能冻结：全部解冻并移除 ${list.size} 个")
@@ -72,7 +72,7 @@ object Freeze {
         for (p in Prefs.freeze()) {
             if (p == Prefs.appCtx.packageName) continue
             if (!AppOps.canDisable(p)) continue
-            if (method() == METHOD_SUSPEND) Shell.exec("pm suspend --user 0 $p") else Shell.exec("pm disable-user --user 0 $p")
+            if (method() == METHOD_SUSPEND) AppOps.suspendApp(p) else AppOps.disableApp(p)
             n++
         }
         if (n > 0) {

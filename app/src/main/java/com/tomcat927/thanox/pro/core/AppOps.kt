@@ -99,7 +99,8 @@ object AppOps {
     }
 
     fun setStandby(pkg: String, bucket: String) {
-        Shell.exec("am set-standby-bucket $pkg $bucket")
+        val r = try { Xposed.request(Prefs.appCtx, "standby", "$pkg|$bucket") } catch (_: Throwable) { null }
+        if (r != "ok") Shell.exec("am set-standby-bucket $pkg $bucket")
     }
 
     fun readOp(pkg: String, op: String): String = Shell.exec("cmd appops get $pkg $op")
@@ -125,10 +126,16 @@ object AppOps {
     // ---- 组件/应用禁用（v0.7） ----
     fun disableApp(pkg: String): String {
         if (!canDisable(pkg)) return "受保护，拒绝停用"
+        val r = try { Xposed.request(Prefs.appCtx, "disable", pkg) } catch (_: Throwable) { null }
+        if (r == "ok") return "ok"
         return Shell.exec("pm disable-user --user 0 $pkg")
     }
 
-    fun enableApp(pkg: String): String = Shell.exec("pm enable $pkg")
+    fun enableApp(pkg: String): String {
+        val r = try { Xposed.request(Prefs.appCtx, "enable", pkg) } catch (_: Throwable) { null }
+        if (r == "ok") return "ok"
+        return Shell.exec("pm enable $pkg")
+    }
 
     fun isDisabled(pkg: String): Boolean =
         Shell.exec("pm list packages -d").contains(":$pkg")
@@ -136,10 +143,16 @@ object AppOps {
     // ---- 冻结 / 解冻（v0.8，pm suspend/unsuspend） ----
     fun suspendApp(pkg: String): String {
         if (!canDisable(pkg)) return "受保护，拒绝冻结"
+        val r = try { Xposed.request(Prefs.appCtx, "suspend", pkg) } catch (_: Throwable) { null }
+        if (r == "ok") return "ok"
         return Shell.exec("pm suspend --user 0 $pkg")
     }
 
-    fun unsuspendApp(pkg: String): String = Shell.exec("pm unsuspend --user 0 $pkg")
+    fun unsuspendApp(pkg: String): String {
+        val r = try { Xposed.request(Prefs.appCtx, "unsuspend", pkg) } catch (_: Throwable) { null }
+        if (r == "ok") return "ok"
+        return Shell.exec("pm unsuspend --user 0 $pkg")
+    }
 
     fun isSuspended(pkg: String): Boolean =
         Shell.exec("dumpsys package $pkg").contains("suspended=true")

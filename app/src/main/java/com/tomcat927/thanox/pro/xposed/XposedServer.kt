@@ -300,6 +300,11 @@ object XposedServer {
                 "ping" -> "ok"
                 "forcestop" -> forceStop(arg)
                 "appops" -> appOps(arg)
+                "suspend" -> suspend(arg, true)
+                "unsuspend" -> suspend(arg, false)
+                "disable" -> setEnabled(arg, false)
+                "enable" -> setEnabled(arg, true)
+                "standby" -> standby(arg)
                 else -> "ERR|unknown op $op"
             }
         } catch (t: Throwable) {
@@ -318,8 +323,7 @@ object XposedServer {
         return "ok"
     }
 
-    /** arg = pkg|op|mode，op 支持 RUN_IN_BACKGROUND/RUN_ANY_IN_BACKGROUND/WAKE_LOCK 等；mode=ignore/allow/default。 */
-    private fun appOps(arg: String): String {
+    /** arg = pkg|op|mode，op 支持 RUN_IN_BACKGROUND/RUN_ANY_IN_BACKGROUND/WAKE_LOCK 等；mode=ignore/allow/default。 */    private fun appOps(arg: String): String {
         val parts = arg.split("|")
         if (parts.size < 3) return "ERR|arg"
         val pkg = parts[0]
@@ -424,6 +428,100 @@ object XposedServer {
         if (seq == lastSeq) return
         lastSeq = seq
         execute(seqStr, op, arg)
+    }
+
+    private fun suspend(pkg: String, suspended: Boolean): String {
+        if (pkg.isBlank()) return "ERR|pkg"
+        val c = sysCtx() ?: return "ERR|noctx"
+        val pm = c.packageManager
+        val arr = arrayOf(pkg)
+        // setPackagesSuspended(String[], boolean, PersistableBundle, PersistableBundle, SuspendDialogInfo)
+        try {
+            val m = pm.javaClass.getMethod(
+                "setPackagesSuspended",
+                arr.javaClass,
+                java.lang.Boolean.TYPE,
+                Class.forName("android.os.PersistableBundle"),
+                Class.forName("android.os.PersistableBundle"),
+                Class.forName("android.content.pm.SuspendDialogInfo")
+            )
+            m.invoke(pm, arr, suspended, null, null, null)
+            trace("suspend $pkg=$suspended")
+            return "ok"
+        } catch (t: Throwable) {
+            try {
+                val m2 = pm.javaClass.getMethod(
+                    "setPackagesSuspended",
+                    arr.javaClass,
+                    java.lang.Boolean.TYPE,
+                    Class.forName("android.os.PersistableBundle"),
+                    Class.forName("android.os.PersistableBundle"),
+                    String::class.java
+                )
+                m2.invoke(pm, arr, suspended, null, null, "android")
+                trace("suspend2 $pkg=$suspended")
+                return "ok"
+            } catch (t2: Throwable) {
+                XposedBridge.log(t2)
+                return "ERR|suspend " + (t2.message ?: "?")
+            }
+        }
+    }
+
+    private fun setEnabled(pkg: String, enabled: Boolean): String {
+        if (pkg.isBlank()) return "ERR|pkg"
+        val c = sysCtx() ?: return "ERR|noctx"
+        val pm = c.packageManager
+        // COMPONENT_ENABLED_STATE_DISABLED_USER=3, DEFAULT=0
+        val state = if (enabled) 0 else 3
+        return try {
+            val m = pm.javaClass.getMethod(
+                "setApplicationEnabledSetting",
+                String::class.java,
+                Int::class.javaPrimitiveType,
+                Int::class.javaPrimitiveType
+            )
+            m.invoke(pm, pkg, state, 0)
+            trace("enabled $pkg=$enabled")
+            "ok"
+        } catch (t: Throwable) {
+            XposedBridge.log(t)
+            "ERR|enable " + (t.message ?: "?")
+        }
+    }
+
+    /** arg = pkg|bucket，bucket 支持 active/working/frequent/rare/restricted/never/exempted。 */
+    private fun standby(arg: String): String {
+        val p = arg.split("|")
+        if (p.size < 2) return "ERR|arg"
+        val pkg = p[0]
+        val bucket = p[1]
+        val c = sysCtx() ?: return "ERR|noctx"
+        val usm = XposedHelpers.callMethod(c, "getSystemService", android.content.Context.USAGE_STATS_SERVICE)
+            ?: return "ERR|nousm"
+        val b = when (bucket.lowercase()) {
+            "exempted" -> 5
+            "active" -> 10
+            "working", "workingset", "working_set" -> 20
+            "frequent" -> 30
+            "rare" -> 40
+            "restricted" -> 45
+            "never" -> 50
+            else -> bucket.toIntOrNull() ?: return "ERR|bucket"
+        }
+        return try {
+            val m = usm.javaClass.getMethod(
+                "setAppStandbyBucket",
+                String::class.java,
+                Int::class.javaPrimitiveType
+            )
+            m.invoke(usm, pkg, b)
+            trace("standby $pkg=$b")
+            "ok"
+        } catch (t: Throwable) {
+            XposedBridge.log(t)
+            "ERR|standby " + (t.message ?: "?")
+        }
     }
 
     private fun readF(path: String): String = try {
