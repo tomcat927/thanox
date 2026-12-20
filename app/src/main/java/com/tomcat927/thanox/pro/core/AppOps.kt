@@ -53,7 +53,7 @@ object AppOps {
             out.add(AppEntry(pkg, label.ifBlank { pkg }, sys))
         }
         if (out.isEmpty()) {
-            val raw = try { Xposed.packages("all") ?: Shell.exec("pm list packages") } catch (e: Throwable) { "" }
+            val raw = try { Xposed.packages("all") ?: "" } catch (e: Throwable) { "" }
             for (line in raw.lineSequence()) {
                 val pkg = line.removePrefix("package:").trim()
                 if (pkg.isBlank() || pkg == "android" || !seen.add(pkg)) continue
@@ -95,69 +95,67 @@ object AppOps {
     // ---- 逐项 AppOps（v0.7 详情页勾选） ----
     fun setOp(pkg: String, op: String, mode: String) {
         val r = try { Xposed.request(Prefs.appCtx, "appops", "$pkg|$op|$mode") } catch (_: Throwable) { null }
-        if (r != "ok") Shell.exec("cmd appops set $pkg $op $mode")
     }
 
     fun setStandby(pkg: String, bucket: String) {
         val r = try { Xposed.request(Prefs.appCtx, "standby", "$pkg|$bucket") } catch (_: Throwable) { null }
-        if (r != "ok") Shell.exec("am set-standby-bucket $pkg $bucket")
     }
 
     fun readOp(pkg: String, op: String): String =
-        Xposed.appOpsGet(pkg, op) ?: Shell.exec("cmd appops get $pkg $op")
+        Xposed.appOpsGet(pkg, op) ?: ""
 
     fun readBucket(pkg: String): String =
-        Xposed.standbyGet(pkg) ?: Shell.exec("am get-standby-bucket $pkg")
+        Xposed.standbyGet(pkg) ?: ""
 
     fun forceStop(pkgs: List<String>): Int {
         for (p in pkgs) {
             val r = try { Xposed.request(Prefs.appCtx, "forcestop", p) } catch (_: Throwable) { null }
-            if (r != "ok") Shell.exec("am force-stop $p")
         }
         return pkgs.size
     }
 
     /** 读回多行状态（用于详情展示）。 */
-    fun readState(pkg: String): String = Shell.exec(
-        "cmd appops get $pkg RUN_IN_BACKGROUND; " +
-        "cmd appops get $pkg RUN_ANY_IN_BACKGROUND; " +
-        "cmd appops get $pkg WAKE_LOCK; " +
-        "am get-standby-bucket $pkg"
-    )
+    fun readState(pkg: String): String = buildString {
+        append("RUN_IN_BACKGROUND: ").append(readOp(pkg, "RUN_IN_BACKGROUND")).append('
+')
+        append("RUN_ANY_IN_BACKGROUND: ").append(readOp(pkg, "RUN_ANY_IN_BACKGROUND")).append('
+')
+        append("WAKE_LOCK: ").append(readOp(pkg, "WAKE_LOCK")).append('
+')
+        append("BUCKET: ").append(readBucket(pkg))
+    }
 
     // ---- 组件/应用禁用（v0.7） ----
     fun disableApp(pkg: String): String {
-        if (!canDisable(pkg)) return "受保护，拒绝停用"
+        if (!canDisable(pkg)) return "protected"
         val r = try { Xposed.request(Prefs.appCtx, "disable", pkg) } catch (_: Throwable) { null }
-        if (r == "ok") return "ok"
-        return Shell.exec("pm disable-user --user 0 $pkg")
+        return r ?: "ERR"
     }
 
     fun enableApp(pkg: String): String {
         val r = try { Xposed.request(Prefs.appCtx, "enable", pkg) } catch (_: Throwable) { null }
-        if (r == "ok") return "ok"
-        return Shell.exec("pm enable $pkg")
+        return r ?: "ERR"
     }
 
-    fun isDisabled(pkg: String): Boolean =
-        Shell.exec("pm list packages -d").contains(":$pkg")
+    fun isDisabled(pkg: String): Boolean {
+        val st = Xposed.pkgState(pkg)?.toIntOrNull() ?: -1
+        return st == 2 || st == 3
+    }
 
     // ---- 冻结 / 解冻（v0.8，pm suspend/unsuspend） ----
     fun suspendApp(pkg: String): String {
-        if (!canDisable(pkg)) return "受保护，拒绝冻结"
+        if (!canDisable(pkg)) return "protected"
         val r = try { Xposed.request(Prefs.appCtx, "suspend", pkg) } catch (_: Throwable) { null }
-        if (r == "ok") return "ok"
-        return Shell.exec("pm suspend --user 0 $pkg")
+        return r ?: "ERR"
     }
 
     fun unsuspendApp(pkg: String): String {
         val r = try { Xposed.request(Prefs.appCtx, "unsuspend", pkg) } catch (_: Throwable) { null }
-        if (r == "ok") return "ok"
-        return Shell.exec("pm unsuspend --user 0 $pkg")
+        return r ?: "ERR"
     }
 
     fun isSuspended(pkg: String): Boolean =
-        (Xposed.dumpsys("package", pkg) ?: Shell.exec("dumpsys package $pkg")).contains("suspended=true")
+        (Xposed.dumpsys("package", pkg) ?: "").contains("suspended=true")
 
     /** 打开该 App。 */
     fun launch(context: Context, pkg: String): Boolean {
@@ -170,10 +168,6 @@ object AppOps {
             }
         } catch (_: Throwable) { }
         // 兜底：某些机型 queryIntentActivities 受限，用 monkey 拉起
-        if (Xposed.launch(pkg) == "ok") return true
-        return try {
-            val out = Shell.exec("monkey -p $pkg -c android.intent.category.LAUNCHER 1")
-            !out.contains("No activities found") && !out.contains("aborted") && !out.startsWith("错误")
-        } catch (_: Throwable) { false }
+        return Xposed.launch(pkg) == "ok"
     }
 }

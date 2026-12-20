@@ -38,12 +38,10 @@ object Recovery {
         for (f in listFiles) {
             runCatching {
                 val r = Xposed.request(Prefs.appCtx, "filewrite", "/data/system/thanox_x/$f|")
-                if (r != "ok") Shell.runSu(": > /data/system/thanox_x/$f 2>/dev/null; chmod 644 /data/system/thanox_x/$f 2>/dev/null")
             }
         }
         runCatching {
             val r = Xposed.request(Prefs.appCtx, "filewrite", "/data/system/thanox_x/wakelock_enabled|1")
-            if (r != "ok") Shell.runSu("mkdir -p /data/system/thanox_x; echo 1 > /data/system/thanox_x/wakelock_enabled; chmod 644 /data/system/thanox_x/wakelock_enabled")
         }
         return n
     }

@@ -35,6 +35,9 @@ object Xposed {
     fun launch(pkg: String): String? =
         try { request(Prefs.appCtx, "launch", pkg) } catch (_: Throwable) { null }
 
+    fun pkgState(pkg: String): String? =
+        try { request(Prefs.appCtx, "pkgstate", pkg) } catch (_: Throwable) { null }
+
     fun request(ctx: Context, op: String, arg: String = ""): String? {
         next++
         val now = try { System.currentTimeMillis() } catch (_: Throwable) { 0L }

@@ -351,6 +351,7 @@ object XposedServer {
                 "appopsget" -> appOpsGet(arg)
                 "standbyget" -> standbyGet(arg)
                 "launch" -> launchPkg(arg)
+                "pkgstate" -> pkgState(arg)
                 else -> "ERR|unknown op $op"
             }
         } catch (t: Throwable) {
@@ -839,6 +840,20 @@ object XposedServer {
         } catch (t: Throwable) {
             XposedBridge.log(t)
             "ERR|launch " + (t.message ?: "?")
+        }
+    }
+
+    /** arg = pkg；返回 PackageManager.getApplicationEnabledSetting 状态码。 */
+    private fun pkgState(pkg: String): String {
+        val c = sysCtx() ?: return "ERR|noctx"
+        return try {
+            val pm = c.packageManager
+            val m = pm.javaClass.getMethod("getApplicationEnabledSetting", String::class.java)
+            val st = m.invoke(pm, pkg) as? Int ?: -1
+            st.toString()
+        } catch (t: Throwable) {
+            XposedBridge.log(t)
+            "ERR|pkgstate " + (t.message ?: "?")
         }
     }
 

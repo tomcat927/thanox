@@ -50,20 +50,14 @@ object LaunchRules {
     }
 
     private fun readFile(path: String): String = try {
-        Xposed.request(Prefs.appCtx, "fileread", path) ?: Shell.exec("cat $path 2>/dev/null")
+        Xposed.request(Prefs.appCtx, "fileread", path) ?: ""
     } catch (_: Throwable) { "" }
 
     /** 覆盖写一个 root 644 文本文件（每行一条，避免 shell 注入用单引号包裹）。 */
     private fun writeLines(path: String, lines: List<String>) {
-        val body = lines.joinToString("\n")
-        val r = try { Xposed.request(Prefs.appCtx, "filewrite", "$path|$body") } catch (_: Throwable) { null }
-        if (r == "ok") return
-        Shell.exec(
-            "mkdir -p /data/system/thanox_x; : > $path; " +
-                (if (body.isBlank()) "" else "printf '%s\n' " +
-                    lines.joinToString(" ") { "'${it.replace("'", "")}'" } + " > $path; ") +
-                "chmod 644 $path"
-        )
+        val body = lines.joinToString("
+")
+        Xposed.request(Prefs.appCtx, "filewrite", "$path|$body")
     }
 
     // ---------------- 规则 ----------------
@@ -110,10 +104,8 @@ object LaunchRules {
         Prefs.putBool(KEY_CASCADE, enabled)
         if (enabled) {
             val r = try { Xposed.request(Prefs.appCtx, "filewrite", "$FILE_CASCADE|1") } catch (_: Throwable) { null }
-            if (r != "ok") Shell.exec("mkdir -p /data/system/thanox_x; echo 1 > $FILE_CASCADE; chmod 644 $FILE_CASCADE")
         } else {
             val r = try { Xposed.request(Prefs.appCtx, "filedel", FILE_CASCADE) } catch (_: Throwable) { null }
-            if (r != "ok") Shell.exec("rm -f $FILE_CASCADE")
         }
     }
 
@@ -197,10 +189,8 @@ object LaunchRules {
         Prefs.putBool(KEY_ENABLED, on)
         if (on) {
             val r = try { Xposed.request(Prefs.appCtx, "filewrite", "$FILE_ENABLED|1") } catch (_: Throwable) { null }
-            if (r != "ok") Shell.exec("mkdir -p /data/system/thanox_x; echo 1 > $FILE_ENABLED; chmod 644 $FILE_ENABLED")
         } else {
             val r = try { Xposed.request(Prefs.appCtx, "filedel", FILE_ENABLED) } catch (_: Throwable) { null }
-            if (r != "ok") Shell.exec("rm -f $FILE_ENABLED")
         }
     }
 
@@ -208,7 +198,7 @@ object LaunchRules {
 
     /** 兼容旧数据：早期只存 `openapp_ask` 名单，读取时视为 ASK。 */
     fun legacyAskSet(): Set<String> = try {
-        val f = (Xposed.request(Prefs.appCtx, "fileread", FILE_ASK_LEGACY) ?: Shell.exec("cat $FILE_ASK_LEGACY 2>/dev/null"))
+        val f = (Xposed.request(Prefs.appCtx, "fileread", FILE_ASK_LEGACY) ?: "")
         f.lineSequence().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.toSet()
     } catch (_: Throwable) { emptySet() }
 
