@@ -86,6 +86,7 @@
 - 已按官方截图/源码对齐并真机取证（bd6e7d6b，`now_home4.png`/`now_settings2.png`/`now_freeze.png`/`now_recent.png`/`now_apps.png`/`now_openapp3.png`/`now_auto.png`/`now_logs.png`）：首页（官方像素：bg #F5F5F5、卡 #FEFEFE、CPU 环 track #DCE2F9/进度 #4D5C92/swap #75546F、磁贴 48px 圆）、设置（容器 #EDEEF0）、查看全部应用、打开其他应用、进程管理、开关列表页（后台运行/智能冻结/任务清理等）、最近打开的应用、智能冻结/一键加速设置、启动规则/允许列表、自动化、运行记录、应用集、应用信息、任务清理设置、情景模式、唤醒锁拦截、权限管理、通知记录、启动记录/启动图表/隐私记录、应用锁历史、组件管理、功能开关、经典双开、微信代收、恢复工具、菜单、不支持说明页。
 - 收尾：旧 `Card`（非 `OxCard`）已全部移除；`CFaded`/`SwitchDefaults.colors`/旧硬编码浅色已清理为 `OxColors`；`OxColors.onSecondaryContainer`/`tracking` 补齐；剩余 `Button` 全换 `TextButton`(primary/error)；深色模式真机取证（`dark_home3.png`/`dark_scene.png`/`dark_dialog.png`）：首页环/图例走 `OxColors`、磁贴标签深色改用 `onSurface`、chip 选中用 `onPrimary`、弹窗`OutlinedTextField`/chip 随 ColorScheme 深色正常。
 - 其它页面基础配色统一改走 `OxColors`（原 `MaterialTheme.colorScheme.*` 及旧硬编码浅色已替换）。
+- 性能：`ProcManage.load` 每 pid 外部 `cat`/`grep` 循环改为单 shell 内建 `read/while`（红米 ~830 进程实测 16.9s+18.7s → 0.01s+0.22s），真机 `perf_running.png` 3s 内加载完。
 
 ## 复刻范围对齐清单（可验证口径，2026-12-12）
 | 项 | 官方形态 | 本版状态 | 依据 |
