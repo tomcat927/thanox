@@ -17,6 +17,8 @@ object Xposed {
     private const val OUT = "/data/system/thanox/xposed_out"
     private const val MAGIC = 0x54484E58 // 'THNX'
     private const val PREFIX = "THX|"
+    private const val ACTION_REQ = "com.tomcat927.thanox.pro.XREQ"
+    private const val EXTRA_REQ = "req"
     private var next = 0L
 
     fun request(ctx: Context, op: String, arg: String = ""): String? {
@@ -27,6 +29,20 @@ object Xposed {
         val payload = "$PREFIX$seqStr|$op|$arg"
         val f = java.io.File(OUT)
         var dbg = ""
+
+        // 通道 A：显式广播 sendBroadcast(Intent)，hook 在 AMS.broadcastIntent 读 extras 里的 payload。
+        // 广播必然经过 system_server，是应用侧最可靠的触发方式。
+        try {
+            val intent = android.content.Intent(ACTION_REQ)
+            intent.setPackage(ctx.packageName)
+            intent.putExtra(EXTRA_REQ, payload)
+            ctx.sendBroadcast(intent)
+            val r = waitOut(f, seqStr, 10, 15)
+            if (r != null) return r
+            dbg += "bc=nores;"
+        } catch (t: Throwable) {
+            dbg += "bc:" + (t.message ?: "?") + ";"
+        }
 
         // 通道 0：AppOpsManager.noteOpNoThrow(String op, int uid, String packageName)
         // 包名参数捎带 payload；AppOpsService 的 hook 在 system_server 侧实测会收到应用调用。

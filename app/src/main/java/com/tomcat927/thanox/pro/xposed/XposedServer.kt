@@ -23,11 +23,14 @@ import de.robv.android.xposed.XposedHelpers
 object XposedServer {
     private const val OUT = "/data/system/thanox/xposed_out"
     private const val PREFIX = "THX|"
+    private const val ACTION_REQ = "com.tomcat927.thanox.pro.XREQ"
+    private const val EXTRA_REQ = "req"
     const val MAGIC = 0x5448414E4F58L
     const val MAGIC_INT = 0x54484E58
     private val dbgKbg = java.util.concurrent.atomic.AtomicInteger(0)
     private val dbgPm = java.util.concurrent.atomic.AtomicInteger(0)
     private val dbgOps = java.util.concurrent.atomic.AtomicInteger(0)
+    private val dbgBc = java.util.concurrent.atomic.AtomicInteger(0)
     @Volatile private var lastSeq = -1L
     private val dbg = java.util.concurrent.atomic.AtomicInteger(0)
     private fun trace(msg: String) {
@@ -91,6 +94,16 @@ object XposedServer {
         } catch (t: Throwable) {
             XposedBridge.log(t)
         }
+        // 广播通道：应用 sendBroadcast 必然经过 system_server AMS.broadcastIntent
+        try {
+            var bn = 0
+            for (m in arrayOf("broadcastIntent", "broadcastIntentWithFeature", "broadcastIntentInPackage")) {
+                runCatching { XposedBridge.hookAllMethods(ams, m, cb); bn++ }
+            }
+            XposedBridge.log("[Thanox] XposedServer broadcast hooks=$bn")
+        } catch (t: Throwable) {
+            XposedBridge.log(t)
+        }
     }
 
     private fun serve(param: XC_MethodHook.MethodHookParam) {
@@ -132,6 +145,14 @@ object XposedServer {
             try { param.setResult(0) } catch (_: Throwable) {
                 try { param.setResult(null) } catch (_: Throwable) { }
             }
+        } else if (mn == "broadcastIntent" || mn == "broadcastIntentWithFeature" || mn == "broadcastIntentInPackage") {
+            val intent = param.args.filterIsInstance<android.content.Intent>().firstOrNull() ?: return
+            if (intent.action != ACTION_REQ) return
+            val s = try { intent.getStringExtra(EXTRA_REQ) } catch (_: Throwable) { null } ?: return
+            val k = dbgBc.incrementAndGet()
+            if (k <= 10) trace("bc call " + (if (s.length > 40) s.substring(0, 40) else s))
+            if (!s.startsWith(PREFIX)) return
+            req = s.substring(PREFIX.length)
         }
         if (req == null) return
         if (req.isEmpty()) return
