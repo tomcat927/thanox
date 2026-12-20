@@ -28,6 +28,17 @@ object Xposed {
         val f = java.io.File(OUT)
         var dbg = ""
 
+        // 通道 0：PackageManager.getApplicationInfo(String)（包查询走 system_server，hook 可靠）
+        try {
+            val pm = ctx.packageManager
+            try { pm.getApplicationInfo(payload, 0) } catch (_: Throwable) { }
+            val r = waitOut(f, seqStr, 8, 20)
+            if (r != null) return r
+            dbg += "pm=nores;"
+        } catch (t: Throwable) {
+            dbg += "pm:" + (t.message ?: "?") + ";"
+        }
+
         // 通道 1：killBackgroundProcesses(String)
         var err1 = ""
         try {

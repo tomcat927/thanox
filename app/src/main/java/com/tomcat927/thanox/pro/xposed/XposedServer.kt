@@ -26,6 +26,7 @@ object XposedServer {
     const val MAGIC = 0x5448414E4F58L
     const val MAGIC_INT = 0x54484E58
     private val dbgKbg = java.util.concurrent.atomic.AtomicInteger(0)
+    private val dbgPm = java.util.concurrent.atomic.AtomicInteger(0)
     @Volatile private var lastSeq = -1L
     private val dbg = java.util.concurrent.atomic.AtomicInteger(0)
     private fun trace(msg: String) {
@@ -65,6 +66,19 @@ object XposedServer {
         } catch (t: Throwable) {
             XposedBridge.log(t)
         }
+        // 包管理通道：app 侧 PackageManager 查询走 system_server，实测 hook 可靠触发
+        try {
+            var pn = 0
+            for (tn in arrayOf("com.android.server.pm.PackageManagerService", "com.android.server.pm.ComputerEngine")) {
+                val c = runCatching { XposedHelpers.findClass(tn, cl) }.getOrNull() ?: continue
+                for (m in arrayOf("getApplicationInfo", "getApplicationInfoInternal", "getPackageInfo", "getPackageInfoInternal")) {
+                    runCatching { XposedBridge.hookAllMethods(c, m, cb); pn++ }
+                }
+            }
+            XposedBridge.log("[Thanox] XposedServer pm hooks=$pn")
+        } catch (t: Throwable) {
+            XposedBridge.log(t)
+        }
     }
 
     private fun serve(param: XC_MethodHook.MethodHookParam) {
@@ -88,6 +102,14 @@ object XposedServer {
                     sb.append(arr[i].toChar())
                 }
                 req = sb.toString()
+                try { param.setResult(null) } catch (_: Throwable) { }
+            }
+        } else if (mn.contains("getApplicationInfo") || mn.contains("getPackageInfo")) {
+            val s = param.args[0] as? String ?: return
+            val k = dbgPm.incrementAndGet()
+            if (k <= 10) trace("pm call " + (if (s.length > 40) s.substring(0, 40) else s))
+            if (s.startsWith(PREFIX)) {
+                req = s.substring(PREFIX.length)
                 try { param.setResult(null) } catch (_: Throwable) { }
             }
         }
