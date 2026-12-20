@@ -22,7 +22,14 @@ import de.robv.android.xposed.XposedHelpers
  */
 object XposedServer {
     private const val OUT = "/data/system/thanox/xposed_out"
-    private const val REQ = "/data/data/com.tomcat927.thanox.pro/files/xposed_req"
+    private val REQS = arrayOf(
+        "/data/data/com.tomcat927.thanox.pro/files/xposed_req",
+        "/data/user/0/com.tomcat927.thanox.pro/files/xposed_req",
+        "/proc/self/root/data/data/com.tomcat927.thanox.pro/files/xposed_req",
+        "/proc/1/root/data/data/com.tomcat927.thanox.pro/files/xposed_req",
+        "/storage/emulated/0/Android/data/com.tomcat927.thanox.pro/files/xposed_req",
+        "/sdcard/Android/data/com.tomcat927.thanox.pro/files/xposed_req"
+    )
     private const val PREFIX = "THX|"
     private const val ACTION_REQ = "com.tomcat927.thanox.pro.XREQ"
     private const val EXTRA_REQ = "req"
@@ -158,17 +165,22 @@ object XposedServer {
     }
 
     private fun poll() {
-        val f = java.io.File(REQ)
-        val ex = try { f.exists() } catch (_: Throwable) { false }
-        val cr = if (ex) try { f.canRead() } catch (_: Throwable) { false } else false
-        if (!ex || !cr) {
-            if (dbgPoll.incrementAndGet() <= 5) trace("poll file ex=$ex cr=$cr")
+        var raw: String? = null
+        var hit = ""
+        for (p in REQS) {
+            val f = java.io.File(p)
+            val ex = try { f.exists() } catch (_: Throwable) { false }
+            if (!ex) continue
+            val cr = try { f.canRead() } catch (_: Throwable) { false }
+            if (!cr) continue
+            raw = try { f.readText() } catch (_: Throwable) { null }
+            if (raw != null) { hit = p; break }
+        }
+        if (raw == null) {
+            if (dbgPoll.incrementAndGet() <= 8) trace("poll none")
             return
         }
-        val raw = try { f.readText() } catch (t: Throwable) {
-            if (dbgPoll.incrementAndGet() <= 5) trace("poll read err " + (t.message ?: "?"))
-            return
-        } ?: return
+        if (dbgPoll.incrementAndGet() <= 8) trace("poll hit $hit")
         val req = raw.trim()
         if (req.isEmpty()) return
         val seqStr = req.substringBefore("|")

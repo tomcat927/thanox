@@ -35,6 +35,16 @@ object Xposed {
             }
             reqFile.writeText(payload)
             chmod(reqFile.absolutePath, "0644")
+            // 外部文件目录也写一份（模拟环境 /data/data 可能对 system_server 不可见）
+            try {
+                val ext = ctx.getExternalFilesDir(null)
+                if (ext != null) {
+                    val f2 = java.io.File(ext, REQ_NAME)
+                    f2.writeText(payload)
+                    chmod(ext.absolutePath, "0771")
+                    chmod(f2.absolutePath, "0644")
+                }
+            } catch (_: Throwable) { }
         } catch (t: Throwable) {
             try { Prefs.putStr("xposed_dbg", "write:" + (t.message ?: "?")) } catch (_: Throwable) { }
             return null
