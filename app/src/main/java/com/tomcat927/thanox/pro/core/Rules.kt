@@ -9,27 +9,32 @@ object Rules {
     fun reapplyAll(): Int {
         val pkgs = Prefs.allow()
         for (p in pkgs) {
-            Shell.exec("cmd appops set $p RUN_IN_BACKGROUND allow")
-            Shell.exec("cmd appops set $p RUN_ANY_IN_BACKGROUND allow")
-            Shell.exec("cmd appops set $p WAKE_LOCK allow")
-            Shell.exec("am set-standby-bucket $p active")
+            AppOps.setOp(p, "RUN_IN_BACKGROUND", "allow")
+            AppOps.setOp(p, "RUN_ANY_IN_BACKGROUND", "allow")
+            AppOps.setOp(p, "WAKE_LOCK", "allow")
+            AppOps.setStandby(p, "active")
         }
         return pkgs.size
     }
 
     /** 后台启动黑名单（/data/system/thanox/autostart_block，Xposed hook 读取）：名单内应用被禁止后台自启。 */
     fun bootBlocked(): MutableSet<String> =
-        Shell.exec("cat /data/system/thanox/autostart_block 2>/dev/null")
-            .lineSequence().map { it.trim() }
+        (try { Xposed.request(Prefs.appCtx, "fileread", "/data/system/thanox/autostart_block") } catch (_: Throwable) { null })
+            ?.lineSequence() ?: Shell.exec("cat /data/system/thanox/autostart_block 2>/dev/null").lineSequence().map { it.trim() }
             .filter { it.isNotBlank() && !it.startsWith("(") }.toMutableSet()
 
     fun setBootBlocked(pkgs: Set<String>) {
-        val cmd = buildString {
-            append("mkdir -p /data/system/thanox; : > /data/system/thanox/autostart_block; ")
-            for (p in pkgs) append("echo ").append(p).append(" >> /data/system/thanox/autostart_block; ")
-            append("chmod 644 /data/system/thanox/autostart_block")
+        val content = pkgs.joinToString("
+") { it.trim() }.trim()
+        val r = try { Xposed.request(Prefs.appCtx, "filewrite", "/data/system/thanox/autostart_block|$content") } catch (_: Throwable) { null }
+        if (r != "ok") {
+            val cmd = buildString {
+                append("mkdir -p /data/system/thanox; : > /data/system/thanox/autostart_block; ")
+                for (p in pkgs) append("echo ").append(p).append(" >> /data/system/thanox/autostart_block; ")
+                append("chmod 644 /data/system/thanox/autostart_block")
+            }
+            Shell.exec(cmd)
         }
-        Shell.exec(cmd)
     }
 
     /**
@@ -39,10 +44,10 @@ object Rules {
     fun applyTemplate(pkg: String, flags: Set<String>): String {
         val done = ArrayList<String>()
         if ("allow_bg" in flags) {
-            Shell.exec("cmd appops set $pkg RUN_IN_BACKGROUND allow")
-            Shell.exec("cmd appops set $pkg RUN_ANY_IN_BACKGROUND allow")
-            Shell.exec("cmd appops set $pkg WAKE_LOCK allow")
-            Shell.exec("am set-standby-bucket $pkg active")
+            AppOps.setOp(pkg, "RUN_IN_BACKGROUND", "allow")
+            AppOps.setOp(pkg, "RUN_ANY_IN_BACKGROUND", "allow")
+            AppOps.setOp(pkg, "WAKE_LOCK", "allow")
+            AppOps.setStandby(pkg, "active")
             val s = Prefs.allow(); s.add(pkg); Prefs.setAllow(s)
             done.add("允许后台")
         }
@@ -54,7 +59,8 @@ object Rules {
             val f = Prefs.freeze(); f.add(pkg); Prefs.setFreeze(f); done.add("冻结")
         }
         if ("bgrestrict" in flags) {
-            Shell.runSu("mkdir -p /data/system/thanox; grep -qxF '$pkg' /data/system/thanox/bg_restrict 2>/dev/null || echo $pkg >> /data/system/thanox/bg_restrict; chmod 644 /data/system/thanox/bg_restrict")
+            val rb = try { Xposed.request(Prefs.appCtx, "fileappend", "/data/system/thanox/bg_restrict|$pkg") } catch (_: Throwable) { null }
+            if (rb != "ok") Shell.runSu("mkdir -p /data/system/thanox; grep -qxF '$pkg' /data/system/thanox/bg_restrict 2>/dev/null || echo $pkg >> /data/system/thanox/bg_restrict; chmod 644 /data/system/thanox/bg_restrict")
             done.add("后台限制")
         }
         return done.joinToString("+").ifBlank { "无动作" }
@@ -62,6 +68,10 @@ object Rules {
 
     /** 写入 /data/system/thanox 下的名单文件（每行一个条目）。 */
     fun setFileList(path: String, pkgs: Collection<String>) {
+        val content = pkgs.joinToString("
+") { it.trim() }.trim()
+        val r = try { Xposed.request(Prefs.appCtx, "filewrite", "$path|$content") } catch (_: Throwable) { null }
+        if (r == "ok") return
         val sb = StringBuilder("mkdir -p /data/system/thanox; : > ").append(path).append("; ")
         for (p in pkgs) sb.append("echo ").append(p).append(" >> ").append(path).append("; ")
         sb.append("chmod 644 ").append(path)
@@ -114,7 +124,7 @@ object Rules {
             if (keepNotif && p in notifSet) continue
             if (keepRecent && p in recentSet) continue
             if (keepAudio && p in audioSet) continue
-            Shell.exec("am force-stop $p")
+            AppOps.forceStop(listOf(p))
             n++
         }
         if (n > 0 && Prefs.getBool(Prefs.KEY_RUN_SHOW_NOTIF, false)) Notify.postClean(n)

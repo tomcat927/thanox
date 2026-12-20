@@ -164,7 +164,7 @@ class CleanupService : Service() {
                         var n = 0
                         for (p in list) {
                             if (p == packageName || allow.contains(p) || prot.contains(p)) continue
-                            Shell.exec("am force-stop $p"); n++
+                            AppOps.forceStop(listOf(p)); n++
                         }
                         Stats.log("锁屏停止名单：$n 个（${sec} 秒后）")
                     }
@@ -249,7 +249,7 @@ class CleanupService : Service() {
                                 if (eligible && !skipped.contains(p)) victims.add(p)
                             }
                             for (p in victims) {
-                                Shell.exec("am force-stop $p")
+                                AppOps.forceStop(listOf(p))
                                 Stats.log(if (global) "划卡清理(全局)：$p" else "划卡清理：$p")
                                 missing.remove(p)
                             }
@@ -259,7 +259,7 @@ class CleanupService : Service() {
                             val fz = Prefs.freeze()
                             for ((p, cnt) in missing.toList()) {
                                 if (cnt < threshold || p == packageName || !fz.contains(p)) continue
-                                if (Freeze.method() == Freeze.METHOD_SUSPEND) Shell.exec("pm suspend --user 0 $p") else Shell.exec("pm disable-user --user 0 $p")
+                                if (Freeze.method() == Freeze.METHOD_SUSPEND) AppOps.suspendApp(p) else AppOps.disableApp(p)
                                 Stats.log("划卡冻结：$p（${Freeze.methodLabel()}）")
                                 missing.remove(p)
                             }
@@ -283,7 +283,8 @@ class CleanupService : Service() {
                     // 供 Xposed hook 做「前台/白名单豁免」（对齐官方：只拦真正后台启动）
                     if (fg.isNotBlank() && fg != lastFgWritten) {
                         lastFgWritten = fg
-                        Shell.exec("mkdir -p /data/system/thanox; echo $fg > /data/system/thanox/foreground_pkg; chmod 644 /data/system/thanox/foreground_pkg")
+                        val rf = try { Xposed.request(Prefs.appCtx, "filewrite", "/data/system/thanox/foreground_pkg|$fg") } catch (_: Throwable) { null }
+            if (rf != "ok") Shell.exec("mkdir -p /data/system/thanox; echo $fg > /data/system/thanox/foreground_pkg; chmod 644 /data/system/thanox/foreground_pkg")
                     }
                     val ex = Prefs.allow() + Prefs.protect()
                     val exSig = ex.sorted().joinToString(",")
@@ -434,7 +435,7 @@ class CleanupService : Service() {
                 }
                 "protect" -> { val s = Prefs.protect(); s.addAll(p.pkgs); Prefs.setProtect(s); Stats.log("场景[${p.name}] 后台保护 ${p.pkgs.size} 个") }
                 else -> {
-                    for (x in p.pkgs) Shell.exec("am force-stop $x")
+                    for (x in p.pkgs) AppOps.forceStop(listOf(x))
                     Stats.log("场景[${p.name}] 清理 ${p.pkgs.size} 个")
                 }
             }

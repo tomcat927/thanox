@@ -22,13 +22,15 @@ object WakeLocks {
     // ---- 总开关 ----
 
     fun isEnabled(): Boolean = try {
-        val out = Shell.exec("cat $FILE_ENABLED 2>/dev/null").trim()
+        val out = (try { Xposed.request(Prefs.appCtx, "fileread", FILE_ENABLED) } catch (_: Throwable) { null })
+            ?: Shell.exec("cat $FILE_ENABLED 2>/dev/null").trim()
         // 文件存在以文件为准；文件缺失时回落到功能开关（首页磁贴/设置页共用同一状态）
         if (out.isNotEmpty()) out != "0" else Features.isEnabled("唤醒锁拦截")
     } catch (_: Throwable) { true }
 
     fun setEnabled(enabled: Boolean) {
-        Shell.exec("mkdir -p /data/system/thanox; echo ${if (enabled) "1" else "0"} > $FILE_ENABLED; chmod 644 $FILE_ENABLED")
+        val r = try { Xposed.request(Prefs.appCtx, "filewrite", "$FILE_ENABLED|${if (enabled) "1" else "0"}") } catch (_: Throwable) { null }
+        if (r != "ok") Shell.exec("mkdir -p /data/system/thanox; echo ${if (enabled) "1" else "0"} > $FILE_ENABLED; chmod 644 $FILE_ENABLED")
         Features.setEnabled("唤醒锁拦截", enabled)
         Stats.log("唤醒锁拦截 总开关 -> $enabled")
     }
@@ -37,7 +39,8 @@ object WakeLocks {
 
     /** 名单原始行（`pkg` 或 `pkg#tag`）。 */
     fun blockLines(): List<String> = try {
-        Shell.exec("cat $FILE_BLOCK 2>/dev/null").lineSequence()
+        (try { Xposed.request(Prefs.appCtx, "fileread", FILE_BLOCK) } catch (_: Throwable) { null })
+            ?.lineSequence() ?: Shell.exec("cat $FILE_BLOCK 2>/dev/null").lineSequence()
             .map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("(") }.toList()
     } catch (_: Throwable) { emptyList() }
 
@@ -51,7 +54,8 @@ object WakeLocks {
             for (l in clean) append("printf '%s\\n' '").append(l.replace("'", "")).append("' >> $FILE_BLOCK; ")
             append("chmod 644 $FILE_BLOCK")
         }
-        Shell.exec(cmd)
+        val r = try { Xposed.request(Prefs.appCtx, "filewrite", "$FILE_BLOCK|" + clean.joinToString("\n")) } catch (_: Throwable) { null }
+        if (r != "ok") Shell.exec(cmd)
     }
 
     /** 拦截/放行一条 (pkg, tag)；tag 为空表示整包。 */

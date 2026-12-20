@@ -75,7 +75,7 @@ object AppOps {
             setOp(p, "RUN_IN_BACKGROUND", "ignore")
             setOp(p, "RUN_ANY_IN_BACKGROUND", "ignore")
             setOp(p, "WAKE_LOCK", "ignore")
-            Shell.exec("am set-standby-bucket $p restricted")
+            setStandby(p, "restricted")
             forceStop(listOf(p))
         }
         return pkgs.size
@@ -87,7 +87,7 @@ object AppOps {
             setOp(p, "RUN_IN_BACKGROUND", "default")
             setOp(p, "RUN_ANY_IN_BACKGROUND", "default")
             setOp(p, "WAKE_LOCK", "allow")
-            Shell.exec("am set-standby-bucket $p active")
+            setStandby(p, "active")
         }
         return pkgs.size
     }

@@ -312,6 +312,10 @@ object XposedServer {
                 "disable" -> setEnabled(arg, false)
                 "enable" -> setEnabled(arg, true)
                 "standby" -> standby(arg)
+                "filewrite" -> fileWrite(arg)
+                "fileappend" -> fileAppend(arg)
+                "fileread" -> fileRead(arg)
+                "filedel" -> fileDelete(arg)
                 else -> "ERR|unknown op $op"
             }
         } catch (t: Throwable) {
@@ -542,8 +546,62 @@ object XposedServer {
         }
     }
 
-    private fun readF(path: String): String = try {
-        val f = java.io.File(path)
+    private const val TPDIR = "/data/system/thanox/"
+
+    private fun fileWrite(arg: String): String {
+        val p = arg.split("|", limit = 2)
+        val path = p[0]
+        if (!path.startsWith(TPDIR)) return "ERR|path"
+        return try {
+            java.io.File(path).writeText(p.getOrElse(1) { "" })
+            trace("filewrite $path")
+            "ok"
+        } catch (t: Throwable) {
+            XposedBridge.log(t)
+            "ERR|filewrite " + (t.message ?: "?")
+        }
+    }
+
+    private fun fileAppend(arg: String): String {
+        val p = arg.split("|", limit = 2)
+        val path = p[0]
+        val line = p.getOrElse(1) { "" }.trim()
+        if (!path.startsWith(TPDIR) || line.isEmpty()) return "ERR|arg"
+        return try {
+            val cur = readF(path)
+            val exists = cur.lineSequence().any { it.trim() == line }
+            if (!exists) {
+                val sep = if (cur.isEmpty() || cur.endsWith("\n")) "" else "\n"
+                java.io.File(path).appendText(sep + line + "\n")
+            }
+            trace("fileappend $path $line")
+            "ok"
+        } catch (t: Throwable) {
+            XposedBridge.log(t)
+            "ERR|fileappend " + (t.message ?: "?")
+        }
+    }
+
+    private fun fileRead(arg: String): String {
+        val path = arg.split("|", limit = 2)[0]
+        if (!path.startsWith(TPDIR)) return "ERR|path"
+        return readF(path)
+    }
+
+    private fun fileDelete(arg: String): String {
+        val path = arg.split("|", limit = 2)[0]
+        if (!path.startsWith(TPDIR)) return "ERR|path"
+        return try {
+            java.io.File(path).delete()
+            trace("filedel $path")
+            "ok"
+        } catch (t: Throwable) {
+            XposedBridge.log(t)
+            "ERR|filedel " + (t.message ?: "?")
+        }
+    }
+
+    private fun readF(path: String): String = try {        val f = java.io.File(path)
         if (f.exists() && f.canRead()) f.readText() ?: "" else ""
     } catch (_: Throwable) { "" }
 
