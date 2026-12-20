@@ -8,35 +8,41 @@ import de.robv.android.xposed.XposedHelpers
 /**
  * app ↔ system_server 的纯 Xposed 数据通道（不依赖 root / Shizuku）。
  *
- * 通道设计（依据本机 SELinux 策略实测）：
- *  - app 用 SharedPreferences 写 `xposed_req = seq|op|arg`（Prefs.putStr → thanox_prefs.xml），
- *    再调用 ActivityManager.getMemoryInfo() 触发本 hook；
- *  - hook 在 system_server（uid 1000）读取 app 的 shared_prefs 文件
- *    （SELinux 允许 system_server 读写 app_data_file）；
- *  - 结果写到 /data/system/thanox/xposed_out（appdomain 允许读 system_data_file）。
+ * 通道（依据本机 DAC+SELinux 实测）：
+ *  - app 在调用 ActivityManager.getMemoryInfo(m) 前，把请求魔数/序号/操作码
+ *    写进 MemoryInfo 的阈值字段（app 侧不需要写任何共享文件）；
+ *  - hook 在 system_server 里于 getMemoryInfo 执行前读取这些字段，执行 op，
+ *    把结果写到 /data/system/thanox/xposed_out（首行为 seq）；
+ *  - app 用 java.io.File 读回结果（appdomain 可读 system_data_file）。
  *
  * 当前 op：
- *  - proc：直接读 /proc 采集进程表（pid/uid/elapsed/oom/pss/utime/stime/name），
- *    行格式 `P|pid|uid|elapsedSec|oomAdj|pssKb|utime|stime|name`。
+ *  - proc：直接读 /proc 采集进程表，行格式
+ *    `P|pid|uid|elapsedSec|oomAdj|pssKb|utime|stime|cmdline`。
  *  - ping：连通性探测，返回 ok。
  */
 object XposedServer {
-    private const val PREFS = "/data/data/com.tomcat927.thanox.pro/shared_prefs/thanox_prefs.xml"
     private const val OUT = "/data/system/thanox/xposed_out"
-    private const val REQ_KEY = "xposed_req"
-    @Volatile private var lastReq = ""
+    const val MAGIC = 0x5448414E4F58L
+    @Volatile private var lastSeq = -1L
     private val dbg = java.util.concurrent.atomic.AtomicInteger(0)
     private fun trace(msg: String) {
         val n = dbg.incrementAndGet()
-        if (n <= 80) XposedBridge.log("[Thanox] xposed $msg")
+        if (n <= 60) XposedBridge.log("[Thanox] xposed $msg")
+    }
+
+    private fun asLong(v: Any?): Long {
+        if (v == null) return -1L
+        try { return (v as Long) } catch (_: Throwable) { }
+        try { return (v as Int).toLong() } catch (_: Throwable) { }
+        return try { v.toString().toLongOrNull() ?: -1L } catch (_: Throwable) { -1L }
     }
 
     fun install(cl: ClassLoader) {
         val cb = object : XC_MethodHook() {
             override fun beforeHookedMethod(param: MethodHookParam) {
                 try {
-                    trace("call " + (param.method?.name ?: "?"))
-                    serve()
+                    val mn = param.method?.name ?: ""
+                    if (mn == "getMemoryInfo") serve(param)
                 } catch (t: Throwable) {
                     XposedBridge.log(t)
                 }
@@ -58,48 +64,22 @@ object XposedServer {
         }
     }
 
-    private fun serve() {
-        val f = java.io.File(PREFS)
-        val ex = try { f.exists() } catch (_: Throwable) { false }
-        val cr = if (ex) try { f.canRead() } catch (_: Throwable) { false } else false
-        if (!ex || !cr) {
-            trace("file missing ex=$ex cr=$cr")
-            return
+    private fun serve(param: MethodHookParam) {
+        if (param.args.isEmpty()) return
+        val m = param.args[0] ?: return
+        val mag = asLong(runCatching { XposedHelpers.getObjectField(m, "visibleAppThreshold") }.getOrNull())
+        if (mag != MAGIC) return
+        val seq = asLong(runCatching { XposedHelpers.getObjectField(m, "secondaryServerThreshold") }.getOrNull())
+        val code = asLong(runCatching { XposedHelpers.getObjectField(m, "foregroundAppThreshold") }.getOrNull())
+        val arg = asLong(runCatching { XposedHelpers.getObjectField(m, "hiddenAppThreshold") }.getOrNull())
+        if (seq == lastSeq) return
+        lastSeq = seq
+        val op = when (code) {
+            1L -> "proc"
+            2L -> "ping"
+            else -> "?"
         }
-        var raw: String = ""
-        try {
-            raw = f.readText() ?: ""
-        } catch (t: Throwable) {
-            trace("read err " + (t.message ?: "?"))
-            return
-        }
-        if (raw.isEmpty()) {
-            trace("read empty")
-            return
-        }
-        // 兼容 UTF-16 与 UTF-8：去掉 NUL 后得到明文 XML
-        val s = raw.replace("\u0000", "")
-        val k = s.indexOf(REQ_KEY)
-        if (k < 0) {
-            trace("no key len=" + s.length)
-            return
-        }
-        val gt = s.indexOf(">", k)
-        if (gt < 0) return
-        val end = s.indexOf("</string>", gt)
-        if (end < 0 || end <= gt) return
-        val req = s.substring(gt + 1).substringBefore("</string>").trim()
-        if (req.isEmpty() || req == lastReq) {
-            trace("same or empty req=$req")
-            return
-        }
-        lastReq = req
-        val seq = req.substringBefore("|")
-        val rest = if (req.contains("|")) req.substringAfter("|") else ""
-        val op = rest.substringBefore("|")
-        val arg = if (rest.contains("|")) rest.substringAfter("|") else ""
-        val n = dbg.incrementAndGet()
-        if (n <= 40) XposedBridge.log("[Thanox] xposed req seq=$seq op=$op")
+        trace("req seq=$seq op=$op arg=$arg")
         var body = ""
         try {
             body = when (op) {
@@ -112,8 +92,8 @@ object XposedServer {
             body = "ERR|" + (t.message ?: "err")
         }
         try {
-            java.io.File(OUT).writeText(seq + "\n" + body)
-            if (n <= 40) XposedBridge.log("[Thanox] xposed done seq=$seq len=" + body.length)
+            java.io.File(OUT).writeText("$seq\n" + body)
+            trace("done seq=$seq len=" + body.length)
         } catch (t: Throwable) {
             XposedBridge.log(t)
         }
@@ -121,10 +101,10 @@ object XposedServer {
 
     private fun readF(path: String): String = try {
         val f = java.io.File(path)
-        if (f.exists() && f.canRead()) f.readText() else ""
+        if (f.exists() && f.canRead()) f.readText() ?: "" else ""
     } catch (_: Throwable) { "" }
 
-    /** 采集 /proc：每行 `P|pid|uid|elapsedSec|oomAdj|pssKb|utime|stime|name`。 */
+    /** 采集 /proc：每行 `P|pid|uid|elapsedSec|oomAdj|pssKb|utime|stime|cmdline`。 */
     private fun proc(): String {
         val dir = java.io.File("/proc")
         val files = try { dir.listFiles() } catch (t: Throwable) { XposedBridge.log(t); null }
@@ -154,20 +134,25 @@ object XposedServer {
                     break
                 }
             }
-            val oom = readF("/proc/$pn/oom_score_adj").trim().toIntOrNull() ?: 0
+            var oom = 0
+            val oomS = readF("/proc/$pn/oom_score_adj").trim()
+            if (oomS.isNotEmpty()) oom = oomS.toIntOrNull() ?: 0
             var pss = 0L
             val smaps = readF("/proc/$pn/smaps_rollup")
             for (ln in smaps.lineSequence()) {
                 if (ln.trim().startsWith("Pss:")) {
-                    pss = ln.substringAfter("Pss:").trim().toLongOrNull() ?: 0L
+                    val ps = ln.substringAfter("Pss:").trim().split(Regex("\\s+"))
+                    if (ps.isNotEmpty()) pss = ps[0].toLongOrNull() ?: 0L
                     break
                 }
             }
             val elap = if (up > start * 10) (up - start * 10) / 1000 else 0L
-            out.add("P|$pid|$uid|$elap|$oom|$pss|$ut|$stt|$comm")
+            val cmd = readF("/proc/$pn/cmdline").replace("\u0000", "").trim().split(" ").firstOrNull() ?: comm
+            val nm = if (cmd.isNotBlank()) cmd else comm
+            out.add("P|$pid|$uid|$elap|$oom|$pss|$ut|$stt|$nm")
             cnt++
         }
-        XposedBridge.log("[Thanox] xposed proc count=$cnt")
+        trace("proc count=$cnt")
         return out.joinToString("\n")
     }
 }

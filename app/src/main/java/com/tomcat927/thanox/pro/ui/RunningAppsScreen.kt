@@ -93,10 +93,9 @@ fun RunningAppsScreen(onBack: () -> Unit) {
         cached = r.second
         notRunning = r.third
         loading = false
-        // 后端可用性提示：列表为空且 Shizuku 不可用时，多半是执行后端（Shizuku/root）没起来
+        // 后端可用性提示：列表为空且 Xposed 通道不可用时，说明模块/作用域没生效
         backendHint = if (running.isEmpty() && cached.isEmpty()) {
-            val ready = try { ShizukuManager.canExec() } catch (_: Throwable) { false }
-            if (!ready) "未检测到 Shizuku 或 root 执行权限，无法读取进程。请先启动 Shizuku（或授予 root），再点『刷新』。" else null
+            if (ProcManage.lastSource != "xposed") "未检测到 Xposed 通道（请确认模块已启用、作用域包含系统框架），无法读取进程。请启用后重启设备，再点『刷新』。" else null
         } else null
     }
 

@@ -25,6 +25,9 @@ data class ProcApp(
  */
 object ProcManage {
 
+    /** 最近一次数据来源：xposed=纯 hook 通道，shell=回退命令。 */
+    @Volatile var lastSource: String = "shell"
+
     private fun fmtElapsed(e: String): String {
         val p = e.split(":")
         return when (p.size) {
@@ -99,7 +102,7 @@ object ProcManage {
             a.count += 1
             a.pss += pssV
             if (elap > a.elapSec) a.elapSec = elap
-            val avg = if (elap > 0) ((ut + stt) * 10 / elap).toInt() else 0
+            val avg = if (elap > 0) ((ut + stt) / elap).toInt() else 0
             a.cpu += avg.coerceIn(0, 100)
             if (oomV < 900) a.running = true
         }
@@ -133,9 +136,13 @@ object ProcManage {
         if (xp != null && xp.contains("P|")) {
             try {
                 val r = loadXposed(ctx, thirdOnly, xp)
-                if (r != null) return r
+                if (r != null) {
+                    lastSource = "xposed"
+                    return r
+                }
             } catch (_: Throwable) { }
         }
+        lastSource = "shell"
         val third = try { pkgSet(Shell.exec("pm list packages -3")) } catch (_: Throwable) { emptySet<String>() }
         val all = try { pkgSet(Shell.exec("pm list packages")) } catch (_: Throwable) { emptySet<String>() }
 
