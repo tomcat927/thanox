@@ -17,10 +17,10 @@ Last updated: 2026-12-20
 ## 最近完成（2026-12-20）
 - **纯 Xposed 通道打通（进程管理已切 hook，无 root/Shizuku）**：`XposedServer.kt` 在 system_server 采 `/proc`，hook `ActivityManagerService.onTransact` 自定义 code（0x54484E58）；app `core/Xposed.kt` 反射 `ServiceManager.getService("activity")` + `Parcel.transact`（同官方 Thanox binder 架构）。真机 bd6e7d6b：日志 `binder req op=proc`/`proc count=857`，进程管理显示真实标签、运行中 22，设置页后端显示 `Xposed hook`。动作 op `forcestop`/`appops`/`suspend`/`unsuspend`/`disable`/`enable`/`standby` 均已接：真机 `op=forcestop` 进程消失、`op=appops` CAMERA=ignore、`op=suspend` suspended=true→false、`op=disable` enabled=3→0、`op=standby` 强制 bucket 45↔10（以 shell uid 调 UsageStatsManager，与 `am set-standby-bucket` 等效）。
 - **环境结论（勿再踩）**：本机 app 的 ActivityManager/PackageManager/AppOps/广播/startActivity/剪贴板调用不进入 system_server；各进程文件系统为隔离快照（文件邮箱/MemoryInfo 捎带均不可用）；唯一可靠通道是 Binder 自定义 transaction。
-- **Xposed 模块已启用**：LSPosed 启用本模块 + 作用域「系统框架 system」；`modules_config.db` id7445 `enabled=1`；重装 APK 后需复查 enabled/scope。
+- **本轮续迁**：Rules/CleanupService/PrivacyRecords/WakeLocks 的动作与名单文件读写改为 binder 优先；`standby` 以 shell uid 调 UsageStatsManager 强制生效（真机 bucket 10↔45）。名单文件写入受 `/data/system/thanox` root:root DAC 限制仍回退 shell（读取走 binder）。
 - `863ab95`：**进程管理加载提速**——`ProcManage.load` 每 pid 外部 `cat`/`grep` 改单 shell 内建 `read/while`（红米 ~830 进程 16.9s+18.7s→0.01s+0.22s），真机加载秒开。
 - `687fc23`~`f3920d3`：**UI 视觉/交互对齐官方 + 深色模式**——`OfficialUi.kt` 官方浅/深色板接入 `MainActivity`，全页统一官方组件，旧 Card/硬编码色清退；CI success；真机深色取证。
-- `6050ba5`~`95b8699`：**打开其他应用全套对齐官方**——四态（允许/询问/拒绝/部分允许，`launch_other_app_options_*` 文案+图标色）、总开关 `openapp_enabled`（hook 关闭态不介入）、批量「全部允许/询问/拒绝」；`AllowListActivity`/`LaunchOtherAppRuleActivity` 对齐官方顶栏/行/弹窗（详见 progress-log）。真机取证（bd6e7d6b，`al16~al32.png`）：开关落盘 1/删、四态弹窗落盘 0/1/-1/2、部分允许→允许列表增/整行删/空、批量 217 包询问/拒绝/清零、规则页指南+显示+删除；测试文件已删、恢复 1/0、总开关关。
+- `6050ba5`~`95b8699`：**打开其他应用四态/总开关/批量操作、AllowList 与规则页对齐官方**；真机取证批量询问/拒绝与规则增删，测试后已还原。
 - `ad02706`：规则页对齐官方（详见 progress-log）。
 - `7a57f98`：**隐私记录页**对齐 `CheatRecordViewerActivity`——`PrivacyRecords.kt`(cheat_log 读写/666/`setRecording`→`cheat_log_off`)、`CheatRecordsScreen.kt`(徽标/伪值/相对时间/清空)、伪装 hook 写日志、详情两伪装开关；取证 `pr9~pr15.png`。
 - `601efa0`/`16cae1b`/`b699fc6`/`e708374`/`9cd0fcd`：启动图表页、任务清理设置页、自启详细记录页、唤醒锁拦截页对齐官方（详见 progress-log）。
