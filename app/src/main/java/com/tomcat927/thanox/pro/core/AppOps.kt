@@ -155,7 +155,7 @@ object AppOps {
     }
 
     fun isSuspended(pkg: String): Boolean =
-        Shell.exec("dumpsys package $pkg").contains("suspended=true")
+        (Xposed.dumpsys("package", pkg) ?: Shell.exec("dumpsys package $pkg")).contains("suspended=true")
 
     /** 打开该 App。 */
     fun launch(context: Context, pkg: String): Boolean {

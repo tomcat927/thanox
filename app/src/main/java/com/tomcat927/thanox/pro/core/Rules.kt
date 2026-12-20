@@ -97,15 +97,15 @@ object Rules {
             .lineSequence().map { it.trim().substringBefore(":") }.filter { it.contains(".") }.toSet()
         val third = try { Shell.exec("pm list packages -3") } catch (e: Throwable) { "" }
             .lineSequence().map { it.removePrefix("package:").trim() }.filter { it.isNotBlank() }.toSet()
-        val fgLine = try { Shell.exec("dumpsys activity activities") } catch (e: Throwable) { "" }
+        val fgLine = try { (Xposed.dumpsys("activity", "activities") ?: Shell.exec("dumpsys activity activities")) } catch (e: Throwable) { "" }
         val fg = Regex("topResumedActivity[^\\n]*?([A-Za-z0-9_.]+)/").find(fgLine)?.groupValues?.get(1) ?: ""
         val notifSet: Set<String> = if (!keepNotif) emptySet() else
             Regex("pkg=([A-Za-z0-9_.]+)")
-                .findAll(try { Shell.exec("dumpsys notification --noredact") } catch (e: Throwable) { "" })
+                .findAll(try { (Xposed.dumpsys("notification", "--noredact") ?: Shell.exec("dumpsys notification --noredact")) } catch (e: Throwable) { "" })
                 .map { it.groupValues[1] }.toSet()
         val recentSet: Set<String> = if (!keepRecent) emptySet() else
             Regex("realActivity=\\{([A-Za-z0-9_.]+)/")
-                .findAll(try { Shell.exec("dumpsys activity recents") } catch (e: Throwable) { "" })
+                .findAll(try { (Xposed.dumpsys("activity", "recents") ?: Shell.exec("dumpsys activity recents")) } catch (e: Throwable) { "" })
                 .map { it.groupValues[1] }.toSet()
         // 不清理音频：仅当当前确有音乐播放(isMusicActive)时，保留 media_session 记录的在播应用
         val audioSet: Set<String> = if (!keepAudio) emptySet() else {
@@ -114,7 +114,7 @@ object Rules {
             } catch (_: Throwable) { false }
             if (!music) emptySet() else
                 Regex("packages=([A-Za-z0-9_.]+)")
-                    .findAll(try { Shell.exec("dumpsys media_session") } catch (e: Throwable) { "" })
+                    .findAll(try { (Xposed.dumpsys("media_session") ?: Shell.exec("dumpsys media_session")) } catch (e: Throwable) { "" })
                     .map { it.groupValues[1] }.toSet()
         }
         var n = 0
@@ -140,7 +140,7 @@ object Rules {
             .lineSequence().map { it.trim().substringBefore(":") }.filter { it.contains(".") }.toSet()
         val third = try { Shell.exec("pm list packages -3") } catch (e: Throwable) { "" }
             .lineSequence().map { it.removePrefix("package:").trim() }.filter { it.isNotBlank() }.toSet()
-        val fgLine = try { Shell.exec("dumpsys activity activities") } catch (e: Throwable) { "" }
+        val fgLine = try { (Xposed.dumpsys("activity", "activities") ?: Shell.exec("dumpsys activity activities")) } catch (e: Throwable) { "" }
         val fg = Regex("topResumedActivity[^\\n]*?([A-Za-z0-9_.]+)/").find(fgLine)?.groupValues?.get(1) ?: ""
         var n = 0
         for (p in running.intersect(third)) {

@@ -16,6 +16,13 @@ object Xposed {
     private const val MAGIC_INT = 0x54484E58
     private var next = 0L
 
+    /** 在 system_server 内执行 service dumps（binder dump），失败返回 null。 */
+    fun dumpsys(service: String, vararg args: String): String? {
+        val sb = StringBuilder(service)
+        for (a in args) { sb.append('|'); sb.append(a) }
+        return try { request(Prefs.appCtx, "dumpsys", sb.toString()) } catch (_: Throwable) { null }
+    }
+
     fun request(ctx: Context, op: String, arg: String = ""): String? {
         next++
         val now = try { System.currentTimeMillis() } catch (_: Throwable) { 0L }

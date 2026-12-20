@@ -80,7 +80,7 @@ class CurrentActivityOverlayService : Service() {
             if (!running) return
             Thread {
                 val out = try {
-                    Shell.execPriv("dumpsys activity activities | grep -m1 topResumedActivity")
+                    (Xposed.dumpsys("activity", "activities") ?: Shell.execPriv("dumpsys activity activities | grep -m1 topResumedActivity"))
                 } catch (_: Throwable) { "" }
                 val m = Regex("topResumedActivity=ActivityRecord\\{[^ ]+ [^ ]+ ([^ ]+) ").find(out)
                 val comp = m?.groupValues?.get(1)?.trim()

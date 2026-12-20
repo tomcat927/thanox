@@ -345,6 +345,7 @@ object XposedServer {
                 "fileappend" -> fileAppend(arg)
                 "fileread" -> fileRead(arg)
                 "filedel" -> fileDelete(arg)
+                "dumpsys" -> dumpsys(arg)
                 else -> "ERR|unknown op $op"
             }
         } catch (t: Throwable) {
@@ -648,6 +649,59 @@ object XposedServer {
             XposedBridge.log(t)
             "ERR|filedel " + (t.message ?: "?")
         }
+    }
+
+    /** arg = service|arg1|arg2...；在 system_server 内通过 IBinder.dump 读取，不启 shell。 */
+    private fun dumpsys(arg: String): String {
+        val parts = arg.split("|")
+        val svc = parts.getOrElse(0) { "" }
+        if (svc.isEmpty()) return "ERR|svc"
+        val dargs = if (parts.size > 1) parts.subList(1, parts.size).toTypedArray() else emptyArray()
+        val ib = try {
+            val sm = Class.forName("android.os.ServiceManager")
+            sm.getMethod("getService", String::class.java).invoke(null, svc)
+        } catch (t: Throwable) {
+            XposedBridge.log(t)
+            null
+        } ?: return "ERR|nosvc $svc"
+        val pipe = try {
+            android.os.ParcelFileDescriptor.createPipe()
+        } catch (t: Throwable) {
+            XposedBridge.log(t)
+            return "ERR|pipe"
+        }
+        val rd = pipe[0]
+        val wr = pipe[1]
+        val sb = StringBuilder()
+        val reader = Thread {
+            try {
+                val ins = java.io.FileInputStream(rd.fileDescriptor)
+                val buf = ByteArray(8192)
+                while (true) {
+                    val n = ins.read(buf)
+                    if (n < 0) break
+                    sb.append(String(buf, 0, n))
+                }
+                ins.close()
+            } catch (_: Throwable) {
+            } finally {
+                try { rd.close() } catch (_: Throwable) { }
+            }
+        }
+        reader.isDaemon = true
+        reader.start()
+        try {
+            XposedHelpers.callMethod(ib, "dump", wr.fileDescriptor, dargs)
+        } catch (t: Throwable) {
+            XposedBridge.log(t)
+            try { wr.close() } catch (_: Throwable) { }
+            return "ERR|dump " + (t.message ?: "?")
+        } finally {
+            try { wr.close() } catch (_: Throwable) { }
+        }
+        try { reader.join(3000) } catch (_: Throwable) { }
+        trace("dumpsys $svc len=" + sb.length)
+        return sb.toString()
     }
 
     private fun readF(path: String): String = try {        val f = java.io.File(path)

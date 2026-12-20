@@ -101,7 +101,7 @@ object WakeLocks {
 
     /** 当前持有中的唤醒锁（`dumpsys power` 的 Wake Locks 段）。 */
     fun held(): List<Item> {
-        val out = try { Shell.exec("dumpsys power") } catch (_: Throwable) { "" }
+        val out = try { (Xposed.dumpsys("power") ?: Shell.exec("dumpsys power")) } catch (_: Throwable) { "" }
         val items = ArrayList<Item>()
         val start = out.indexOf("Wake Locks:")
         if (start < 0) return items
@@ -127,7 +127,7 @@ object WakeLocks {
      * 行形如 `Wake lock u0a260 AudioMix: 16h 37m ...` / `Wake lock 1041 AudioMix: ...`。
      */
     fun history(limitPerApp: Int = 12): List<Item> {
-        val out = try { Shell.exec("dumpsys batterystats") } catch (_: Throwable) { "" }
+        val out = try { (Xposed.dumpsys("batterystats") ?: Shell.exec("dumpsys batterystats")) } catch (_: Throwable) { "" }
         if (out.isBlank()) return emptyList()
         val items = ArrayList<Item>()
         var inSection = false
