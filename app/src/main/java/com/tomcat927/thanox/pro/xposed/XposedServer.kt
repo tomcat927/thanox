@@ -182,9 +182,11 @@ object XposedServer {
         installBinder(cl)
     }
 
+    @Volatile private var recentCbInstalled = false
+
     /** 注册 RecentTasks$Callbacks，任务移除时写入 task_removed（app 立即消费）。 */
     private fun installRecentCallback(atm: Any?, cl: ClassLoader) {
-        if (atm == null) return
+        if (atm == null || recentCbInstalled) return
         val cbCls = XposedHelpers.findClass("com.android.server.wm.RecentTasks\$Callbacks", cl)
         val handler = java.lang.reflect.InvocationHandler { _, method, args ->
             try {
@@ -210,6 +212,7 @@ object XposedServer {
         val proxy = java.lang.reflect.Proxy.newProxyInstance(cbCls.classLoader, arrayOf(cbCls), handler)
         val recentTasks = XposedHelpers.getObjectField(atm, "mRecentTasks") ?: return
         XposedHelpers.callMethod(recentTasks, "registerCallback", proxy)
+        recentCbInstalled = true
         XposedBridge.log("[Thanox] XposedServer recent-removed callback installed")
     }
 
@@ -223,6 +226,9 @@ object XposedServer {
 
     /** 过滤 getRecentTasks 返回的 ParceledListSlice：最近任务排除名单（当前前台应用不隐藏）。 */
     private fun filterRecentTasks(param: XC_MethodHook.MethodHookParam) {
+        if (!recentCbInstalled) {
+            installRecentCallback(param.thisObject, clRef ?: return)
+        }
         val res = param.result ?: return
         val excludes = readF("/data/system/thanox_x/recent_exclude")
             .lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toSet()
