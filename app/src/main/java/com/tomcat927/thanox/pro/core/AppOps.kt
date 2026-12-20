@@ -116,12 +116,9 @@ object AppOps {
 
     /** 读回多行状态（用于详情展示）。 */
     fun readState(pkg: String): String = buildString {
-        append("RUN_IN_BACKGROUND: ").append(readOp(pkg, "RUN_IN_BACKGROUND")).append('
-')
-        append("RUN_ANY_IN_BACKGROUND: ").append(readOp(pkg, "RUN_ANY_IN_BACKGROUND")).append('
-')
-        append("WAKE_LOCK: ").append(readOp(pkg, "WAKE_LOCK")).append('
-')
+        append("RUN_IN_BACKGROUND: ").append(readOp(pkg, "RUN_IN_BACKGROUND")).append("\n")
+        append("RUN_ANY_IN_BACKGROUND: ").append(readOp(pkg, "RUN_ANY_IN_BACKGROUND")).append("\n")
+        append("WAKE_LOCK: ").append(readOp(pkg, "WAKE_LOCK")).append("\n")
         append("BUCKET: ").append(readBucket(pkg))
     }
 

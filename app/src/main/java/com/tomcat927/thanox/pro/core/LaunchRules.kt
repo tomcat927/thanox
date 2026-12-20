@@ -55,8 +55,7 @@ object LaunchRules {
 
     /** 覆盖写一个 root 644 文本文件（每行一条，避免 shell 注入用单引号包裹）。 */
     private fun writeLines(path: String, lines: List<String>) {
-        val body = lines.joinToString("
-")
+        val body = lines.joinToString("\n")
         Xposed.request(Prefs.appCtx, "filewrite", "$path|$body")
     }
 
