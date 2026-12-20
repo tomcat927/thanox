@@ -548,12 +548,21 @@ object XposedServer {
 
     private const val TPDIR = "/data/system/thanox/"
 
+    private fun chmodExec(path: String, mode: String) {
+        try {
+            Runtime.getRuntime().exec(arrayOf("/system/bin/chmod", mode, path)).waitFor()
+        } catch (_: Throwable) {
+        }
+    }
+
     private fun fileWrite(arg: String): String {
         val p = arg.split("|", limit = 2)
         val path = p[0]
         if (!path.startsWith(TPDIR)) return "ERR|path"
         return try {
             val f = java.io.File(path)
+            f.parentFile?.absolutePath?.let { chmodExec(it, "0777") }
+            if (f.exists()) chmodExec(path, "0666")
             f.writeText(p.getOrElse(1) { "" })
             // 校验真实写入；失败返回 ERR 让 app 回退 shell
             val content = p.getOrElse(1) { "" }
@@ -577,6 +586,8 @@ object XposedServer {
             val exists = cur.lineSequence().any { it.trim() == line }
             if (!exists) {
                 val sep = if (cur.isEmpty() || cur.endsWith("\n")) "" else "\n"
+                java.io.File(path).parentFile?.absolutePath?.let { chmodExec(it, "0777") }
+                chmodExec(path, "0666")
                 java.io.File(path).appendText(sep + line + "\n")
                 val after = readF(path)
                 if (!after.lineSequence().any { it.trim() == line }) return "ERR|verify"
@@ -599,6 +610,7 @@ object XposedServer {
         val path = arg.split("|", limit = 2)[0]
         if (!path.startsWith(TPDIR)) return "ERR|path"
         return try {
+            java.io.File(path).parentFile?.absolutePath?.let { chmodExec(it, "0777") }
             val ok = java.io.File(path).delete()
             if (!ok) return "ERR|delete"
             trace("filedel $path")
