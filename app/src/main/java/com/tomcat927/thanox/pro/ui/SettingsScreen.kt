@@ -249,7 +249,7 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
     }
 
     LaunchedEffect(Unit) {
-        backend = withContext(Dispatchers.IO) { backendLabelText() }
+        backend = withContext(Dispatchers.IO) { backendLabelText(ctx) }
         if (UpdateManager.isAuto(ctx)) {
             val vc = currentVersionCode(ctx)
             val info = withContext(Dispatchers.IO) { UpdateManager.checkForUpdate(ctx, vc) }
@@ -496,9 +496,9 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                 Spacer(Modifier.height(6.dp))
                 TextButton(onClick = {
                     if (!ShizukuManager.hasPermission()) {
-                        ShizukuManager.requestPermission { backend = backendLabelText() }
+                        ShizukuManager.requestPermission { backend = backendLabelText(ctx) }
                     }
-                    backend = backendLabelText()
+                    backend = backendLabelText(ctx)
                 }) { Text("请求 Shizuku 授权 / 刷新", fontSize = 14.sp, color = OxColors.primary) }
             }
         }
