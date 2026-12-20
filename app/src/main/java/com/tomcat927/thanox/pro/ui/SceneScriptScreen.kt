@@ -30,7 +30,7 @@ import kotlinx.coroutines.withContext
 /** 最小场景脚本编辑器：一行一条命令，立即执行。 */
 @Composable
 fun SceneScriptScreen(onBack: () -> Unit) {
-    var script by remember { mutableStateOf("allow com.example.app\nrestrict com.example.other\ncleanall") }
+    var script by remember { mutableStateOf("") }
     var result by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxSize().background(OxColors.background)) {
