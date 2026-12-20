@@ -74,32 +74,29 @@ object ProcManage {
             }
         } catch (_: Throwable) { }
 
-        // 每进程 oom_score_adj（一次 shell 批量读）
+        // 每进程 oom_score_adj 与 PSS（对齐官方内存口径）；单次 shell 内用内建 read/while，
+        // 避免对每个 pid 起外部 cat/grep 进程（红米 ~830 进程时 2 个循环原耗时 ~35s）。
         val oom = HashMap<Int, Int>()
-        if (procs.isNotEmpty()) {
-            try {
-                val cmd = "for p in " + procs.joinToString(" ") { it.pid.toString() } +
-                        "; do echo \"\$p \$(cat /proc/\$p/oom_score_adj 2>/dev/null)\"; done"
-                for (line in Shell.exec(cmd).lineSequence()) {
-                    val t = line.trim().split(" ")
-                    if (t.size >= 2) {
-                        val pid = t[0].toIntOrNull(); val adj = t[1].toIntOrNull()
-                        if (pid != null && adj != null) oom[pid] = adj
-                    }
-                }
-            } catch (_: Throwable) { }
-        }
-
-        // 每进程 PSS（对齐官方内存口径）
         val pss = HashMap<Int, Long>()
         if (procs.isNotEmpty()) {
             try {
-                val cmd = "for p in " + procs.joinToString(" ") { it.pid.toString() } +
-                        "; do echo \"P \$p \$(grep '^Pss:' /proc/\$p/smaps_rollup 2>/dev/null | head -1)\"; done"
-                Regex("P (\\d+) Pss:\\s+(\\d+)").findAll(Shell.exec(cmd)).forEach { m ->
-                    val pid = m.groupValues[1].toIntOrNull()
-                    val kb = m.groupValues[2].toLongOrNull()
-                    if (pid != null && kb != null) pss[pid] = kb
+                val cmd = "for p in " + procs.joinToString(" ") { it.pid.toString() } + "; do " +
+                        "if read -r a < /proc/\$p/oom_score_adj; then echo \"O \$p \$a\"; fi; " +
+                        "while read -r l; do case \"\$l\" in Pss:*) echo \"P \$p \$l\"; break;; esac; done < /proc/\$p/smaps_rollup; " +
+                        "done 2>/dev/null"
+                for (line in Shell.exec(cmd).lineSequence()) {
+                    val mo = Regex("^O (\\d+) (-?\\d+)").find(line)
+                    if (mo != null) {
+                        val pid = mo.groupValues[1].toIntOrNull()
+                        val adj = mo.groupValues[2].toIntOrNull()
+                        if (pid != null && adj != null) oom[pid] = adj
+                    }
+                    val mp = Regex("^P (\\d+) Pss:\\s+(\\d+)").find(line)
+                    if (mp != null) {
+                        val pid = mp.groupValues[1].toIntOrNull()
+                        val kb = mp.groupValues[2].toLongOrNull()
+                        if (pid != null && kb != null) pss[pid] = kb
+                    }
                 }
             } catch (_: Throwable) { }
         }
