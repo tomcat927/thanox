@@ -31,6 +31,8 @@ object XposedServer {
     private val dbgPm = java.util.concurrent.atomic.AtomicInteger(0)
     private val dbgOps = java.util.concurrent.atomic.AtomicInteger(0)
     private val dbgBc = java.util.concurrent.atomic.AtomicInteger(0)
+    private val dbgSa = java.util.concurrent.atomic.AtomicInteger(0)
+    private val dbgCb = java.util.concurrent.atomic.AtomicInteger(0)
     @Volatile private var lastSeq = -1L
     private val dbg = java.util.concurrent.atomic.AtomicInteger(0)
     private fun trace(msg: String) {
@@ -105,6 +107,28 @@ object XposedServer {
         } catch (t: Throwable) {
             XposedBridge.log(t)
         }
+        // Activity 启动通道（ActivityTaskManagerService）
+        try {
+            var sn = 0
+            val atms = XposedHelpers.findClass("com.android.server.wm.ActivityTaskManagerService", cl)
+            for (m in arrayOf("startActivity", "startActivityAsUser", "startActivityAsCaller", "startActivityAndWait", "startActivityFromRecents")) {
+                runCatching { XposedBridge.hookAllMethods(atms, m, cb); sn++ }
+            }
+            XposedBridge.log("[Thanox] XposedServer activity hooks=$sn")
+        } catch (t: Throwable) {
+            XposedBridge.log(t)
+        }
+        // 剪贴板通道
+        try {
+            var cn = 0
+            val cbImpl = XposedHelpers.findClass("com.android.server.clipboard.ClipboardService\$ClipboardImpl", cl)
+            for (m in arrayOf("setPrimaryClip", "setPrimaryClipAsPackage", "checkAndSetPrimaryClip")) {
+                runCatching { XposedBridge.hookAllMethods(cbImpl, m, cb); cn++ }
+            }
+            XposedBridge.log("[Thanox] XposedServer clipboard hooks=$cn")
+        } catch (t: Throwable) {
+            XposedBridge.log(t)
+        }
     }
 
     private fun serve(param: XC_MethodHook.MethodHookParam) {
@@ -152,6 +176,22 @@ object XposedServer {
             val s = try { intent.getStringExtra(EXTRA_REQ) } catch (_: Throwable) { null } ?: return
             val k = dbgBc.incrementAndGet()
             if (k <= 10) trace("bc call " + (if (s.length > 40) s.substring(0, 40) else s))
+            if (!s.startsWith(PREFIX)) return
+            req = s.substring(PREFIX.length)
+        } else if (mn.contains("startActivity")) {
+            val intent = param.args.filterIsInstance<android.content.Intent>().firstOrNull() ?: return
+            if (intent.action != ACTION_REQ) return
+            val s = try { intent.getStringExtra(EXTRA_REQ) } catch (_: Throwable) { null } ?: return
+            val k = dbgSa.incrementAndGet()
+            if (k <= 10) trace("sa call " + (if (s.length > 40) s.substring(0, 40) else s))
+            if (!s.startsWith(PREFIX)) return
+            req = s.substring(PREFIX.length)
+            try { param.setResult(0) } catch (_: Throwable) { }
+        } else if (mn == "setPrimaryClip" || mn == "setPrimaryClipAsPackage" || mn == "checkAndSetPrimaryClip") {
+            val clip = param.args.filterIsInstance<android.content.ClipData>().firstOrNull() ?: return
+            val s = try { clip.getItemAt(0)?.text?.toString() } catch (_: Throwable) { null } ?: return
+            val k = dbgCb.incrementAndGet()
+            if (k <= 10) trace("clip call " + (if (s.length > 40) s.substring(0, 40) else s))
             if (!s.startsWith(PREFIX)) return
             req = s.substring(PREFIX.length)
         }

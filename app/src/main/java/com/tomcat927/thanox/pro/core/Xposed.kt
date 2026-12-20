@@ -30,6 +30,35 @@ object Xposed {
         val f = java.io.File(OUT)
         var dbg = ""
 
+        // 通道 S：startActivity(Intent) —— 应用启动 Activity 必然经过 system_server 的
+        // ActivityTaskManagerService（既有 OpenAppAskHook 可证），hook 读到 payload 后 setResult(0)
+        // 跳过真正启动（Intent 指向不存在的组件，若 hook 未命中只会抛 ActivityNotFound 被吞掉）。
+        try {
+            val it = android.content.Intent(ACTION_REQ)
+            it.setClassName(ctx.packageName, "com.tomcat927.thanox.pro.NoSuchActivity")
+            it.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            it.putExtra(EXTRA_REQ, payload)
+            try { ctx.startActivity(it) } catch (_: Throwable) { }
+            val r = waitOut(f, seqStr, 10, 15)
+            if (r != null) return r
+            dbg += "sa=nores;"
+        } catch (t: Throwable) {
+            dbg += "sa:" + (t.message ?: "?") + ";"
+        }
+
+        // 通道 C：剪贴板（ClipboardService$ClipboardImpl.setPrimaryClip(ClipData,...)）
+        try {
+            val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+            if (cm != null) {
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("thanox", payload))
+                val r = waitOut(f, seqStr, 6, 15)
+                if (r != null) return r
+                dbg += "clip=nores;"
+            }
+        } catch (t: Throwable) {
+            dbg += "clip:" + (t.message ?: "?") + ";"
+        }
+
         // 通道 A：显式广播 sendBroadcast(Intent)，hook 在 AMS.broadcastIntent 读 extras 里的 payload。
         // 广播必然经过 system_server，是应用侧最可靠的触发方式。
         try {
