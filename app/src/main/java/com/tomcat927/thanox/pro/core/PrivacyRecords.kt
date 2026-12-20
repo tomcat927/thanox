@@ -36,7 +36,7 @@ object PrivacyRecords {
     fun setRecording(enabled: Boolean) {
         if (enabled) {
             val r = try { Xposed.request(Prefs.appCtx, "filedel", FILE_OFF) } catch (_: Throwable) { null }
-            if (r == null) Shell.exec("rm -f $FILE_OFF")
+            if (r != "ok") Shell.exec("rm -f $FILE_OFF")
         } else {
             val r = try { Xposed.request(Prefs.appCtx, "filewrite", "$FILE_OFF|1") } catch (_: Throwable) { null }
             if (r != "ok") Shell.exec("mkdir -p /data/system/thanox; echo 1 > $FILE_OFF; chmod 644 $FILE_OFF")
