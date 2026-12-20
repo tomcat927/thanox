@@ -22,7 +22,8 @@ object PrivacyRecords {
 
     /** 创建/放权记录文件，让 system_server 等进程可追加（幂等）。 */
     fun ensure() {
-        val cur = try { Xposed.request(Prefs.appCtx, "fileread", FILE_LOG) } catch (_: Throwable) { null }\r\n        if (cur != null) {
+        val cur = try { Xposed.request(Prefs.appCtx, "fileread", FILE_LOG) } catch (_: Throwable) { null }
+        if (cur != null) {
             try { Xposed.request(Prefs.appCtx, "filewrite", "$FILE_LOG|$cur") } catch (_: Throwable) { }
         }
     }
