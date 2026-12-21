@@ -1,3 +1,7 @@
+import java.time.Instant
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -15,7 +19,7 @@ android {
         // versionCode 自动时间递增：默认「自 2020-01-01 UTC 起的分钟数」，避免手写常量忘记 +1 导致
         // 更新检测永远判定「已是最新」（旧值写死 12 → 新包也是 12 → 12>12 恒 false）。
         // 发布/CI 可显式覆盖：-PthanoxVersionCode=NNN 或环境变量 THANOX_VERSION_CODE。
-        val base2020 = java.time.Instant.parse("2020-01-01T00:00:00Z").toEpochMilli()
+        val base2020 = Instant.parse("2020-01-01T00:00:00Z").toEpochMilli()
         val autoVersionCode = ((System.currentTimeMillis() - base2020) / 60_000L).toInt()
         versionCode = System.getenv("THANOX_VERSION_CODE")?.toIntOrNull()
             ?: (project.findProperty("thanoxVersionCode") as String?)?.toIntOrNull()
@@ -23,8 +27,7 @@ android {
         // versionName 默认日期（UTC），可覆盖：-PthanoxVersionName=X / THANOX_VERSION_NAME。
         versionName = System.getenv("THANOX_VERSION_NAME")
             ?: (project.findProperty("thanoxVersionName") as String?)
-            ?: java.time.format.DateTimeFormatter.ofPattern("yyyy.MM.dd")
-                .format(java.time.Instant.now().atZone(java.time.ZoneOffset.UTC))
+            ?: DateTimeFormatter.ofPattern("yyyy.MM.dd").format(Instant.now().atZone(ZoneOffset.UTC))
     }
 
     signingConfigs {
