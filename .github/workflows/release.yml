@@ -1,0 +1,112 @@
+name: release
+
+# 打 tag（v*）或手动触发时：构建 release APK + 生成 latest.json（version_code 与 APK 一致）+ 发布 GitHub Release。
+# 日常 push 到 main 只走 build.yml 产出 artifact，不刷 Release。
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: 'versionName（如 2026.12.21）。留空则用 tag 去掉 v 或 UTC 日期'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Compute version
+        id: ver
+        run: |
+          BASE=$(date -u -d '2020-01-01' +%s)
+          VC=$(( ( $(date -u +%s) - BASE ) / 60 ))
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            TAG="${GITHUB_REF_NAME}"
+            VN="${TAG#v}"
+          else
+            VN="${{ github.event.inputs.version_name }}"
+            if [ -z "$VN" ]; then VN=$(date -u +%Y.%m.%d); fi
+            TAG="v${VN}-${VC}"
+          fi
+          {
+            echo "vc=$VC"
+            echo "vn=$VN"
+            echo "tag=$TAG"
+          } >> "$GITHUB_OUTPUT"
+          echo "computed -> VC=$VC VN=$VN TAG=$TAG"
+
+      - name: Build release APK
+        env:
+          THANOX_VERSION_CODE: ${{ steps.ver.outputs.vc }}
+          THANOX_VERSION_NAME: ${{ steps.ver.outputs.vn }}
+          THANOX_KEYSTORE: ${{ secrets.THANOX_KEYSTORE }}
+          THANOX_KEYSTORE_PASSWORD: ${{ secrets.THANOX_KEYSTORE_PASSWORD }}
+          THANOX_KEY_ALIAS: ${{ secrets.THANOX_KEY_ALIAS }}
+          THANOX_KEY_PASSWORD: ${{ secrets.THANOX_KEY_PASSWORD }}
+        run: gradle :app:assembleRelease --no-daemon --stacktrace
+
+      - name: Locate + hash APK
+        id: apk
+        run: |
+          APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
+          echo "apk=$APK" >> "$GITHUB_OUTPUT"
+          echo "sha=$(sha256sum "$APK" | awk '{print $1}')" >> "$GITHUB_OUTPUT"
+          ls -l "$APK"
+
+      - name: Generate latest.json
+        env:
+          VC: ${{ steps.ver.outputs.vc }}
+          TAG: ${{ steps.ver.outputs.tag }}
+          SHA: ${{ steps.apk.outputs.sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          APK_PROXY="https://gh-proxy.com/https://github.com/${REPO}/releases/latest/download/app-release.apk"
+          APK_DIRECT="https://github.com/${REPO}/releases/latest/download/app-release.apk"
+          REL_URL="https://github.com/${REPO}/releases/tag/${TAG}"
+          cat > latest.json <<EOF
+          {
+            "version_code": ${VC},
+            "tag_name": "${TAG}",
+            "apk": "${APK_PROXY}",
+            "github_apk": "${APK_DIRECT}",
+            "apk_sha256": "${SHA}",
+            "github_apk_sha256": "${SHA}",
+            "release_url": "${REL_URL}",
+            "release_notes": "Thanox ${TAG}"
+          }
+          EOF
+          echo "----- latest.json -----"
+          cat latest.json
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.ver.outputs.tag }}
+        run: |
+          gh release create "$TAG" \
+            "app/build/outputs/apk/release/app-release.apk#app-release.apk" \
+            "latest.json#latest.json" \
+            --title "$TAG" \
+            --notes "Thanox $TAG" \
+            --latest

@@ -112,8 +112,17 @@ object UpdateManager {
     }
 
     private fun versionCodeFromTag(tag: String): Int {
-        val m = Regex("-(\\d+)$").find(tag) ?: return 0
-        return m.groupValues[1].toIntOrNull() ?: 0
+        // 优先解析 -<数字> 后缀（如 v2026.12.21-3600000）
+        Regex("-(\\d+)$").find(tag)?.let { return it.groupValues[1].toIntOrNull() ?: 0 }
+        // 兼容 vYYYY.MM.DD：转成「自 2020-01-01 UTC 起的分钟数」，与 build.gradle 的 versionCode 同口径
+        val m = Regex("^v?(\\d{4})\\.(\\d{1,2})\\.(\\d{1,2})$").find(tag) ?: return 0
+        return try {
+            val epoch = java.time.LocalDate.of(
+                m.groupValues[1].toInt(), m.groupValues[2].toInt(), m.groupValues[3].toInt()
+            ).atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+            val base = java.time.Instant.parse("2020-01-01T00:00:00Z").toEpochMilli()
+            if (epoch < base) 0 else ((epoch - base) / 60_000L).toInt()
+        } catch (_: Throwable) { 0 }
     }
 
     fun hasInstallPermission(ctx: Context): Boolean =

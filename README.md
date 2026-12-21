@@ -13,9 +13,15 @@
 - **模型**：自 v0.12 起采用 **白名单(allow) 模型** —— 后台运行=加入白名单免清理；一键加速/锁屏清理=清理全部后台第三方、白名单豁免；任务清理=独立“任务清理名单”；后台启动=禁止自启黑名单（`autostart_block`，Xposed 真拦截，默认允许/关闭即禁止）。
 - 逐项对齐清单与证据见 [`docs/thanox-feature-parity.md`](docs/thanox-feature-parity.md) 与 [`docs/xposed-module.md`](docs/xposed-module.md)。
 
-## 当前版本 v0.11.0
+## 版本与更新
 
-> **v0.11 热更新（对齐 notion-app-android）**：manifest/APK 走 **GitHub Release 资产**（`releases/latest/download/...`）；下载交给**系统 DownloadManager**（进程冻结/被杀不中断），流式 **SHA-256** 校验后落盘并发「更新就绪」通知；安装走 **FileProvider + 系统安装器**，未授权时引导「安装未知应用」、返回 App 自动续装。
+> **版本号**：`versionCode` 由构建自动生成 ——「自 2020-01-01 UTC 起的分钟数」，单调递增，不再手写成常量（历史上写死 `12` 会导致新包也是 12，`12 > 12` 恒为 false，从而永远「已是最新」）。`versionName` 默认取构建日期（如 `2026.12.21`）。CI/发布可用 `-PthanoxVersionCode` / `-PthanoxVersionName` 或环境变量 `THANOX_VERSION_CODE` / `THANOX_VERSION_NAME` 覆盖。
+>
+> **发布（热更新来源）**：`.github/workflows/release.yml` 在**打 `v*` tag（或手动 dispatch）**时构建 release APK，生成 `latest.json`（其 `version_code` 与 APK 内版本号一致），并发布 GitHub Release（资产 `app-release.apk` + `latest.json`）。App 通过 `releases/latest/download/latest.json` 检测更新。日常 push 到 `main` 只走 `build.yml` 产出 artifact，不产生 Release。发版步骤：`git tag v2026.12.21 && git push origin v2026.12.21`。
+>
+> **签名一致性（重要）**：更新是覆盖安装，Release APK 必须与手机上已装版本使用**同一签名证书**，否则下载校验通过后仍会 `INSTALL_FAILED_UPDATE_INCOMPATIBLE`。发布工作流已映射 `THANOX_KEYSTORE` / `THANOX_KEYSTORE_PASSWORD` / `THANOX_KEY_ALIAS` / `THANOX_KEY_PASSWORD` 四个 Secrets；未配置时会退回 debug 签名（每个 runner 的 debug key 不同，**不能用于覆盖安装**），务必在仓库 Secrets 配好固定 keystore。
+>
+> **热更新链路（对齐 notion-app-android）**：manifest/APK 走 **GitHub Release 资产**（`releases/latest/download/...`）；下载交给**系统 DownloadManager**（进程冻结/被杀不中断），流式 **SHA-256** 校验后落盘并发「更新就绪」通知；安装走 **FileProvider + 系统安装器**，未授权时引导「安装未知应用」、返回 App 自动续装。
 
 ### 应用管理（v0.2 / v0.6 / v0.7 / v0.8）
 - 读取可启动应用列表，搜索、多选、全选/清空
