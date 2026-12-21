@@ -24,6 +24,7 @@ Last updated: 2026-12-21
 - **开关列表已开启优先排序（2026-12-21）**：`AppToggleScreen` 已勾选置顶（组内按名称/包名），覆盖后台运行/后台启动/任务清理/智能冻结/隐匿等；真机「后台运行」顶部=MicroG RE、微信。
 - **下载强制 Clash 代理**：GitHub 下载一律 `HTTPS_PROXY=http://127.0.0.1:7897`，禁止直连（见 AGENTS.md 第4条、docs/devices.md）。
 - **修复划卡即停误杀刚启动应用（雨见浏览器闪退，2026-12-21，`1e3a38b`）**：根因=轮询把「dumpsys 读不到/截断、陈旧 task_removed 事件」当成「被划掉」，叠加 watch 模式 threshold=1、不看白名单/前台；修复=读取失败返回 null 跳过本轮、threshold=2、watch 也看 allow/protect、强停前跳过前台+二次复核、task_removed 仅对确已不在最近任务的包生效、`dumpsys` join 8s+截断 `ERR|trunc`。CI `50719636114` 全绿；一加真机：雨见存活 35s+（旧版 ~5s 死）、负例划卡仍强停 lightcopy、陈旧事件不再秒杀。**注**：`dumpsys` 截断标记属 system_server 侧，需下次重启/重载模块生效。
+- **修复「检查更新永远显示已是最新」并重建发布流水线（2026-12-21，`c8dd4c8`/`63291d6`/`5bca292`）**：根因=①`versionCode` 写死 `12`（新包仍 12 → `12>12` 恒 false）；②CI `build.yml` 只出 artifact、从不建 Release/`latest.json`，线上唯一 release 是 2026-12-09 的 `v0.11.0-test`（`latest.json` version_code=12）。修复=①`app/build.gradle.kts` versionCode 改为「自 2020-01-01 UTC 起的分钟数」自动递增（可覆盖），versionName 默认日期；②新增 `.github/workflows/release.yml`：打 `v*` tag/手动 dispatch 时构建 release APK + 生成 latest.json（version_code 与 APK 一致）+ `gh release create`，`build.yml` 加 `tags-ignore` 防重复；③`versionCodeFromTag` 兼容 `vYYYY.MM.DD`；④签名改为支持 Secret `THANOX_KEYSTORE_B64`。**证据**：CI `50725233513` 全绿；构建产物 `install -r` 实测 `versionCode 12→3666484`、`versionName 2026.12.21`。**签名坑**：CI debug 签名每次不同（实测 `ba3bdef9`≠`c7e3ba06`），普通机覆盖安装会 `INSTALL_FAILED_UPDATE_INCOMPATIBLE`（本机能装仅因 APatch+Vector 绕签名）→ 必须配固定 keystore，老设备首次需卸载重装。
 
 ## 进行中 / 阻塞
 - 无代码半成品。
