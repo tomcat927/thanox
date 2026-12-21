@@ -56,11 +56,22 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           echo "computed -> VC=$VC VN=$VN TAG=$TAG"
 
+      - name: Materialize keystore (optional)
+        env:
+          KS_B64: ${{ secrets.THANOX_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/thanox.jks"
+            echo "THANOX_KEYSTORE=$RUNNER_TEMP/thanox.jks" >> "$GITHUB_ENV"
+            echo "keystore materialized (stable signing)"
+          else
+            echo "::warning::未配置 THANOX_KEYSTORE_B64，将退回 debug 签名；不同构建签名不一致，普通真机覆盖安装会 INSTALL_FAILED_UPDATE_INCOMPATIBLE"
+          fi
+
       - name: Build release APK
         env:
           THANOX_VERSION_CODE: ${{ steps.ver.outputs.vc }}
           THANOX_VERSION_NAME: ${{ steps.ver.outputs.vn }}
-          THANOX_KEYSTORE: ${{ secrets.THANOX_KEYSTORE }}
           THANOX_KEYSTORE_PASSWORD: ${{ secrets.THANOX_KEYSTORE_PASSWORD }}
           THANOX_KEY_ALIAS: ${{ secrets.THANOX_KEY_ALIAS }}
           THANOX_KEY_PASSWORD: ${{ secrets.THANOX_KEY_PASSWORD }}

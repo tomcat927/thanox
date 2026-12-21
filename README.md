@@ -19,7 +19,7 @@
 >
 > **发布（热更新来源）**：`.github/workflows/release.yml` 在**打 `v*` tag（或手动 dispatch）**时构建 release APK，生成 `latest.json`（其 `version_code` 与 APK 内版本号一致），并发布 GitHub Release（资产 `app-release.apk` + `latest.json`）。App 通过 `releases/latest/download/latest.json` 检测更新。日常 push 到 `main` 只走 `build.yml` 产出 artifact，不产生 Release。发版步骤：`git tag v2026.12.21 && git push origin v2026.12.21`。
 >
-> **签名一致性（重要）**：更新是覆盖安装，Release APK 必须与手机上已装版本使用**同一签名证书**，否则下载校验通过后仍会 `INSTALL_FAILED_UPDATE_INCOMPATIBLE`。发布工作流已映射 `THANOX_KEYSTORE` / `THANOX_KEYSTORE_PASSWORD` / `THANOX_KEY_ALIAS` / `THANOX_KEY_PASSWORD` 四个 Secrets；未配置时会退回 debug 签名（每个 runner 的 debug key 不同，**不能用于覆盖安装**），务必在仓库 Secrets 配好固定 keystore。
+> **签名一致性（重要）**：更新是覆盖安装，Release APK 必须与手机上已装版本使用**同一签名证书**，否则下载校验通过后仍会 `INSTALL_FAILED_UPDATE_INCOMPATIBLE`。**GitHub Actions 的 debug 签名每次构建都不同**（实测两次 CI 包签名 `ba3bdef9` ≠ `c7e3ba06`），只能用于签名校验被绕过的设备（如 APatch+Vector），**普通手机不能用 debug 包互相覆盖**。正确做法：把固定 keystore 以 base64 存入仓库 Secret `THANOX_KEYSTORE_B64`（外加 `THANOX_KEYSTORE_PASSWORD` / `THANOX_KEY_ALIAS` / `THANOX_KEY_PASSWORD`），发布工作流会解码成文件并用于签名。首次从"旧的、不同签名的包"迁移到固定 key 时，老设备需**卸载重装一次**（数据可用 App 内导出/导入迁移）。
 >
 > **热更新链路（对齐 notion-app-android）**：manifest/APK 走 **GitHub Release 资产**（`releases/latest/download/...`）；下载交给**系统 DownloadManager**（进程冻结/被杀不中断），流式 **SHA-256** 校验后落盘并发「更新就绪」通知；安装走 **FileProvider + 系统安装器**，未授权时引导「安装未知应用」、返回 App 自动续装。
 
