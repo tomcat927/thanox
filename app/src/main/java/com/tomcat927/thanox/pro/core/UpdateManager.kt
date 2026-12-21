@@ -55,47 +55,43 @@ object UpdateManager {
         return c
     }
 
-    private fun httpGet(url: String, forceProxy: Boolean, direct: Boolean, accept: String?): String? = try {
+    /** 抓取文本，返回 (正文, 错误原因)。正文为 null 时第二项是失败原因（HTTP 码/异常），便于区分失败与“已是最新”。 */
+    private fun httpGetDetailed(url: String, forceProxy: Boolean, direct: Boolean, accept: String?): Pair<String?, String?> = try {
         val c = openConn(url, forceProxy, direct)
         if (accept != null) c.setRequestProperty("Accept", accept)
         val code = c.responseCode
-        Stats.log("update: http=" + code + " url=" + url.take(48))
-        if (code != 200) null else c.inputStream.bufferedReader().use { it.readText() }
+        Stats.log("update: http=" + code + " url=" + url.take(60))
+        if (code != 200) null to ("HTTP " + code) else c.inputStream.bufferedReader().use { it.readText() to null }
     } catch (t: Throwable) {
-        Stats.log("update fetch err: " + t.javaClass.simpleName + ": " + (t.message ?: "") + " url=" + url.take(48))
-        null
+        val m = t.javaClass.simpleName + (t.message?.let { ": $it" } ?: "")
+        Stats.log("update fetch err: " + m + " url=" + url.take(60))
+        null to m
     }
 
-    fun checkForUpdate(ctx: Context, currentVersionCode: Int): Info? {
+    /** 检查结果：区分「有新版本」「已最新」「检查失败（网络/DNS）」，避免把抓取失败误报成“已是最新”。 */
+    sealed class CheckResult {
+        data class Found(val info: Info) : CheckResult()
+        object UpToDate : CheckResult()
+        data class Error(val reason: String) : CheckResult()
+    }
+
+    fun checkForUpdate(ctx: Context, currentVersionCode: Int): CheckResult {
         val direct = isDirect(ctx)
-        var info = checkManifest(direct, false) ?: checkApi(direct, false)
-        if (info == null) {
-            Stats.log("update: retry with system proxy")
-            info = checkManifest(direct, true) ?: checkApi(direct, true)
-        }
-        if (info == null) return null
-        Stats.log("update: current=" + currentVersionCode + " latest=" + info.versionCode)
-        return if (info.versionCode > currentVersionCode) info else null
-    }
+        val errors = ArrayList<String>()
 
-    private fun checkManifest(direct: Boolean, forceProxy: Boolean): Info? {
-        val text = httpGet(MANIFEST_URL, forceProxy, direct, null) ?: return null
-        return try {
+        fun parseManifest(text: String): Info? = try {
             val o = JSONObject(text)
             val vc = o.optInt("version_code", 0)
             val apk = o.optString("apk", "")
             val gApk = o.optString("github_apk", apk)
             val sha = o.optString("apk_sha256", "")
             val gSha = o.optString("github_apk_sha256", sha)
-            if (vc <= 0 || apk.isBlank()) return null
-            Info(vc, o.optString("tag_name", ""), apk, gApk, sha, gSha,
+            if (vc <= 0 || apk.isBlank()) { errors.add("latest.json 字段无效"); null }
+            else Info(vc, o.optString("tag_name", ""), apk, gApk, sha, gSha,
                 o.optString("release_url", ""), o.optString("release_notes", ""))
-        } catch (_: Throwable) { null }
-    }
+        } catch (t: Throwable) { errors.add("latest.json 解析失败: " + t.javaClass.simpleName); null }
 
-    private fun checkApi(direct: Boolean, forceProxy: Boolean): Info? {
-        val text = httpGet(API_URL, forceProxy, direct, "application/vnd.github+json") ?: return null
-        return try {
+        fun parseApi(text: String): Info? = try {
             val o = JSONObject(text)
             val tag = o.optString("tag_name", "")
             val assets = o.optJSONArray("assets") ?: JSONArray()
@@ -106,9 +102,33 @@ object UpdateManager {
                 if (name.endsWith(".apk")) { apkUrl = a.optString("browser_download_url", ""); break }
             }
             val vc = versionCodeFromTag(tag)
-            if (vc <= 0 || apkUrl.isBlank()) return null
-            Info(vc, tag, PROXY_PREFIX + apkUrl, apkUrl, "", "", o.optString("html_url", ""), o.optString("body", ""))
-        } catch (_: Throwable) { null }
+            if (vc <= 0 || apkUrl.isBlank()) { errors.add("GitHub API 字段无效"); null }
+            else Info(vc, tag, PROXY_PREFIX + apkUrl, apkUrl, "", "", o.optString("html_url", ""), o.optString("body", ""))
+        } catch (t: Throwable) { errors.add("GitHub API 解析失败: " + t.javaClass.simpleName); null }
+
+        fun tryManifest(forceProxy: Boolean): Info? {
+            val (text, err) = httpGetDetailed(MANIFEST_URL, forceProxy, direct, null)
+            if (text == null) { err?.let { errors.add("latest.json " + it) }; return null }
+            return parseManifest(text)
+        }
+        fun tryApi(forceProxy: Boolean): Info? {
+            val (text, err) = httpGetDetailed(API_URL, forceProxy, direct, "application/vnd.github+json")
+            if (text == null) { err?.let { errors.add("GitHub API " + it) }; return null }
+            return parseApi(text)
+        }
+
+        var info = tryManifest(false) ?: tryApi(false)
+        if (info == null) {
+            Stats.log("update: retry with system proxy")
+            info = tryManifest(true) ?: tryApi(true)
+        }
+        if (info == null) {
+            val reason = errors.distinct().joinToString(" / ").ifBlank { "未知网络错误" }
+            Stats.log("update: check failed: " + reason)
+            return CheckResult.Error(reason)
+        }
+        Stats.log("update: current=" + currentVersionCode + " latest=" + info.versionCode)
+        return if (info.versionCode > currentVersionCode) CheckResult.Found(info) else CheckResult.UpToDate
     }
 
     private fun versionCodeFromTag(tag: String): Int {

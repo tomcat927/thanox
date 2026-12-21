@@ -110,6 +110,13 @@ private fun currentVersionCode(ctx: Context): Int = try {
     0
 }
 
+/** 从已安装包读取真实版本标签（vName (code)），避免 UI 写死旧版本号。 */
+private fun appVersionLabel(ctx: Context): String = try {
+    val pi = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
+    val code = if (android.os.Build.VERSION.SDK_INT >= 28) pi.longVersionCode else pi.versionCode.toLong()
+    "v${pi.versionName} ($code)"
+} catch (_: Throwable) { "v?" }
+
 internal fun copyToClipboard(ctx: Context, text: String) {
     val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     cm.setPrimaryClip(ClipData.newPlainText("thanox", text))
@@ -195,6 +202,7 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
     var manifest by remember { mutableStateOf(Prefs.getStr(Prefs.KEY_UPDATE_MANIFEST, DEFAULT_MANIFEST)) }
     var upInfo by remember { mutableStateOf<UpdateManager.Info?>(null) }
     var upStatus by remember { mutableStateOf("") }
+    var upErr by remember { mutableStateOf(false) }
     var upProgress by remember { mutableStateOf(0) }
     var autoChk by remember { mutableStateOf(UpdateManager.isAuto(ctx)) }
     var directUp by remember { mutableStateOf(UpdateManager.isDirect(ctx)) }
@@ -253,9 +261,11 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
         backend = withContext(Dispatchers.IO) { backendLabelText(ctx) }
         if (UpdateManager.isAuto(ctx)) {
             val vc = currentVersionCode(ctx)
-            val info = withContext(Dispatchers.IO) { UpdateManager.checkForUpdate(ctx, vc) }
-            upInfo = info
-            if (info != null) upStatus = "发现新版本 v${info.versionCode}（当前 $vc）"
+            when (val r = withContext(Dispatchers.IO) { UpdateManager.checkForUpdate(ctx, vc) }) {
+                is UpdateManager.CheckResult.Found -> { upInfo = r.info; upStatus = "发现新版本 v${r.info.versionCode}（当前 $vc）"; upErr = false }
+                UpdateManager.CheckResult.UpToDate -> { upInfo = null; upStatus = "已是最新（当前 $vc）"; upErr = false }
+                is UpdateManager.CheckResult.Error -> { upInfo = null; upStatus = "检查失败：${r.reason}（请检查网络/代理/DNS）"; upErr = true }
+            }
         }
         hookCounts = withContext(Dispatchers.IO) {
             fun c(p: String) = XposedFiles.lines(p.removePrefix("/data/system/thanox_x/")).size
@@ -540,11 +550,13 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = {
                         updateScope.launch {
-                            upStatus = "检查中…"
+                            upStatus = "检查中…"; upErr = false
                             val vc = currentVersionCode(ctx)
-                            val info = withContext(Dispatchers.IO) { UpdateManager.checkForUpdate(ctx, vc) }
-                            upInfo = info
-                            upStatus = if (info != null) "发现新版本 v${info.versionCode}（当前 $vc）" else "已是最新（当前 $vc）"
+                            when (val r = withContext(Dispatchers.IO) { UpdateManager.checkForUpdate(ctx, vc) }) {
+                                is UpdateManager.CheckResult.Found -> { upInfo = r.info; upStatus = "发现新版本 v${r.info.versionCode}（当前 $vc）"; upErr = false }
+                                UpdateManager.CheckResult.UpToDate -> { upInfo = null; upStatus = "已是最新（当前 $vc）"; upErr = false }
+                                is UpdateManager.CheckResult.Error -> { upInfo = null; upStatus = "检查失败：${r.reason}（请检查网络/代理/DNS）"; upErr = true }
+                            }
                         }
                     }) { Text("检查更新", fontSize = 14.sp, color = OxColors.primary) }
                     if (upInfo != null) {
@@ -582,7 +594,7 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                     }
                 }
                 if (upProgress in 1..99) Text("下载进度：$upProgress%", fontSize = 12.sp)
-                if (upStatus.isNotBlank()) Text(upStatus, fontSize = 12.sp, color = OxColors.primary)
+                if (upStatus.isNotBlank()) Text(upStatus, fontSize = 12.sp, color = if (upErr) OxColors.error else OxColors.primary)
                 if (upInfo?.notes?.isNotBlank() == true) Text(upInfo!!.notes, fontSize = 12.sp, color = OxColors.onSurfaceVariant)
             }
         }
@@ -638,7 +650,7 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)) {
                 Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                     Text("应用信息", fontSize = 16.sp)
-                    Text("Thanox Pro v0.12.0 (12) · com.tomcat927.thanox.pro", fontSize = 11.sp,
+                    Text("Thanox Pro ${appVersionLabel(ctx)} · com.tomcat927.thanox.pro", fontSize = 11.sp,
                         color = OxColors.onSurfaceVariant)
                     Text("纯 GitHub Actions 构建 · 无本地 Android 环境", fontSize = 11.sp,
                         color = OxColors.onSurfaceVariant)
@@ -664,7 +676,7 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                     }
                 }
                 NavItem(Icons.Filled.Info, "复制诊断信息", "版本 / 包名 / 机型 / Android 版本（反馈时附上）") {
-                    val diag = "Thanox Pro v0.12.0 (12) · com.tomcat927.thanox.pro\n" +
+                    val diag = "Thanox Pro ${appVersionLabel(ctx)} · com.tomcat927.thanox.pro\n" +
                         "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} · Android ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT})"
                     copyToClipboard(ctx, diag); toast = "已复制诊断信息"
                 }
@@ -778,7 +790,7 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                         copyToClipboard(ctx, t); toast = "已复制运行日志"; showFeedback = false
                     }) { Text("复制运行日志") }
                     TextButton(onClick = {
-                        val diag = "Thanox Pro v0.12.0 (12) · com.tomcat927.thanox.pro\n" +
+                        val diag = "Thanox Pro ${appVersionLabel(ctx)} · com.tomcat927.thanox.pro\n" +
                             "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} · Android ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT})"
                         copyToClipboard(ctx, diag); toast = "已复制诊断信息"; showFeedback = false
                     }) { Text("复制诊断信息") }
@@ -792,7 +804,7 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
         AlertDialog(
             onDismissRequest = { showHistory = false },
             title = { Text("历史版本") },
-            text = { Text("当前版本：v0.12.0 (12)\ncom.tomcat927.thanox.pro\n\n更多版本请见 GitHub Releases。") },
+            text = { Text("当前版本：${appVersionLabel(ctx)}\ncom.tomcat927.thanox.pro\n\n更多版本请见 GitHub Releases。") },
             confirmButton = {
                 TextButton(onClick = {
                     showHistory = false
