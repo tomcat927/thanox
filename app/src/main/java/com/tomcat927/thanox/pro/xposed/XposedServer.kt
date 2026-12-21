@@ -806,9 +806,12 @@ object XposedServer {
         } finally {
             try { wr.close() } catch (_: Throwable) { }
         }
-        try { reader.join(3000) } catch (_: Throwable) { }
-        trace("dumpsys $svc len=" + sb.length)
-        return sb.toString()
+        try { reader.join(8000) } catch (_: Throwable) { }
+        val truncated = try { reader.isAlive } catch (_: Throwable) { false }
+        trace("dumpsys $svc len=" + sb.length + (if (truncated) " TRUNC" else ""))
+        // 读取超时/输出被截断：返回明确错误标记，调用方（Recents.packagesOrNull）据此把本轮结果判为不可信，
+        // 避免把“没读完/读不到”误判成“任务被划掉”而批量强停。
+        return if (truncated) "ERR|trunc" else sb.toString()
     }
 
     /** arg = pkg|base64(xml)；base64 为空表示删除该应用 IFW 规则。 */

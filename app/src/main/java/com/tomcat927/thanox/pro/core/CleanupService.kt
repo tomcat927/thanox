@@ -225,54 +225,72 @@ class CleanupService : Service() {
                     // 「划卡即停」与官方「划卡冻结」都需要跟踪最近任务
                     if (swipeOn || freezeOnRemove) {
                         val global = Prefs.getStr(Prefs.KEY_SWIPE_SCOPE, "watch") == "global"
-                        // 全局模式连续缺席 2 轮才动手（dumpsys 偶发抖动不致误杀）；名单模式沿用立即生效
-                        val threshold = if (global && swipeOn) 2 else 1
+                        // 统一连续缺席 2 轮才动手（避免 dumpsys 偶发抖动/截断被当成“刚被划掉”而秒杀）
+                        val threshold = 2
                         val watch = if (global || !swipeOn) emptySet() else Prefs.taskClean()
-                        val allow = if (global) Prefs.allow() else emptySet()
-                        val protect = if (global) Prefs.protect() else emptySet()
+                        // 名单模式同样尊重「后台运行白名单 / 后台保护」：白名单应用绝不被划卡误杀（本 bug 根因之一）
+                        val allow = Prefs.allow()
+                        val protect = Prefs.protect()
                         val third = if (global) thirdPartyCached() else emptySet()
-                        val cur = Recents.packages()
+                        val curN = Recents.packagesOrNull()
                         val removedEvents = XposedFiles.lines("task_removed")
-                        if (removedEvents.isNotEmpty()) {
-                            removedTaskEvents = removedEvents
-                            XposedFiles.clear("task_removed")
-                        }
+                        if (removedEvents.isNotEmpty()) removedTaskEvents = removedEvents
+                        // 读取失败（binder 失败 / dump 超时 / 输出被截断，或“原本有最近任务却读到空”）：
+                        // 视为不可信，本轮不做缺席统计与强停；保留 task_removed 事件等下一轮读取正常再消费。
+                        val trackingOk = curN != null && !(curN.isEmpty() && knownRecents.isNotEmpty())
+                        if (trackingOk) {
+                            val cur = curN!!
+                            if (removedEvents.isNotEmpty()) XposedFiles.clear("task_removed")
 
-                        // 更新连续缺席计数：仍在的保留计数，重新出现的清零
-                        missing.keys.retainAll(knownRecents - cur)
-                        for (p in knownRecents - cur) missing[p] = (missing[p] ?: 0) + 1
-                        // RecentTasks 回调的精确移除事件：直接视为达到阈值
-                        for (p in removedEvents) missing[p] = maxOf(missing[p] ?: 0, threshold)
+                            // 更新连续缺席计数：仍在的保留计数，重新出现的清零
+                            missing.keys.retainAll(knownRecents - cur)
+                            for (p in knownRecents - cur) missing[p] = (missing[p] ?: 0) + 1
+                            // RecentTasks 回调的精确移除事件：仅在“确实已不在最近任务里”时才算达到阈值
+                            // （避免“刚被移除→用户/系统立刻重开”的陈旧事件把新进程秒杀；本条也是 com.yujian 被杀的直接原因之一）
+                            for (p in removedEvents) if (p !in cur) missing[p] = maxOf(missing[p] ?: 0, threshold)
 
-                        // 达到阈值即视为「从最近任务划掉」，按范围规则强停（仅划卡即停开启时）
-                        if (swipeOn) {
-                            // 任务清理设置（对齐官方）：跳过有通知 / 在播放音频 / VPN 应用
-                            val skipped = runCatching { TaskClean.skipped() }.getOrDefault(emptySet())
-                            val victims = ArrayList<String>()
-                            for ((p, cnt) in missing) {
-                                if (cnt < threshold || p == packageName) continue
-                                val eligible = if (global) {
-                                    third.contains(p) && !allow.contains(p) && !protect.contains(p)
-                                } else watch.contains(p)
-                                if (eligible && !skipped.contains(p)) victims.add(p)
+                            // 当前前台包名：前台应用绝不强停
+                            val fgNow = Recents.foregroundPkg()
+
+                            // 达到阈值即视为「从最近任务划掉」，按范围规则强停（仅划卡即停开启时）
+                            if (swipeOn) {
+                                // 任务清理设置（对齐官方）：跳过有通知 / 在播放音频 / VPN 应用
+                                val skipped = runCatching { TaskClean.skipped() }.getOrDefault(emptySet())
+                                val victims = ArrayList<String>()
+                                for ((p, cnt) in missing) {
+                                    if (cnt < threshold || p == packageName || p == fgNow) continue
+                                    val eligible = if (global) {
+                                        third.contains(p) && !allow.contains(p) && !protect.contains(p)
+                                    } else {
+                                        watch.contains(p) && !allow.contains(p) && !protect.contains(p)
+                                    }
+                                    if (eligible && !skipped.contains(p)) victims.add(p)
+                                }
+                                if (victims.isNotEmpty()) {
+                                    // 强停前用一次全新读取复核：仍在最近任务里的（上一轮可能被截断漏读）一律不杀
+                                    val confirm = Recents.packagesOrNull()
+                                    for (p in victims) {
+                                        if (p == fgNow) continue
+                                        if (confirm != null && confirm.contains(p)) { missing[p] = 0; continue }
+                                        AppOps.forceStop(listOf(p))
+                                        Stats.log(if (global) "划卡清理(全局)：$p" else "划卡清理：$p")
+                                        missing.remove(p)
+                                    }
+                                }
                             }
-                            for (p in victims) {
-                                AppOps.forceStop(listOf(p))
-                                Stats.log(if (global) "划卡清理(全局)：$p" else "划卡清理：$p")
-                                missing.remove(p)
+                            // 划卡冻结（官方 smart_freeze_on_task_removed）：冻名单内应用被划掉 → 立即冻结
+                            if (freezeOnRemove) {
+                                val fz = Prefs.freeze()
+                                for ((p, cnt) in missing.toList()) {
+                                    if (cnt < threshold || p == packageName || p == fgNow || !fz.contains(p)) continue
+                                    if (Freeze.method() == Freeze.METHOD_SUSPEND) AppOps.suspendApp(p) else AppOps.disableApp(p)
+                                    Stats.log("划卡冻结：$p（${Freeze.methodLabel()}）")
+                                    missing.remove(p)
+                                }
                             }
+                            knownRecents = cur + missing.keys
                         }
-                        // 划卡冻结（官方 smart_freeze_on_task_removed）：冻名单内应用被划掉 → 立即冻结
-                        if (freezeOnRemove) {
-                            val fz = Prefs.freeze()
-                            for ((p, cnt) in missing.toList()) {
-                                if (cnt < threshold || p == packageName || !fz.contains(p)) continue
-                                if (Freeze.method() == Freeze.METHOD_SUSPEND) AppOps.suspendApp(p) else AppOps.disableApp(p)
-                                Stats.log("划卡冻结：$p（${Freeze.methodLabel()}）")
-                                missing.remove(p)
-                            }
-                        }
-                        knownRecents = cur + missing.keys
+                        // trackingOk == false：本轮保持 knownRecents / 缺席计数不变，等下一轮读取正常再处理
                     } else {
                         knownRecents = emptySet()
                         missing.clear()
@@ -280,10 +298,13 @@ class CleanupService : Service() {
 
                     // 应用锁·任务移除重新验证：被锁应用从最近任务消失 → 清除其免锁宽限
                     if (Prefs.getBool(Prefs.KEY_APPLOCK_RELOCK_TASK, true)) {
-                        val rec = Recents.packages()
-                        val gone = (prevRecentsLock - rec) + removedTaskEvents
-                        for (p in gone) if (Prefs.applockLocal().contains(p)) Prefs.clearApplockUnlock(p)
-                        prevRecentsLock = rec
+                        // 读取失败时不要按“空集合”处理，否则会把所有被锁应用误判为“已移除”而重新上锁
+                        val recN = Recents.packagesOrNull()
+                        if (recN != null) {
+                            val gone = (prevRecentsLock - recN) + removedTaskEvents
+                            for (p in gone) if (Prefs.applockLocal().contains(p)) Prefs.clearApplockUnlock(p)
+                            prevRecentsLock = recN
+                        }
                     } else {
                         prevRecentsLock = emptySet()
                     }
