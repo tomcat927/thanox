@@ -9,7 +9,7 @@ import android.widget.Toast
  *  - 锁屏后整理 + 延时（灭屏 N 分钟后冻结冻名单）
  *  - 划卡冻结（从最近任务移除时冻结该应用）
  *  - 显示提示（冻结/解冻 toast）
- * 真实现均走 root/Shizuku 系统命令，不做假开关。
+ * 真实现均经 system_server 的 Xposed 模块执行（pm suspend / disable），不做假开关。
  */
 object Freeze {
 

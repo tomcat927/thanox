@@ -418,7 +418,7 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                     }
                     Stats.log("开发者工具 显示当前活动 -> $v")
                 }
-                Text("在屏幕顶部悬浮显示系统当前顶层 Activity（pkg/activity）。需悬浮窗权限，读取依赖 root/Shizuku。官方为 system_server 级悬浮，本版为应用悬浮窗降级。",
+                Text("在屏幕顶部悬浮显示系统当前顶层 Activity（pkg/activity）。需悬浮窗权限，读取依赖 Xposed 模块（Xposed.dumpsys）。官方为 system_server 级悬浮，本版为应用悬浮窗降级。",
                     fontSize = 11.sp, color = OxColors.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = 8.dp))
                 Row(
@@ -728,11 +728,11 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
             title = { Text("使用指导") },
             text = {
                 Text(
-                    "1. 授权 Shizuku 或 root（通用 → 请求授权）。\n" +
+                    "1. 安装 Xposed 框架（LSPosed/Vector）并启用本模块、作用域勾选「系统框架」；设置页后端状态应显示「Xposed hook」。\n" +
                         "2. 首页「一键加速」清理后台第三方进程。\n" +
                         "3. 「后台运行」开关=加入白名单（允许后台/免清理）；「任务清理」=划卡后清其后台。\n" +
                         "4. 应用详情可对单个应用设后台/冻结/停用。\n" +
-                        "5. 隐匿/应用稳定性维护等需 Xposed 的能力本版不支持；策略模板（启用自动配置）已支持最小可用。"
+                        "5. 深度专有能力（移花接木、乖巧模式等）本版不做（UI 标注「不支持」）；策略模板（启用自动配置）已支持最小可用。"
                 )
             },
             confirmButton = { TextButton(onClick = { showGuide = false }) { Text("知道了") } }

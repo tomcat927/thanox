@@ -8,7 +8,7 @@ data class AppEntry(val pkg: String, val label: String, val system: Boolean)
 
 /**
  * 列表 + 单/批量 AppOps 应用（后台运行、后台任意、唤醒锁、待机桶、强停、停用/启用）。
- * 执行后端：Shizuku 优先，su 兜底（见 Shell）。
+ * 执行后端：system_server 的 Xposed 模块（Binder `thanox_xposed`，见 Xposed / XposedServer）；无模块时相关操作为 no-op。
  */
 object AppOps {
 

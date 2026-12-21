@@ -1,19 +1,20 @@
 # Thanox (MyThanox)
 
-个人版的 Android 后台/进程管理工具（自用），参考 Thanox 的思路，采用**混合架构**：后台管控主体用 **Shizuku / root 命令**实现；另含**可选的 system_server Xposed 模块**（LSPosed / Vector 加载），承担需要 hook 的能力（如后台自启拦截、应用锁、通知亮屏、唤醒锁拦截、权限提醒、隐私记录、隐藏应用等）。
+个人版的 Android 后台/进程管理工具（自用），参考官方 Thanox，采用**与官方同构的两层架构**：**App 层**只做 UI；核心后台管控由运行在 **system_server 的 Xposed 模块**完成——模块通过注册 Binder 服务 `thanox_xposed`，在系统进程内执行 AppOps、强停、冻结、停用、待机桶、进程/`dumpsys`、文件等操作，并承担自启拦截、应用锁、通知亮屏、唤醒锁拦截、权限提醒、隐私记录、隐藏应用等 hook 能力。**需安装 Xposed 框架（LSPosed / Vector）并启用本模块。**
 
 > 仅 Android 构建由 GitHub Actions 完成；本仓库不要求在本地搭建 Android 环境。
 
 ## 环境要求 / 运行方式
-- **执行后端**：Shizuku(shell) 优先、`su`(root) 兜底（顶部与设置页显示状态）。至少具备其一才能做后台管控。
-- **Xposed 模块（可选）**：安装 LSPosed / Vector 并启用本模块（system_server hook），用于自启拦截、应用锁、通知亮屏、唤醒锁拦截、权限提醒、隐私记录、隐藏应用、后台限制等。**未启用 Xposed 时，这些 hook 能力降级或不可用**，其余基于命令的功能不受影响。
+- **必需：Xposed 框架**。安装 LSPosed / Vector，在管理器里**启用本模块**，作用域至少勾选「系统框架(system)」（需隐匿等按应用生效的能力时再勾目标应用），更新模块后重启生效。**未启用模块时，所有后台管控（AppOps/强停/冻结/停用/待机桶/进程等）都不生效**（更新检查、应用列表浏览等非管控功能仍可用）。
+- **执行后端**：核心操作一律经模块在 **system_server** 内执行（Binder 服务 `thanox_xposed`）；`AppOps` / `Rules` / `CleanupService` 等均走该通道，**不依赖 root/Shizuku 命令**。
+- **Shizuku / root**：历史保留项，**当前版本未接入实际执行路径**；设置页只用它做「后端状态」降级显示（正常工作时应显示 **Xposed hook**）。
 - **系统**：Android（`minSdk 26` / `targetSdk 35`）。
 
 ## 范围说明（对外口径）
 - **目标**：参考官方 Thanox Pro，复刻个人版（自用）；按页面/功能逐项对齐。
 - **微信代收、卡片模糊：无需复刻开发，不在范围**（用户决定）。现有 NotificationListener 降级实现/磁贴仅作参考，**不计入对齐目标**；真实 `com.tencent.mm` 来源捕获与系统 Recents 模糊也不再作为完成条件。
-- **达成度（"排除微信代收"口径，粗略估计、非精确度量）**：主页面视觉 ≈90%；真实功能（Shizuku/root + system_server Xposed hook）≈85%；若把微信代收等专有/Xposed 依赖项也计入，则总体 <90%。
-- **能力边界**：可实现的用 Shizuku/root 命令 + Xposed(system_server) hook 做成真功能；依赖专有接口/更深 hook 的（如 移花接木、乖巧模式）在 UI 明确标注「需 Xposed/不支持」，**不做假开关**。
+- **达成度（"排除微信代收"口径，粗略估计、非精确度量）**：主页面视觉 ≈90%；真实功能（system_server Xposed hook）≈85%；若把微信代收等专有/Xposed 依赖项也计入，则总体 <90%。
+- **能力边界**：可实现的用 system_server 的 Xposed hook（+ 系统命令/接口）做成真功能；依赖专有接口/更深 hook 的（如 移花接木、乖巧模式）在 UI 明确标注「不支持」，**不做假开关**。
 - **明确按「不做等价/降级」处理、不计入完成度分母的项**：①`打开其他应用`跨应用启动控制——system_server hook 只能同步拦截，无系统级悬浮「询问」窗，本版为「询问=阻止」降级；②`经典双开`——官方为 InfiniteZ 专有系统分身，本版为跳系统双开设置降级入口；③`情景模式`——官方为 JSON + `condition` DSL 脚本（需内嵌 JS 引擎与全套 fact/API），本版为固定事件枚举降级（另有 JSON/脚本高级入口）；④`微信代收`、`卡片模糊`——用户确认无需复刻。
 - **管控模型（自 v0.12 起为白名单(allow)模型）**：后台运行 = 加入白名单免清理；一键加速 / 锁屏清理 = 清理**全部后台第三方**、白名单/protect 豁免；划卡即停 = 独立「任务清理名单」；后台自启 = 禁止自启黑名单（`autostart_block`，Xposed 真拦截，默认允许 / 加入即禁止）。详见下文「核心功能」。
 - 逐项对齐清单与证据见 [`docs/thanox-feature-parity.md`](docs/thanox-feature-parity.md) 与 [`docs/xposed-module.md`](docs/xposed-module.md)。
@@ -69,7 +70,7 @@
 - **更新**：GitHub Release + 系统 DownloadManager 下载 + SHA-256 校验 + FileProvider 安装（见「版本与更新」）。
 
 ## 技术栈
-Kotlin + Jetpack Compose（Material3，`compose-bom 2024.09.03`）+ Shizuku API `13.1.5`（root 兜底）+ 前台 Service + BroadcastReceiver + SharedPreferences(org.json)；可选 **system_server Xposed 模块**（LSPosed / Vector）；GitHub Actions 构建。
+Kotlin + Jetpack Compose（Material3，`compose-bom 2024.09.03`）+ **system_server Xposed 模块**（LSPosed / Vector，核心执行后端，Binder `thanox_xposed`）+ 前台 Service + BroadcastReceiver + SharedPreferences(org.json)；Shizuku API `13.1.5` 仅保留用于后端状态展示；GitHub Actions 构建。
 
 ## 构建
 - 推送 `main` 触发 `.github/workflows/build.yml`，Artifacts 产出两个包：`thanox-debug-apk`（debug）与 `thanox-release-apk`（release，带固定签名）。
@@ -77,7 +78,7 @@ Kotlin + Jetpack Compose（Material3，`compose-bom 2024.09.03`）+ Shizuku API 
 - 本地不构建。
 
 ## 说明
-- **混合架构**：后台管控走 Shizuku/root 命令；需 hook 的能力（自启拦截、应用锁、通知亮屏、唤醒锁拦截、权限提醒、隐私记录、隐藏应用、后台限制）依赖可选的 system_server Xposed 模块（LSPosed / Vector）。相比纯 hook，命令式实现天然减少框架 hook 的崩溃面；深度专有能力（移花接木、乖巧模式等）不做，UI 明确标注「不支持」。
+- **与官方同构的两层架构**：App 层只做 UI；后台管控与 hook 能力均由 system_server 的 Xposed 模块（LSPosed / Vector）执行，通过 Binder 服务 `thanox_xposed` 完成 AppOps/强停/冻结/停用/待机桶/进程等操作，以及自启拦截、应用锁、通知亮屏、唤醒锁拦截、权限提醒、隐私记录、隐藏应用等。**本版以 Xposed 模块为唯一执行后端**（Shizuku/root 命令后端为历史保留、当前未接入执行）。深度专有能力（移花接木、乖巧模式等）不做，UI 明确标注「不支持」。
 - **以白名单为核心**：清理/冻结默认作用于**全部后台第三方**、白名单/protect/输入法/桌面豁免；划卡以**任务清理名单**为范围，避免误杀任意后台应用。
 
 ## License

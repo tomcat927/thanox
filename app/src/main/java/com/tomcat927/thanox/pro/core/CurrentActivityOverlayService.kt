@@ -15,7 +15,7 @@ import android.widget.TextView
 
 /**
  * 开发者工具「显示当前活动」(降级实现)：悬浮窗持续显示系统顶层 Activity（pkg/activity）。
- * 顶层活动通过 root/Shizuku 执行 `dumpsys activity activities` 解析 topResumedActivity 得到。
+ * 顶层活动通过 Xposed 模块 `dumpsys activity activities`（Xposed.dumpsys）解析 topResumedActivity 得到。
  * 需要 SYSTEM_ALERT_WINDOW（可 root appops 授予）。官方为 system_server 级悬浮，本版为应用悬浮窗降级。
  */
 class CurrentActivityOverlayService : Service() {

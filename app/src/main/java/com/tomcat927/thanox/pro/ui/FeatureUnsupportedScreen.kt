@@ -30,7 +30,7 @@ fun FeatureUnsupportedScreen(title: String, desc: String, onBack: () -> Unit) {
                 Column(Modifier.fillMaxWidth().padding(16.dp)) {
                     Text("$title（本版不支持）", fontSize = 16.sp, color = OxColors.onSurface)
                     Text(desc, fontSize = 12.sp, color = OxColors.onSurfaceVariant, modifier = Modifier.padding(vertical = 6.dp))
-                    Text("该能力在官方 Thanox 中依赖 Xposed/专有系统接口实现，本 App 仅用 Shizuku/root 命令，无法等价提供；此处如实说明，不做假开关。",
+                    Text("该能力在官方 Thanox 中依赖更深层 Xposed hook / 专有系统接口实现，本版未做等价实现；此处如实说明，不做假开关。",
                         fontSize = 12.sp, color = OxColors.onSurfaceVariant)
                 }
             }

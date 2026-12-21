@@ -461,8 +461,6 @@ private fun loadProcGroups(pkg: String): List<ProcGroup> {
     }
 }
 
-/** 优先 Shizuku(shell/root) 执行；遇权限类错误再回退 root su。 */
-
 /** 把 dumpsys createTime 负时长（如 -1d2h55m6s803ms）换算成 [H:]MM:SS。 */
 private fun fmtDur(dur: String): String {
     if (dur.isBlank()) return "00:00"

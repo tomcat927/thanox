@@ -3,7 +3,7 @@ package com.tomcat927.thanox.pro.core
 import java.io.BufferedReader
 import java.io.InputStreamReader
 
-/** 命令执行：优先 Shizuku(shell)，回退 su(root)。 */
+/** 命令执行（Shizuku/shell → su）。注意：当前版本未接入实际执行路径，仅保留备用；实际后端为 system_server 的 Xposed 模块。 */
 object Shell {
 
     fun runSu(cmd: String): String = try {
@@ -44,7 +44,7 @@ object Shell {
 
     fun hasRoot(): Boolean = runSu("id").contains("uid=0")
 
-    /** 需要特权的命令：优先 Shizuku(shell/root) 执行，遇权限类错误回退 root su。 */
+    /** 需要特权的命令（当前未接入执行路径）：优先 Shizuku(shell/root)，遇权限类错误回退 su。 */
     fun execPriv(cmd: String): String {
         val a = try { exec(cmd) } catch (_: Throwable) { "" }
         val denied = a.contains("not permitted", true) || a.contains("denied", true) ||
