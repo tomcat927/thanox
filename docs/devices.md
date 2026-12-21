@@ -46,6 +46,7 @@ Last updated: 2026-12-20
   $env:NO_PROXY='localhost,127.0.0.1,::1'
   ```
 - 若 7897 不通，先确认端口：`Get-NetTCPConnection -State Listen | ? LocalPort -in 7897` 并核对 `verge-mihomo` 进程。
+- **frp 隧道应用必须加入「后台运行白名单(allow)」**：`io.github.acedroidx.frp`（本机 `127.0.0.1:15566` 的 STCP 服务端）若只在「任务清理」名单、不在 allow/protect，**锁屏 3 分钟清理**和**划卡即停**都会把它 force-stop，隧道随之中断、`adb connect 127.0.0.1:15566` 变 `offline`。2026-12-21 已把它加入 `allow_pkgs`（现 7 项，`exempt_pkgs` 同步含它）。手工改 SharedPreferences 的稳妥做法：先 `am force-stop com.tomcat927.thanox.pro`，用 `su cp` 拉原始文件按字节编辑后回写，恢复属主 `10491:10491`/权限 `660`/SELinux 上下文 `u:object_r:app_data_file:s0:c235,c257,c512,c768`，再 `am start` 应用。
 
 ## 常用命令
 
