@@ -21,7 +21,7 @@ data class ProcApp(
 
 /**
  * 进程管理数据汇总（复刻官方 ProcessManage）。
- * 数据来源：root/shell 的 `ps`(RSS/ELAPSED) + `top`(CPU%) + `/proc/<pid>/oom_score_adj`(运行/缓存) + `pm list packages`。
+ * 数据来源：Xposed 通道 `/proc` 采集（RSS/ELAPSED/CPU% + oom_score_adj 区分运行/缓存）+ 系统 PackageManager。
  */
 object ProcManage {
 
@@ -62,6 +62,21 @@ object ProcManage {
     private fun loadXposed(ctx: Context, thirdOnly: Boolean, xp: String): Triple<List<ProcApp>, List<ProcApp>, Int>? {
         val labels = HashMap<String, String>()
         try { AppOps.listLaunchable(ctx).forEach { labels[it.pkg] = it.label } } catch (_: Throwable) { }
+        // 系统/三方判定与 AppOps 等页面一致：按 ApplicationInfo.FLAG_SYSTEM，不按 uid 猜
+        // （部分 ROM 预装 GMS/Play 的 appId 也 >= 10000，例如一加 crDroid + NikGApps 实测 10375/10376）。
+        val systemPkgs = HashSet<String>()
+        val installedPkgs = HashSet<String>()
+        val installedLabels = HashMap<String, String>()
+        val pm = ctx.packageManager
+        try {
+            for (ai in pm.getInstalledApplications(0)) {
+                val p = ai.packageName ?: continue
+                installedPkgs.add(p)
+                if ((ai.flags and ApplicationInfo.FLAG_SYSTEM) != 0) systemPkgs.add(p)
+                val l = try { pm.getApplicationLabel(ai).toString() } catch (_: Throwable) { "" }
+                if (l.isNotBlank()) installedLabels[p] = l
+            }
+        } catch (_: Throwable) { }
         val recs = ArrayList<XRec>()
         for (line in xp.lineSequence()) {
             if (!line.startsWith("P|")) continue
@@ -85,7 +100,7 @@ object ProcManage {
         val agg = LinkedHashMap<String, AggX>()
         for (r in recs) {
             val pkg = uidToPkg[r.uid] ?: r.name.substringBefore(":")
-            if (thirdOnly && r.uid < 10000) continue
+            if (thirdOnly && pkg in systemPkgs) continue
             val a = agg.getOrPut(pkg) { AggX() }
             a.count += 1
             a.pss += r.pss
@@ -99,7 +114,7 @@ object ProcManage {
         for ((pkg, a) in agg) {
             val pa = ProcApp(
                 pkg = pkg,
-                label = labels[pkg] ?: pkg,
+                label = labels[pkg] ?: installedLabels[pkg] ?: pkg,
                 procCount = a.count,
                 serviceCount = 0,
                 memMb = a.pss / 1024,
@@ -111,11 +126,10 @@ object ProcManage {
         }
         running.sortWith(compareByDescending<ProcApp> { it.cpuPct }.thenByDescending { it.memMb })
         cached.sortByDescending { it.memMb }
-        val universe = labels.keys.count { pkg ->
-            (!thirdOnly || (uidToPkg.entries.firstOrNull { it.value == pkg }?.key ?: 0) >= 10000) &&
+        val notRunning = installedPkgs.count { pkg ->
+            pkg !in agg && (!thirdOnly || pkg !in systemPkgs) &&
                 pkg != "android" && pkg != "com.tomcat927.thanox.pro"
         }
-        val notRunning = (universe - agg.size).coerceAtLeast(0)
         return Triple(running, cached, notRunning)
     }
 
