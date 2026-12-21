@@ -23,8 +23,32 @@ object AppOps {
         "android"
     )
 
-    fun canDisable(pkg: String): Boolean =
-        !(Prefs.getBool(Prefs.KEY_GLOBAL_WHITELIST, true) && guard.contains(pkg))
+    /** 当前/默认输入法包名（清理/冻结绝不能动，否则输入法被切换、无法打字）。 */
+    fun currentImePkg(): String = try {
+        (android.provider.Settings.Secure.getString(
+            Prefs.appCtx.contentResolver,
+            android.provider.Settings.Secure.DEFAULT_INPUT_METHOD
+        ) ?: "").substringBefore('/')
+    } catch (_: Throwable) { "" }
+
+    /** 桌面启动器包名（强停/冻结桌面会导致整机无法回桌面）。 */
+    fun homePkg(): String = try {
+        Prefs.appCtx.packageManager.resolveActivity(
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
+            android.content.pm.PackageManager.MATCH_DEFAULT_ONLY
+        )?.activityInfo?.packageName ?: ""
+    } catch (_: Throwable) { "" }
+
+    /** 系统级永久保护集：当前输入法 + 桌面。清理/划卡/场景/一键加速/冻结一律豁免。 */
+    fun protectedSystemPkgs(): Set<String> = setOfNotNull(
+        currentImePkg().ifBlank { null },
+        homePkg().ifBlank { null }
+    )
+
+    fun canDisable(pkg: String): Boolean {
+        if (pkg in protectedSystemPkgs()) return false   // 输入法/桌面永不禁用、不冻结
+        return !(Prefs.getBool(Prefs.KEY_GLOBAL_WHITELIST, true) && guard.contains(pkg))
+    }
 
     /** 全局白名单保护集：系统应用(FLAG_SYSTEM) + 核心 guard + 自身。用于限制名单/清理/冻结时豁免系统应用。 */
     fun systemProtected(ctx: Context): Set<String> {
@@ -108,10 +132,15 @@ object AppOps {
         Xposed.standbyGet(pkg) ?: ""
 
     fun forceStop(pkgs: List<String>): Int {
+        val sysProt = protectedSystemPkgs()
+        var n = 0
         for (p in pkgs) {
+            // 保护：当前输入法 / 桌面 永不强停（否则锁屏清理会把输入法杀掉 → 键盘被切换）
+            if (p in sysProt) { Stats.log("跳过强停(输入法/桌面保护)：$p"); continue }
             val r = try { Xposed.request(Prefs.appCtx, "forcestop", p) } catch (_: Throwable) { null }
+            n++
         }
-        return pkgs.size
+        return n
     }
 
     /** 读回多行状态（用于详情展示）。 */

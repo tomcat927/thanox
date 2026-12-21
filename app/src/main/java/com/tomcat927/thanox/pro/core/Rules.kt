@@ -115,9 +115,11 @@ object Rules {
                     .findAll(try { (Xposed.dumpsys("media_session") ?: "") } catch (e: Throwable) { "" })
                     .map { it.groupValues[1] }.toSet()
         }
+        val sysProt = AppOps.protectedSystemPkgs()
         var n = 0
         for (p in running.intersect(third)) {
             if (p == "com.tomcat927.thanox.pro" || allow.contains(p) || protect.contains(p)) continue
+            if (p in sysProt) continue                       // 当前输入法/桌面：清理绝不杀
             if (keepFg && p == fg) continue
             if (keepNotif && p in notifSet) continue
             if (keepRecent && p in recentSet) continue
