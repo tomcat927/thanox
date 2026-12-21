@@ -51,6 +51,10 @@ jobs:
           if-no-files-found: error
 
       - name: Build release APK
+        env:
+          THANOX_KEYSTORE_PASSWORD: ${{ secrets.THANOX_KEYSTORE_PASSWORD }}
+          THANOX_KEY_ALIAS: ${{ secrets.THANOX_KEY_ALIAS }}
+          THANOX_KEY_PASSWORD: ${{ secrets.THANOX_KEY_PASSWORD }}
         run: gradle :app:assembleRelease --no-daemon --stacktrace
 
       - name: Upload release APK
