@@ -23,6 +23,7 @@ Last updated: 2026-12-21
 - **OnePlus 日用（2026-12-20/21，v0.12.0）**：Vector mid=931 enabled，scope=system/phone/settings；锁屏 3 分钟后清理后台（universalcopy 消失，Stats「已清理 18 个」，微信/revanced GMS 保留，CleanupService 存活、无 crash）→ **可日用**。
 - **开关列表已开启优先排序（2026-12-21）**：`AppToggleScreen` 已勾选置顶（组内按名称/包名），覆盖后台运行/后台启动/任务清理/智能冻结/隐匿等；真机「后台运行」顶部=MicroG RE、微信。
 - **下载强制 Clash 代理**：GitHub 下载一律 `HTTPS_PROXY=http://127.0.0.1:7897`，禁止直连（见 AGENTS.md 第4条、docs/devices.md）。
+- **修复划卡即停误杀刚启动应用（雨见浏览器闪退，2026-12-21，`1e3a38b`）**：根因=轮询把「dumpsys 读不到/截断、陈旧 task_removed 事件」当成「被划掉」，叠加 watch 模式 threshold=1、不看白名单/前台；修复=读取失败返回 null 跳过本轮、threshold=2、watch 也看 allow/protect、强停前跳过前台+二次复核、task_removed 仅对确已不在最近任务的包生效、`dumpsys` join 8s+截断 `ERR|trunc`。CI `50719636114` 全绿；一加真机：雨见存活 35s+（旧版 ~5s 死）、负例划卡仍强停 lightcopy、陈旧事件不再秒杀。**注**：`dumpsys` 截断标记属 system_server 侧，需下次重启/重载模块生效。
 
 ## 进行中 / 阻塞
 - 无代码半成品。
