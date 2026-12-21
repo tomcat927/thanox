@@ -38,6 +38,9 @@ android {
                 storePassword = System.getenv("THANOX_KEYSTORE_PASSWORD") ?: ""
                 keyAlias = System.getenv("THANOX_KEY_ALIAS") ?: ""
                 keyPassword = System.getenv("THANOX_KEY_PASSWORD") ?: ""
+                // 显式指定 keystore 类型：.p12/.pfx => PKCS12，否则 JKS（可用 THANOX_KEYSTORE_TYPE 覆盖）。
+                storeType = System.getenv("THANOX_KEYSTORE_TYPE")?.takeIf { it.isNotBlank() }
+                    ?: if (ksPath.lowercase().endsWith(".p12") || ksPath.lowercase().endsWith(".pfx")) "PKCS12" else "JKS"
             }
         }
     }

@@ -61,8 +61,9 @@ jobs:
           KS_B64: ${{ secrets.THANOX_KEYSTORE_B64 }}
         run: |
           if [ -n "$KS_B64" ]; then
-            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/thanox.jks"
-            echo "THANOX_KEYSTORE=$RUNNER_TEMP/thanox.jks" >> "$GITHUB_ENV"
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/thanox.p12"
+            echo "THANOX_KEYSTORE=$RUNNER_TEMP/thanox.p12" >> "$GITHUB_ENV"
+            echo "THANOX_KEYSTORE_TYPE=PKCS12" >> "$GITHUB_ENV"
             echo "keystore materialized (stable signing)"
           else
             echo "::warning::未配置 THANOX_KEYSTORE_B64，将退回 debug 签名；不同构建签名不一致，普通真机覆盖安装会 INSTALL_FAILED_UPDATE_INCOMPATIBLE"
