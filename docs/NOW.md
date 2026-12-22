@@ -38,7 +38,7 @@ Last updated: 2026-12-22
 - 多数迁移动作仅 smoke，未逐项回归。
 
 ## 下一步（按顺序）
-1. 锁屏延时清理 1~2 天观察：**第 1 天(12-22)已通过**（CleanupService 连续 12.7h 无系统杀/ANR、exit-info 仅更新类退出；17h 内 14 次清理 37 个；白名单误杀 0；batterystats 仅 ~7.73mAh、无唤醒锁/闹钟）。继续跑第 2 天，并确认是否清掉测试残留 `lock_kill`(123云盘)。详见 progress-log 末条。
+1. 锁屏延时清理 1~2 天观察：**第 1 天(12-22)已通过**（CleanupService 连续 12.7h 无系统杀/ANR、exit-info 仅更新类退出；17h 内 14 次清理 37 个；白名单误杀 0；batterystats 仅 ~7.73mAh、无唤醒锁/闹钟）。已清空测试残留 `lock_kill`(123云盘→false/空，备份 /data/local/tmp/thanox_prefs.xml.bak2)，继续观察第 2 天（已建 automation 明日复核）。详见 progress-log 末条。
 2. 用 debug exported provider 补齐 Provider caller 取证（Binder.getCallingUid / ProcessRecord 推断），记录限制。
 3. 扩展官方 JSON DSL（killer/ui/activity/power/globalVarOf$ 等），对照 prebuilt_profile/*.json 真机取证。
 4. parity 剩余 🟡/未验证项逐个实现/取证。
