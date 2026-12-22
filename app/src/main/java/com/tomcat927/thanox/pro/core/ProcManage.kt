@@ -104,6 +104,22 @@ object ProcManage {
             recs.add(XRec(pid, uid, elap, oomV, pssV, ut, stt, pkg, procName))
         }
         if (recs.isEmpty()) return null
+        // 服务计数兜底：模块未带 S| 行时（旧版 hook 仍在线），改由 app 侧一次性拉
+        // `dumpsys activity services`（实测约 180KB、远低于 1MB binder 上限）按应用统计运行中 ServiceRecord 数。
+        if (svcCount.isEmpty()) {
+            val dump = try { Xposed.dumpsys("activity", "services") } catch (_: Throwable) { null }
+            if (dump != null && dump.isNotEmpty() && !dump.startsWith("ERR")) {
+                val re = Regex("\\* ServiceRecord\\{[^ ]+ u\\d+ ([^/\\s}]+)/")
+                for (ln in dump.lineSequence()) {
+                    val tl = ln.trim()
+                    if (!tl.startsWith("* ServiceRecord{")) continue
+                    re.find(tl)?.let { m ->
+                        val sp = m.groupValues[1]
+                        if (sp.isNotEmpty()) svcCount[sp] = (svcCount[sp] ?: 0) + 1
+                    }
+                }
+            }
+        }
         // 按真实包名（pkgList[0]）分组，一个包可对应多进程
         val agg = LinkedHashMap<String, AggX>()
         for (r in recs) {
