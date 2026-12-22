@@ -119,12 +119,12 @@ fun OpenOtherAppScreen(onBack: () -> Unit) {
         if (!showSearch) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 15.dp)) {
                 // 总开关（对齐官方 SwitchBar：launch_other_app + isLaunchOtherAppBlockerEnabled）
-                OxSwitchBar(title = "打开其他应用", isChecked = enabled) { v ->
+                OxSwitchBar(title = "打开其他应用", isChecked = enabled, onCheckChange = { v ->
                     enabled = v
                     scope.launch {
                         withContext(Dispatchers.IO) { LaunchRules.setEnabled(v) }
                     }
-                }
+                })
                 Text(if (enabled) "已启用：按下方每应用设置拦截跨应用启动" else "未启用：不拦截任何跨应用启动",
                     fontSize = 12.sp, color = OxColors.onSurfaceVariant,
                     modifier = Modifier.padding(start = 8.dp, top = 8.dp))
