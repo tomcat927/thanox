@@ -21,7 +21,8 @@ data class ProcApp(
 
 /**
  * 进程管理数据汇总（复刻官方 ProcessManage）。
- * 数据来源：Xposed 通道 `/proc` 采集（RSS/ELAPSED/CPU% + oom_score_adj 区分运行/缓存）+ 系统 PackageManager。
+ * 数据来源：Xposed 通道获取 AMS `getRunningAppProcesses()` 的应用进程列表（按 pkgList[0] 真实包名分组），
+ * 内存/CPU/运行时长按 pid 读 /proc 统计 + 系统 PackageManager 取标签。
  */
 object ProcManage {
 
@@ -54,10 +55,10 @@ object ProcManage {
     }
 
     /**
-     * Xposed 通道的进程数据解析（hook 侧 /proc 采集，纯 hook 不需要 root）。
-     * 包/标签/uid 用 app 进程的 PackageManager API 取（不再走 pm shell）。
+     * 解析 AMS 进程列表（hook 侧 `proc` 行：`P|pid|uid|elapsedSec|oomAdj|pssKb|utime|stime|pkg|processName`）。
+     * 按 pkgList[0] 真实包名分组（与官方一致），系统/三方用 ApplicationInfo.FLAG_SYSTEM；内存/标签走 PackageManager。
      */
-    private class XRec(val uid: Int, val elap: Long, val oom: Int, val pss: Long, val ut: Long, val st: Long, val name: String)
+    private class XRec(val pid: Int, val uid: Int, val elap: Long, val oom: Int, val pss: Long, val ut: Long, val stt: Long, val pkg: String, val procName: String)
 
     private fun loadXposed(ctx: Context, thirdOnly: Boolean, xp: String): Triple<List<ProcApp>, List<ProcApp>, Int>? {
         val labels = HashMap<String, String>()
@@ -81,31 +82,29 @@ object ProcManage {
         for (line in xp.lineSequence()) {
             if (!line.startsWith("P|")) continue
             val t = line.split("|")
-            if (t.size < 9) continue
+            if (t.size < 10) continue
+            val pid = t[1].toIntOrNull() ?: continue
             val uid = t[2].toIntOrNull() ?: 0
             val elap = t[3].toLongOrNull() ?: 0L
             val oomV = t[4].toIntOrNull() ?: 0
             val pssV = t[5].toLongOrNull() ?: 0L
             val ut = t[6].toLongOrNull() ?: 0L
             val stt = t[7].toLongOrNull() ?: 0L
-            val name = t[8]
-            if (!name.contains(".")) continue
-            recs.add(XRec(uid, elap, oomV, pssV, ut, stt, name))
+            val pkg = t[8].trim()
+            val procName = t.getOrElse(9) { pkg }.trim().ifEmpty { pkg }
+            if (pkg.isEmpty()) continue
+            recs.add(XRec(pid, uid, elap, oomV, pssV, ut, stt, pkg, procName))
         }
         if (recs.isEmpty()) return null
-        val uidToPkg = HashMap<Int, String>()
-        for (r in recs) {
-            if (r.uid >= 0 && !uidToPkg.containsKey(r.uid)) uidToPkg[r.uid] = r.name.substringBefore(":")
-        }
+        // 按真实包名（pkgList[0]）分组，一个包可对应多进程
         val agg = LinkedHashMap<String, AggX>()
         for (r in recs) {
-            val pkg = uidToPkg[r.uid] ?: r.name.substringBefore(":")
-            if (thirdOnly && pkg in systemPkgs) continue
-            val a = agg.getOrPut(pkg) { AggX() }
+            if (thirdOnly && r.pkg in systemPkgs) continue
+            val a = agg.getOrPut(r.pkg) { AggX() }
             a.count += 1
             a.pss += r.pss
             if (r.elap > a.elapSec) a.elapSec = r.elap
-            val avg = if (r.elap > 0) ((r.ut + r.st) / r.elap).toInt() else 0
+            val avg = if (r.elap > 0) ((r.ut + r.stt) / r.elap).toInt() else 0
             a.cpu += avg.coerceIn(0, 100)
             if (r.oom < 900) a.running = true
         }
@@ -135,7 +134,7 @@ object ProcManage {
 
     /** 返回 (运行中, 缓存中, 未在运行数量)。thirdOnly=false 时包含系统应用。 */
     fun load(ctx: Context, thirdOnly: Boolean): Triple<List<ProcApp>, List<ProcApp>, Int> {
-        // 优先走 Xposed 通道（system_server hook 直接读 /proc）；失败再回退 shell 路径
+        // 优先走 Xposed 通道（system_server hook 内取 AMS getRunningAppProcesses 的应用进程列表）
         val xp = try { Xposed.request(ctx, "proc") } catch (_: Throwable) { null }
         try { Prefs.putStr("xposed_dbg", if (xp == null) "xp=null" else "xp=" + xp.length + " hasP=" + xp.contains("P|")) } catch (_: Throwable) { }
         if (xp != null && xp.contains("P|")) {

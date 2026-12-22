@@ -402,7 +402,7 @@ private fun Pill(text: String, bg: Color, fg: Color) {
 private data class ProcSvcInfo(val short: String, val full: String, val startedByApp: Boolean, val runTime: String)
 private data class ProcGroup(val pid: Int, val name: String, val memMb: Long, val cpuPct: String, val services: List<ProcSvcInfo>, val cached: Boolean = false)
 
-/** 读取某应用的进程与按进程归属的服务（ps + top CPU + dumpsys activity services）。 */
+/** 读取某应用的进程与按进程归属的服务（AMS 进程列表 + /proc 统计 + dumpsys activity services）。 */
 private fun loadProcGroups(pkg: String): List<ProcGroup> {
     val procs = ArrayList<Triple<Int, Long, String>>()
     val cpuMap = HashMap<Int, String>()
@@ -412,15 +412,16 @@ private fun loadProcGroups(pkg: String): List<ProcGroup> {
     for (line in raw.lineSequence()) {
         if (!line.startsWith("P|")) continue
         val t = line.split("|")
-        if (t.size < 9) continue
+        if (t.size < 10) continue
         val pid = t[1].toIntOrNull() ?: continue
         val elap = t[3].toLongOrNull() ?: 0L
         val adj = t[4].toIntOrNull() ?: 0
         val pss = t[5].toLongOrNull() ?: 0L
         val ut = t[6].toLongOrNull() ?: 0L
         val st = t[7].toLongOrNull() ?: 0L
-        val name = t[8]
-        if (name != pkg && !name.startsWith("$pkg:")) continue
+        val p = t[8].trim()
+        if (p != pkg) continue
+        val name = t.getOrElse(9) { pkg }.trim().ifEmpty { pkg }
         procs.add(Triple(pid, pss / 1024, name))
         oom[pid] = adj
         pssKb[pid] = pss

@@ -16,8 +16,9 @@ import de.robv.android.xposed.XposedHelpers
  *  - app 用 java.io.File 读回结果（appdomain 可读 system_data_file）。
  *
  * 当前 op：
- *  - proc：直接读 /proc 采集进程表，行格式
- *    `P|pid|uid|elapsedSec|oomAdj|pssKb|utime|stime|cmdline`。
+ *  - proc：数据源 = AMS `getRunningAppProcesses()`（与官方 Thanox v9.6 一致，只保留
+ *    pkgList 非空的应用进程，按 pkgList[0] 真实包名分组）；内存/CPU/运行时长按 pid
+ *    读 /proc 统计。行格式 `P|pid|uid|elapsedSec|oomAdj|pssKb|utime|stime|pkg|processName`。
  *  - ping：连通性探测，返回 ok。
  */
 object XposedServer {
@@ -1082,55 +1083,74 @@ object XposedServer {
         if (f.exists() && f.canRead()) f.readText() ?: "" else ""
     } catch (_: Throwable) { "" }
 
-    /** 采集 /proc：每行 `P|pid|uid|elapsedSec|oomAdj|pssKb|utime|stime|cmdline`。 */
+    /**
+     * 采集进程列表：数据源 = AMS `getRunningAppProcesses()`（与官方 Thanox v9.6
+     * `jg.OooO0O0().getRunningAppProcesses()` 一致），只保留 pkgList 非空的应用进程；
+     * 内存/CPU/运行时长仍按 pid 读 /proc 统计（不是全量扫 /proc 建进程表）。
+     * 每行 `P|pid|uid|elapsedSec|oomAdj|pssKb|utime|stime|pkg|processName`。
+     */
     private fun proc(): String {
-        val dir = java.io.File("/proc")
-        val files = try { dir.listFiles() } catch (t: Throwable) { XposedBridge.log(t); null }
-        if (files == null) return "ERR|listfiles"
-        val up = SystemClock.uptimeMillis()
         val out = ArrayList<String>()
         out.add("#proc")
+        val procs = runningAppProcesses() ?: return "ERR|ams"
+        val up = SystemClock.uptimeMillis()
         var cnt = 0
-        for (pf in files) {
-            val pn = try { pf.name } catch (_: Throwable) { "" }
-            if (pn == null || pn.isEmpty()) continue
-            val pid = pn.toIntOrNull() ?: continue
-            val st = readF("/proc/$pn/stat")
-            if (st.isEmpty() || !st.contains(")")) continue
-            val comm = st.substringBefore(")").substringAfter("(")
-            val rest = st.substringAfter(")").trim().split(Regex("\\s+"))
-            if (rest.size < 20) continue
-            val ut = rest[11].toLongOrNull() ?: 0L
-            val stt = rest[12].toLongOrNull() ?: 0L
-            val start = rest[19].toLongOrNull() ?: 0L
-            val status = readF("/proc/$pn/status")
-            var uid = -1
-            for (ln in status.lineSequence()) {
-                if (ln.startsWith("Uid:")) {
-                    val us = ln.substringAfter("Uid:").trim().split(Regex("\\s+"))
-                    if (us.isNotEmpty()) uid = us[0].toIntOrNull() ?: -1
-                    break
+        for (p in procs) {
+            val pid = try { XposedHelpers.getIntField(p, "pid") } catch (_: Throwable) { -1 }
+            if (pid <= 0) continue
+            val pkgList = try { XposedHelpers.getObjectField(p, "pkgList") as? Array<*> } catch (_: Throwable) { null }
+            val pkg = pkgList?.firstOrNull()?.toString()?.trim().orEmpty()
+            if (pkg.isEmpty()) continue  // 无包名的 native/HAL 进程（keymint/camera 等）官方同样不显示
+            val uid = try { XposedHelpers.getIntField(p, "uid") } catch (_: Throwable) { 0 }
+            val procName = (try { XposedHelpers.getObjectField(p, "processName") as? String } catch (_: Throwable) { null })
+                ?.trim().orEmpty().ifEmpty { pkg }
+            val st = readF("/proc/$pid/stat")
+            var ut = 0L; var stt = 0L; var start = 0L
+            if (st.contains(")")) {
+                val rest = st.substringAfter(")").trim().split(Regex("\\s+"))
+                if (rest.size >= 20) {
+                    ut = rest[11].toLongOrNull() ?: 0L
+                    stt = rest[12].toLongOrNull() ?: 0L
+                    start = rest[19].toLongOrNull() ?: 0L
                 }
             }
             var oom = 0
-            val oomS = readF("/proc/$pn/oom_score_adj").trim()
+            val oomS = readF("/proc/$pid/oom_score_adj").trim()
             if (oomS.isNotEmpty()) oom = oomS.toIntOrNull() ?: 0
             var pss = 0L
-            val smaps = readF("/proc/$pn/smaps_rollup")
-            for (ln in smaps.lineSequence()) {
+            for (ln in readF("/proc/$pid/smaps_rollup").lineSequence()) {
                 if (ln.trim().startsWith("Pss:")) {
-                    val ps = ln.substringAfter("Pss:").trim().split(Regex("\\s+"))
-                    if (ps.isNotEmpty()) pss = ps[0].toLongOrNull() ?: 0L
+                    pss = ln.substringAfter("Pss:").trim().split(Regex("\\s+")).firstOrNull()?.toLongOrNull() ?: 0L
                     break
                 }
             }
             val elap = if (up > start * 10) (up - start * 10) / 1000 else 0L
-            val cmd = readF("/proc/$pn/cmdline").replace("\u0000", "").trim().split(" ").firstOrNull() ?: comm
-            val nm = if (cmd.isNotBlank()) cmd else comm
-            out.add("P|$pid|$uid|$elap|$oom|$pss|$ut|$stt|$nm")
+            out.add("P|$pid|$uid|$elap|$oom|$pss|$ut|$stt|$pkg|$procName")
             cnt++
         }
-        trace("proc count=$cnt")
+        trace("proc count=$cnt (ams)")
         return out.joinToString("\n")
+    }
+
+    /**
+     * 通过本地 AMS 实例取运行中进程（等价官方 `jg.OooO0O0().getRunningAppProcesses()`）。
+     * 用 IActivityManager.Stub.asInterface(ServiceManager.getService("activity")) 拿本地对象
+     * 直接反射调用，避免在 AMS 持锁线程上做 binder 往返自锁。
+     */
+    private fun runningAppProcesses(): List<Any>? {
+        val cl = clRef ?: return null
+        return try {
+            val smCls = XposedHelpers.findClass("android.os.ServiceManager", cl)
+            val binder = XposedHelpers.callStaticMethod(smCls, "getService", "activity") ?: return null
+            val stubCls = XposedHelpers.findClass("android.app.IActivityManager\$Stub", cl)
+            val iact = XposedHelpers.callStaticMethod(stubCls, "asInterface", binder) ?: return null
+            val raw = XposedHelpers.callMethod(iact, "getRunningAppProcesses")
+            @Suppress("UNCHECKED_CAST")
+            val procs = raw as? List<Any>
+            procs
+        } catch (t: Throwable) {
+            XposedBridge.log(t)
+            null
+        }
     }
 }
