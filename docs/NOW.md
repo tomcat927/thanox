@@ -32,6 +32,7 @@ Last updated: 2026-12-22
 
 ## 进行中 / 阻塞
 - **进程管理重构（2026-12-22）✅已完成**：`proc` 数据源由「扫全量 /proc + cmdline 当包名」改为 **AMS `getRunningAppProcesses()`**（只保留 pkgList 非空、按 pkgList[0] 真实包名分组、系统/三方用 FLAG_SYSTEM），改 `XposedServer.proc()`/`ProcManage.loadXposed`/`RunningAppsScreen.loadProcGroups` 三处。**CI `51007609548` 全绿 + 一加真机核对通过**：三方视图仅第三方 App、全部视图运行 38/缓存 43 正确含系统应用、全列表 `keymint|camera|networkstack|.process` 零命中。详见 progress-log 末条。
+- **进程管理：服务数「N个进程和M个服务」+ 三方过滤修复（2026-12-22，`0442764`→`857f930`）✅真机验证**：①列表行补服务数——`proc` op 增 `S|` 服务行（AMS `getRunningServices`）+ `ProcManage` 按包计数；模块未带 `S|` 时 app 侧 `dumpsys activity services`（约 180KB/83 条，远低 binder 上限）兜底，**无需重启即生效**。②修三方过滤失效根因：**Redmi/HyperOS 限制 app 进程批量列举**——`getInstalledApplications(0)`/`getInstalledPackages(0)` 返回空（但逐包 `getApplicationInfo`、`queryIntentActivities` 正常）。改三层分类：app 批量 → 空则 system_server 侧 `pkgmap(all/third)`（`sysN=575` 与 `pm list packages -s` 一致、`instN=792`=575+217）→ 运行中包逐包 `getApplicationInfo` 兜底（含 `android` 框架），并兼容 `FLAG_UPDATED_SYSTEM_APP`。**真机结果**：三方视图仅第三方（运行 7/缓存 2，系统应用 android/系统界面/GMS 已排除），全部视图含系统（运行 28）；详情页讯飞「2 进程 + 主进程 3 服务(含组件名/已运行) + assist 1 服务=4」与列表「2个进程和4个服务」及官方完全吻合。CI `51048572233` 全绿。**遗留**：官方另有「白名单/已冻结/快捷代理」桶会把 全局复制/Clash/HMS 等从三方隐藏，我方尚未实现这三桶（故三方多出这些用户应用）。详见 progress-log 末条。
 - 无代码半成品。
 - 官方完整 JS 场景 DSL 未对齐（仅最小子集）。
 - removeTask 有 op，官方 Recent 无按钮，未加 UI。
@@ -44,6 +45,7 @@ Last updated: 2026-12-22
 4. parity 剩余 🟡/未验证项逐个实现/取证。
 5. 每项：只 add 本任务路径 → diff --cached --check → commit → push → CI → 真机日志/截图 → 文档。
 6. **进程管理重构 ✅已完成（2026-12-22）**：CI `51007609548` 全绿 + 一加真机核对通过（三方视图无系统/HAL、全部视图运行 38/缓存 43、全列表 keymint/camera/networkstack.process 零命中）。
+7. **进程管理：补「白名单 / 已冻结 / 快捷代理」三个筛选桶**（对齐官方七类筛选项）——目前只有 全部/三方，导致 全局复制/Clash/HMS 等白名单/冻结用户应用仍出现在「三方」里（官方会归入对应桶）。需接 `Prefs` 白名单/冻结名单 + 快捷代理集合，从「三方」桶排除并按桶展示。
 
 ## 关键决策 / 约定
 - 只做真功能；做不到的 UI 标「需 Xposed/不支持」并禁用，不做假开关。
