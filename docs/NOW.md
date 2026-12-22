@@ -30,6 +30,7 @@ Last updated: 2026-12-22
 - **「检查更新失败」真根因=设备 netpolicy 把 Thanox UID 拉黑（`REJECT_ALL`），已修复**（2026-12-21，无代码改动）：`dumpsys netpolicy` 显示 `UID=10491 policy=262144 (REJECT_ALL)`（同批 7 个侧载 root/工具 App 均被拉黑），AOSP 命中 `RULE_REJECT_ALL`→整网阻断并剔除受限网络权限→`effective=RESTRICTED_MODE`，App 走系统 DNS 直接「无网」→`UnknownHostException`。**此前 `6b6232d` 记的「Clash 访问控制 AcceptSelected/不在列表」假设已证伪**（Clash 解析/代理均正常、`restricted_networking_mode` 亦非真因）。修复（仅 Thanox，可回退）：root `service call netpolicy 1 i32 10491 i32 0`（先备份 `netpolicy.xml`），改后 `getUidPolicy(10491)=0`、`effective=NONE`；真机点检查更新→Stats `update: http=200`+`current=3666510 latest=3666625`、UI「发现新版本 v3666625」。其余 6 个 App 未动。**App 无 bug、无需改码、未绑代理**。详见 progress-log 2026-12-21 末条。
 - **讯飞输入法「老是被切换」根因=Thanox 锁屏清理强杀输入法；已修（2026-12-21，代码+设备白名单）**：一加 Ace 3 Pro（PJX110/`2ef961c6`/Android16）讯飞 `com.iflytek.inputmethod` 反复被切走。根因=「锁屏延时清理」开启（`lockscreen_delay_min=3`），`Rules.cleanBackground()` 只豁免白名单/后台保护、不区分输入法，讯飞不在任何名单→每轮锁屏把讯飞整包 4 进程强停（18:45:13 息屏→18:48:14 `Force stopping com.iflytek.inputmethod ... from pid system`；Stats 反复 `[锁屏 3 分] 已清理 N 个`）→输入法进程死→`default_input_method` 回落到 AOSP LatinIME。修复：①设备侧把讯飞加「后台运行」白名单（`exempt_pkgs` 已验证含讯飞、立即生效，未动系统设置）；②代码 `AppOps.protectedSystemPkgs()`（当前输入法+桌面）在 `canDisable()`/`forceStop()` 集中拦截 + `cleanBackground()` 跳过，任何清理/划卡/场景/一键加速/冻结不再动输入法/桌面（对所有设备生效）。详见 progress-log 末条。
 - **「后台启动」页顶部/文案对齐官方（2026-12-22，`20110bd`→`08474fb`，CI `51075554199` 全绿）**：顶栏改官方大标题布局（返回 arrow_back + 图标「启动记录/规则/搜索」+ headlineLarge 32sp「后台启动」）；移除独立 hint 行，「使用"后台启动"」开关条 ⓘ 弹「允许选中的应用自启动、关联启动/确定」；移除列表行非官方副标题「查看该应用启动记录」。真机 Redmi `bd6e7d6b` 控件树逐项核对与官方截图一致。官方源码固定参考副本 `C:\data\vscode\android\Thanox-upstream`（Tornaco/Thanox tag v8.4，commit `51e9419`）已持久化记录，不 clone 临时目录。详见 progress-log 末条。
+- **「后台运行」页顶部/文案对齐官方（2026-12-22，`30e438d`，CI `51083008350` 全绿）**：顶栏改官方大标题两行（`arrow_back` + 设置齿轮 `Icons.Filled.Settings` + 搜索；第二行 headlineLarge 32sp「后台运行」）；去独立 hint 行，「使用"后台运行"」开关条内 ⓘ 弹官方 `feature_desc_bg_restrict` 全文（标题「后台运行」/按钮「确定」）；齿轮→自动化/清理策略页（等价官方 BgRestrictSettings）。真机 Redmi `bd6e7d6b` 控件树与官方截图逐字一致。**语义**：沿用本项目白名单模型（勾选=允许后台/免清理，默认未勾选=会被清理），与官方默认全允许不同属既定白名单设计，未改引擎。详见 progress-log 末条。
 
 ## 进行中 / 阻塞
 - **进程管理重构（2026-12-22）✅已完成**：`proc` 数据源由「扫全量 /proc + cmdline 当包名」改为 **AMS `getRunningAppProcesses()`**（只保留 pkgList 非空、按 pkgList[0] 真实包名分组、系统/三方用 FLAG_SYSTEM），改 `XposedServer.proc()`/`ProcManage.loadXposed`/`RunningAppsScreen.loadProcGroups` 三处。**CI `51007609548` 全绿 + 一加真机核对通过**：三方视图仅第三方 App、全部视图运行 38/缓存 43 正确含系统应用、全列表 `keymint|camera|networkstack|.process` 零命中。详见 progress-log 末条。
@@ -59,6 +60,7 @@ Last updated: 2026-12-22
 ## 开放问题（写全）
 - removeTask 是否加非官方 UI 入口，还是仅保留 op？
 - 官方 JS DSL 优先支持哪些对象/变量（由 parity 剩余项决定）？
+- 核对「后台运行」页时 logcat 出现 `XposedServer.runningServices(XposedServer.kt:1190)/proc(XposedServer.kt:1134)` 的 LSPosed-Bridge 异常（进程管理侧，非 UI 崩溃）；待排查是否 `getRunningServices` 反射在本 ROM(Redmi/HyperOS) 失效。
 
 ## 关键文件 / 链接
 - 规则 AGENTS.md；设备登记/基准 docs/devices.md；清单/证据 docs/thanox-feature-parity.md；归档 docs/progress-log.md；回归 docs/regression-checklist.md；Xposed 设计 docs/xposed-module.md。
