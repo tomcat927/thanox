@@ -31,7 +31,7 @@ Last updated: 2026-12-22
 - **讯飞输入法「老是被切换」根因=Thanox 锁屏清理强杀输入法；已修（2026-12-21，代码+设备白名单）**：一加 Ace 3 Pro（PJX110/`2ef961c6`/Android16）讯飞 `com.iflytek.inputmethod` 反复被切走。根因=「锁屏延时清理」开启（`lockscreen_delay_min=3`），`Rules.cleanBackground()` 只豁免白名单/后台保护、不区分输入法，讯飞不在任何名单→每轮锁屏把讯飞整包 4 进程强停（18:45:13 息屏→18:48:14 `Force stopping com.iflytek.inputmethod ... from pid system`；Stats 反复 `[锁屏 3 分] 已清理 N 个`）→输入法进程死→`default_input_method` 回落到 AOSP LatinIME。修复：①设备侧把讯飞加「后台运行」白名单（`exempt_pkgs` 已验证含讯飞、立即生效，未动系统设置）；②代码 `AppOps.protectedSystemPkgs()`（当前输入法+桌面）在 `canDisable()`/`forceStop()` 集中拦截 + `cleanBackground()` 跳过，任何清理/划卡/场景/一键加速/冻结不再动输入法/桌面（对所有设备生效）。详见 progress-log 末条。
 
 ## 进行中 / 阻塞
-- **进程管理重构（2026-12-22）**：已把 `proc` 数据源由「扫全量 /proc + cmdline 当包名」改为 **AMS `getRunningAppProcesses()`**（只保留 pkgList 非空、按 pkgList[0] 真实包名分组、系统/三方用 FLAG_SYSTEM），改 `XposedServer.proc()`/`ProcManage.loadXposed`/`RunningAppsScreen.loadProcGroups` 三处；代码已改完，**待 CI 编译 + 一加真机核对**（不出现 keymint/camera/networkstack.process、系统应用归类正确）。详见 progress-log 末条。
+- **进程管理重构（2026-12-22）✅已完成**：`proc` 数据源由「扫全量 /proc + cmdline 当包名」改为 **AMS `getRunningAppProcesses()`**（只保留 pkgList 非空、按 pkgList[0] 真实包名分组、系统/三方用 FLAG_SYSTEM），改 `XposedServer.proc()`/`ProcManage.loadXposed`/`RunningAppsScreen.loadProcGroups` 三处。**CI `51007609548` 全绿 + 一加真机核对通过**：三方视图仅第三方 App、全部视图运行 38/缓存 43 正确含系统应用、全列表 `keymint|camera|networkstack|.process` 零命中。详见 progress-log 末条。
 - 无代码半成品。
 - 官方完整 JS 场景 DSL 未对齐（仅最小子集）。
 - removeTask 有 op，官方 Recent 无按钮，未加 UI。
@@ -43,7 +43,7 @@ Last updated: 2026-12-22
 3. 扩展官方 JSON DSL（killer/ui/activity/power/globalVarOf$ 等），对照 prebuilt_profile/*.json 真机取证。
 4. parity 剩余 🟡/未验证项逐个实现/取证。
 5. 每项：只 add 本任务路径 → diff --cached --check → commit → push → CI → 真机日志/截图 → 文档。
-6. **进程管理重构**（最优先，进行中）：已改码 → push → CI 编译 → 一加真机核对「运行中/缓存中」不再出现 keymint/camera/networkstack.process，系统应用正确归类。
+6. **进程管理重构 ✅已完成（2026-12-22）**：CI `51007609548` 全绿 + 一加真机核对通过（三方视图无系统/HAL、全部视图运行 38/缓存 43、全列表 keymint/camera/networkstack.process 零命中）。
 
 ## 关键决策 / 约定
 - 只做真功能；做不到的 UI 标「需 Xposed/不支持」并禁用，不做假开关。
