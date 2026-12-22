@@ -18,7 +18,7 @@ Last updated: 2026-12-22
 - **纯 Xposed 后端**：`XposedServer`（system_server 自定义 binder transaction `0x54484E58`）+ `core/Xposed.kt`；`Shell.exec/runSu` 实际调用 0。op：proc/forcestop/appops/suspend/disable/standby/dumpsys/ifw/pkgsmap/launch/global*/prop*/reboot/killpid/stopservice/removetask/file*。名单目录 `/data/system/thanox_x`。
 - **进程管理 / 动作**：`proc` op 真机正常；强停、AppOps、suspend/disable、standby、IFW、文件读写均真机验证。
 - **Recent**：`getRecentTasks` 过滤 + `RecentTasks$Callbacks` 移除写 `task_removed`；AppConfig 排除开关。
-- **精细自启**：`StartRuleHook` 显式/隐式广播/服务/Provider 冷启动；`start_block_actions`/`start_block_callers`；Provider caller 未取证。
+- **精细自启**：`StartRuleHook` 显式/隐式广播/服务/Provider 冷启动；`start_block_actions`/`start_block_callers`；**Provider caller 已取证（2026-12-22，`549004d`）**：hook `ContentProviderHelper.getContentProviderImpl` 取 `callingUid/callingPackage`（process 点 Binder 已被 clearCallingIdentity 归零），`start_block_callers` 对 Provider 冷启动真实生效。
 - **场景**：`SceneFacts` 条件；`SceneScript` 行式；`SceneJson` 官方 JSON 子集（ui/killer/activity）；真机 `run demo; toast JSON OK`。
 - **OnePlus 日用（2026-12-20/21，v0.12.0）**：Vector mid=931 enabled，scope=system/phone/settings；锁屏 3 分钟后清理后台（universalcopy 消失，Stats「已清理 18 个」，微信/revanced GMS 保留，CleanupService 存活、无 crash）→ **可日用**。
 - **开关列表已开启优先排序（2026-12-21）**：`AppToggleScreen` 已勾选置顶（组内按名称/包名），覆盖后台运行/后台启动/任务清理/智能冻结/隐匿等；真机「后台运行」顶部=MicroG RE、微信。
@@ -33,13 +33,12 @@ Last updated: 2026-12-22
 ## 进行中 / 阻塞
 - 无代码半成品。
 - 官方完整 JS 场景 DSL 未对齐（仅最小子集）。
-- Provider caller 规则未取证（HostingRecord definingPackage 为空）。
 - removeTask 有 op，官方 Recent 无按钮，未加 UI。
 - 多数迁移动作仅 smoke，未逐项回归。
 
 ## 下一步（按顺序）
 1. 锁屏延时清理 1~2 天观察：**第 1 天(12-22)已通过**（CleanupService 连续 12.7h 无系统杀/ANR、exit-info 仅更新类退出；17h 内 14 次清理 37 个；白名单误杀 0；batterystats 仅 ~7.73mAh、无唤醒锁/闹钟）。已清空测试残留 `lock_kill`(123云盘→false/空，备份 /data/local/tmp/thanox_prefs.xml.bak2)，继续观察第 2 天（已建 automation 明日复核）。详见 progress-log 末条。
-2. 用 debug exported provider 补齐 Provider caller 取证（Binder.getCallingUid / ProcessRecord 推断），记录限制。
+2. ~~用 debug exported provider 补齐 Provider caller 取证~~ **已完成（2026-12-22，`549004d`）**：hook `ContentProviderHelper.getContentProviderImpl` 取 `callingUid/callingPackage`，`start_block_callers` 对 Provider 冷启动生效；限制=仅冷启动可拦。详见 progress-log 末条。
 3. 扩展官方 JSON DSL（killer/ui/activity/power/globalVarOf$ 等），对照 prebuilt_profile/*.json 真机取证。
 4. parity 剩余 🟡/未验证项逐个实现/取证。
 5. 每项：只 add 本任务路径 → diff --cached --check → commit → push → CI → 真机日志/截图 → 文档。
