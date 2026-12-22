@@ -70,7 +70,6 @@ object ProcManage {
         val installedPkgs = HashSet<String>()
         val installedLabels = HashMap<String, String>()
         val pm = ctx.packageManager
-        var pmDiag = ""
         fun addInfo(p: String, flags: Int, labelOf: () -> String) {
             installedPkgs.add(p)
             if ((flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0 || p == "android") systemPkgs.add(p)
@@ -80,12 +79,11 @@ object ProcManage {
         // 1) 常规 ROM：app 进程可批量列举
         try {
             val apps = pm.getInstalledApplications(0)
-            pmDiag = "apps=${apps.size}"
             for (ai in apps) {
                 val p = ai.packageName ?: continue
                 addInfo(p, ai.flags) { pm.getApplicationLabel(ai).toString() }
             }
-        } catch (t: Throwable) { pmDiag = "ERR:" + t.javaClass.simpleName }
+        } catch (_: Throwable) { }
         // 2) 批量列举被 ROM 限制：改用 system_server 侧 pkgmap（getInstalledApplications 在 system_server 不受限）
         if (installedPkgs.isEmpty()) {
             val all = try { Xposed.packages("all") } catch (_: Throwable) { null }
@@ -98,9 +96,6 @@ object ProcManage {
             if (allSet.isNotEmpty()) {
                 installedPkgs.addAll(allSet)
                 systemPkgs.addAll(allSet.filter { it !in thirdSet })
-                pmDiag += " pkgmapAll=${allSet.size} pkgmapThird=${thirdSet.size}"
-            } else {
-                pmDiag += " pkgmapEmpty"
             }
         }
         val recs = ArrayList<XRec>()
@@ -140,21 +135,6 @@ object ProcManage {
                 if (p == "android") { installedPkgs.add(p); systemPkgs.add(p) }
             }
         }
-        // [TEMP-DBG] 诊断系统应用为何未被三方过滤
-        try {
-            val dist = recs.map { it.pkg }.distinct()
-            val dbg = StringBuilder()
-            dbg.append("sysN=").append(systemPkgs.size)
-            dbg.append(" sysui=").append("com.android.systemui" in systemPkgs)
-            dbg.append(" gms=").append("com.google.android.gms" in systemPkgs)
-            dbg.append(" instN=").append(installedPkgs.size)
-            dbg.append(" pmDiag=").append(pmDiag)
-            dbg.append(" thirdOnly=").append(thirdOnly)
-            dbg.append(" recN=").append(dist.size)
-            dbg.append(" hitN=").append(dist.count { it in systemPkgs })
-            dbg.append(" pkgs=").append(dist.joinToString(","))
-            Prefs.putStr("proc_dbg", dbg.toString())
-        } catch (_: Throwable) { }
         // 服务计数兜底：模块未带 S| 行时（旧版 hook 仍在线），改由 app 侧一次性拉
         // `dumpsys activity services`（实测约 180KB、远低于 1MB binder 上限）按应用统计运行中 ServiceRecord 数。
         if (svcCount.isEmpty()) {
