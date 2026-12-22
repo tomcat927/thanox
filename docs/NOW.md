@@ -6,7 +6,7 @@
 
 # NOW — Thanox 当前任务状态（会话先读这个，结束前更新它）
 
-Last updated: 2026-12-21
+Last updated: 2026-12-22
 
 ## 目标与状态
 逐项复刻官方 Thanox Pro（包名 `com.tomcat927.thanox.pro`，只读参考 clone 在 `C:\Users\admin\AppData\Local\Temp\opencode\thanox-op\ref\Thanox`），以官方源码/UI 为唯一基准。
@@ -38,7 +38,7 @@ Last updated: 2026-12-21
 - 多数迁移动作仅 smoke，未逐项回归。
 
 ## 下一步（按顺序）
-1. 让锁屏延时清理在 OnePlus 跑 1~2 天：核对 Stats 清理数、白名单误杀、CleanupService 是否被 ColorOS/Android16 杀、待机耗电；异常即修。
+1. 锁屏延时清理 1~2 天观察：**第 1 天(12-22)已通过**（CleanupService 连续 12.7h 无系统杀/ANR、exit-info 仅更新类退出；17h 内 14 次清理 37 个；白名单误杀 0；batterystats 仅 ~7.73mAh、无唤醒锁/闹钟）。继续跑第 2 天，并确认是否清掉测试残留 `lock_kill`(123云盘)。详见 progress-log 末条。
 2. 用 debug exported provider 补齐 Provider caller 取证（Binder.getCallingUid / ProcessRecord 推断），记录限制。
 3. 扩展官方 JSON DSL（killer/ui/activity/power/globalVarOf$ 等），对照 prebuilt_profile/*.json 真机取证。
 4. parity 剩余 🟡/未验证项逐个实现/取证。
