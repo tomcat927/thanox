@@ -6,6 +6,7 @@ Last updated: 2026-12-22
 
 - 名称：**OnePlus Ace 3 Pro**
 - 型号/代号：`PJX110` / `OP5D06L1`（Android 16，SDK 36）
+- 系统 ROM：**crDroid 16.0**（`ro.crdroid.version=16.0`，`ro.build.flavor=corvette-user`，指纹 `OnePlus/PJX110/OP5D06L1:16/UKQ1.231108.001/…`；**不是 ColorOS**，2026-12-22 实测）
 - adb 序列号：`2ef961c6`
 - 分辨率/密度：1264x2780（uiautomator 坐标即屏幕像素）
 - Root：**APatch**（`su -v` → `11224:APatch`；`su -c id` → `uid=0 context=u:r:magisk:s0`）
