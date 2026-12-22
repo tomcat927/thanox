@@ -1128,7 +1128,29 @@ object XposedServer {
             out.add("P|$pid|$uid|$elap|$oom|$pss|$ut|$stt|$pkg|$procName")
             cnt++
         }
-        trace("proc count=$cnt (ams)")
+        // 运行中服务：AMS `getRunningServices(Int.MAX_VALUE)`（等价官方「N个进程和M个服务」的服务计数来源）。
+        // 每行 `S|uid|pid|pkg|process|class|foreground|started|elapsedSec`；按 ComponentName 取真实包名。
+        var svcCnt = 0
+        val svcs = runningServices()
+        if (svcs != null) {
+            for (s in svcs) {
+                val comp = try { XposedHelpers.getObjectField(s, "service") } catch (_: Throwable) { null } ?: continue
+                val pkg = (try { XposedHelpers.callMethod(comp, "getPackageName") as? String } catch (_: Throwable) { null })
+                    ?.trim().orEmpty()
+                if (pkg.isEmpty()) continue
+                val cls = (try { XposedHelpers.callMethod(comp, "getClassName") as? String } catch (_: Throwable) { null }).orEmpty()
+                val uid = try { XposedHelpers.getIntField(s, "uid") } catch (_: Throwable) { 0 }
+                val pid = try { XposedHelpers.getIntField(s, "pid") } catch (_: Throwable) { 0 }
+                val proc = (try { XposedHelpers.getObjectField(s, "process") as? String } catch (_: Throwable) { null }).orEmpty()
+                val fg = try { XposedHelpers.getBooleanField(s, "foreground") } catch (_: Throwable) { false }
+                val started = try { XposedHelpers.getBooleanField(s, "started") } catch (_: Throwable) { false }
+                val activeSince = try { XposedHelpers.getLongField(s, "activeSince") } catch (_: Throwable) { 0L }
+                val elap = if (activeSince > 0 && activeSince < up) (up - activeSince) / 1000 else 0L
+                out.add("S|$uid|$pid|$pkg|$proc|$cls|${if (fg) 1 else 0}|${if (started) 1 else 0}|$elap")
+                svcCnt++
+            }
+        }
+        trace("proc count=$cnt svc=$svcCnt (ams)")
         return out.joinToString("\n")
     }
 
@@ -1148,6 +1170,27 @@ object XposedServer {
             @Suppress("UNCHECKED_CAST")
             val procs = raw as? List<Any>
             procs
+        } catch (t: Throwable) {
+            XposedBridge.log(t)
+            null
+        }
+    }
+
+    /**
+     * 通过本地 AMS 实例取运行中服务（等价官方进程管理页「M个服务」的来源 `getRunningServices()`）。
+     * 与 [runningAppProcesses] 一样走 IActivityManager.Stub.asInterface 本地直连。
+     */
+    private fun runningServices(): List<Any>? {
+        val cl = clRef ?: return null
+        return try {
+            val smCls = XposedHelpers.findClass("android.os.ServiceManager", cl)
+            val binder = XposedHelpers.callStaticMethod(smCls, "getService", "activity") ?: return null
+            val stubCls = XposedHelpers.findClass("android.app.IActivityManager\$Stub", cl)
+            val iact = XposedHelpers.callStaticMethod(stubCls, "asInterface", binder) ?: return null
+            val raw = XposedHelpers.callMethod(iact, "getRunningServices", Int.MAX_VALUE)
+            @Suppress("UNCHECKED_CAST")
+            val svcs = raw as? List<Any>
+            svcs
         } catch (t: Throwable) {
             XposedBridge.log(t)
             null

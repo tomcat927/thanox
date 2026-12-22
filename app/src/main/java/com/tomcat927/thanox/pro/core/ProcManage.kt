@@ -79,7 +79,15 @@ object ProcManage {
             }
         } catch (_: Throwable) { }
         val recs = ArrayList<XRec>()
+        val svcCount = HashMap<String, Int>()
         for (line in xp.lineSequence()) {
+            if (line.startsWith("S|")) {
+                // S|uid|pid|pkg|process|class|foreground|started|elapsedSec —— 运行中服务，按包名计数
+                val st = line.split("|")
+                val sp = st.getOrNull(3)?.trim().orEmpty()
+                if (sp.isNotEmpty()) svcCount[sp] = (svcCount[sp] ?: 0) + 1
+                continue
+            }
             if (!line.startsWith("P|")) continue
             val t = line.split("|")
             if (t.size < 10) continue
@@ -115,7 +123,7 @@ object ProcManage {
                 pkg = pkg,
                 label = labels[pkg] ?: installedLabels[pkg] ?: pkg,
                 procCount = a.count,
-                serviceCount = 0,
+                serviceCount = svcCount[pkg] ?: 0,
                 memMb = a.pss / 1024,
                 runTime = fmtSec(a.elapSec),
                 cpuPct = a.cpu,
