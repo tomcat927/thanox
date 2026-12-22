@@ -63,37 +63,45 @@ object ProcManage {
     private fun loadXposed(ctx: Context, thirdOnly: Boolean, xp: String): Triple<List<ProcApp>, List<ProcApp>, Int>? {
         val labels = HashMap<String, String>()
         try { AppOps.listLaunchable(ctx).forEach { labels[it.pkg] = it.label } } catch (_: Throwable) { }
-        // 系统/三方判定按 ApplicationInfo 的 FLAG_SYSTEM|FLAG_UPDATED_SYSTEM_APP，与 `pm list packages -s` 语义一致
-        // （更新过的系统应用只有 FLAG_UPDATED_SYSTEM_APP，旧代码只看 FLAG_SYSTEM 会漏判；部分 ROM 预装 GMS 也是此情况）。
+        // 系统/三方判定：以 ApplicationInfo 的 FLAG_SYSTEM|FLAG_UPDATED_SYSTEM_APP 为准（与 `pm list packages -s` 一致）。
+        // 注意：部分 ROM（实测 Redmi/HyperOS）会限制 app 进程的批量列举 API——getInstalledApplications/getInstalledPackages
+        // 返回空（但逐包 getApplicationInfo 与 queryIntentActivities 正常）。此时改由 system_server 侧 pkgmap(all/third) 分类。
         val systemPkgs = HashSet<String>()
         val installedPkgs = HashSet<String>()
         val installedLabels = HashMap<String, String>()
         val pm = ctx.packageManager
         var pmDiag = ""
+        fun addInfo(p: String, flags: Int, labelOf: () -> String) {
+            installedPkgs.add(p)
+            if ((flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0 || p == "android") systemPkgs.add(p)
+            val l = try { labelOf() } catch (_: Throwable) { "" }
+            if (l.isNotBlank()) installedLabels[p] = l
+        }
+        // 1) 常规 ROM：app 进程可批量列举
         try {
             val apps = pm.getInstalledApplications(0)
             pmDiag = "apps=${apps.size}"
             for (ai in apps) {
                 val p = ai.packageName ?: continue
-                installedPkgs.add(p)
-                if ((ai.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0) systemPkgs.add(p)
-                val l = try { pm.getApplicationLabel(ai).toString() } catch (_: Throwable) { "" }
-                if (l.isNotBlank()) installedLabels[p] = l
+                addInfo(p, ai.flags) { pm.getApplicationLabel(ai).toString() }
             }
-        } catch (t: Throwable) { pmDiag = "ERR:" + t.javaClass.simpleName + ":" + (t.message ?: "") }
+        } catch (t: Throwable) { pmDiag = "ERR:" + t.javaClass.simpleName }
+        // 2) 批量列举被 ROM 限制：改用 system_server 侧 pkgmap（getInstalledApplications 在 system_server 不受限）
         if (installedPkgs.isEmpty()) {
-            try {
-                val pkgs = pm.getInstalledPackages(0)
-                pmDiag += " pkgs=${pkgs.size}"
-                for (pi in pkgs) {
-                    val ai = pi.applicationInfo ?: continue
-                    val p = pi.packageName ?: continue
-                    installedPkgs.add(p)
-                    if ((ai.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0) systemPkgs.add(p)
-                    val l = try { pm.getApplicationLabel(ai).toString() } catch (_: Throwable) { "" }
-                    if (l.isNotBlank()) installedLabels[p] = l
-                }
-            } catch (t: Throwable) { pmDiag += " pkgsERR:" + t.javaClass.simpleName + ":" + (t.message ?: "") }
+            val all = try { Xposed.packages("all") } catch (_: Throwable) { null }
+            val third = try { Xposed.packages("third") } catch (_: Throwable) { null }
+            fun toSet(s: String?): Set<String> =
+                if (s.isNullOrBlank() || s.startsWith("ERR")) emptySet()
+                else s.lineSequence().map { it.removePrefix("package:").trim() }.filter { it.isNotBlank() }.toHashSet()
+            val allSet = toSet(all)
+            val thirdSet = toSet(third)
+            if (allSet.isNotEmpty()) {
+                installedPkgs.addAll(allSet)
+                systemPkgs.addAll(allSet.filter { it !in thirdSet })
+                pmDiag += " pkgmapAll=${allSet.size} pkgmapThird=${thirdSet.size}"
+            } else {
+                pmDiag += " pkgmapEmpty"
+            }
         }
         val recs = ArrayList<XRec>()
         val svcCount = HashMap<String, Int>()
@@ -121,6 +129,17 @@ object ProcManage {
             recs.add(XRec(pid, uid, elap, oomV, pssV, ut, stt, pkg, procName))
         }
         if (recs.isEmpty()) return null
+        // 3) 运行中进程的包若仍未判定（如 'android' 框架、或批量列举遗漏），逐包 getApplicationInfo 兜底
+        for (r in recs) {
+            val p = r.pkg
+            if (p in installedPkgs) continue
+            try {
+                val ai = pm.getApplicationInfo(p, 0)
+                addInfo(p, ai.flags) { pm.getApplicationLabel(ai).toString() }
+            } catch (_: Throwable) {
+                if (p == "android") { installedPkgs.add(p); systemPkgs.add(p) }
+            }
+        }
         // [TEMP-DBG] 诊断系统应用为何未被三方过滤
         try {
             val dist = recs.map { it.pkg }.distinct()
