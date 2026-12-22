@@ -1,6 +1,6 @@
 # 设备登记与测试基准（Thanox 个人版）
 
-Last updated: 2026-12-20
+Last updated: 2026-12-22
 
 ## 主测试机（核心结论以此为准）
 
@@ -14,6 +14,7 @@ Last updated: 2026-12-20
 - 安装包路径：`/data/app/~~0p6o2FDNq1Kt1HYsugv4Vg==/com.tomcat927.thanox.pro-My0jzj_JimKZLBqdZU8cGA==/base.apk`
 - 当前版本：`0.12.0 (12)`，targetSdk 35；最后一次安装 2026-12-20 23:23
 - 默认屏幕旋转：`user_rotation=0`、`accelerometer_rotation=0`（竖屏；不要按红米规则强制改 1）
+- 锁屏图案与 adb 自动解锁步骤：存于私有仓 `ssh-mcp-setup/servers.adb.json` → `oneplus-ace3-pro-500814.unlock_pattern` / `unlock_pattern_coords` / `unlock_pattern_note`（**禁止写入本公开仓**）；2026-12-22 已实测可通过 `input motionevent` 连续解锁。
 
 ### 2026-12-20 日用手测（v0.12.0）
 
