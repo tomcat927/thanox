@@ -63,21 +63,38 @@ object ProcManage {
     private fun loadXposed(ctx: Context, thirdOnly: Boolean, xp: String): Triple<List<ProcApp>, List<ProcApp>, Int>? {
         val labels = HashMap<String, String>()
         try { AppOps.listLaunchable(ctx).forEach { labels[it.pkg] = it.label } } catch (_: Throwable) { }
-        // 系统/三方判定与 AppOps 等页面一致：按 ApplicationInfo.FLAG_SYSTEM，不按 uid 猜
-        // （部分 ROM 预装 GMS/Play 的 appId 也 >= 10000，例如一加 crDroid + NikGApps 实测 10375/10376）。
+        // 系统/三方判定按 ApplicationInfo 的 FLAG_SYSTEM|FLAG_UPDATED_SYSTEM_APP，与 `pm list packages -s` 语义一致
+        // （更新过的系统应用只有 FLAG_UPDATED_SYSTEM_APP，旧代码只看 FLAG_SYSTEM 会漏判；部分 ROM 预装 GMS 也是此情况）。
         val systemPkgs = HashSet<String>()
         val installedPkgs = HashSet<String>()
         val installedLabels = HashMap<String, String>()
         val pm = ctx.packageManager
+        var pmDiag = ""
         try {
-            for (ai in pm.getInstalledApplications(0)) {
+            val apps = pm.getInstalledApplications(0)
+            pmDiag = "apps=${apps.size}"
+            for (ai in apps) {
                 val p = ai.packageName ?: continue
                 installedPkgs.add(p)
-                if ((ai.flags and ApplicationInfo.FLAG_SYSTEM) != 0) systemPkgs.add(p)
+                if ((ai.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0) systemPkgs.add(p)
                 val l = try { pm.getApplicationLabel(ai).toString() } catch (_: Throwable) { "" }
                 if (l.isNotBlank()) installedLabels[p] = l
             }
-        } catch (_: Throwable) { }
+        } catch (t: Throwable) { pmDiag = "ERR:" + t.javaClass.simpleName + ":" + (t.message ?: "") }
+        if (installedPkgs.isEmpty()) {
+            try {
+                val pkgs = pm.getInstalledPackages(0)
+                pmDiag += " pkgs=${pkgs.size}"
+                for (pi in pkgs) {
+                    val ai = pi.applicationInfo ?: continue
+                    val p = pi.packageName ?: continue
+                    installedPkgs.add(p)
+                    if ((ai.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0) systemPkgs.add(p)
+                    val l = try { pm.getApplicationLabel(ai).toString() } catch (_: Throwable) { "" }
+                    if (l.isNotBlank()) installedLabels[p] = l
+                }
+            } catch (t: Throwable) { pmDiag += " pkgsERR:" + t.javaClass.simpleName + ":" + (t.message ?: "") }
+        }
         val recs = ArrayList<XRec>()
         val svcCount = HashMap<String, Int>()
         for (line in xp.lineSequence()) {
@@ -112,6 +129,7 @@ object ProcManage {
             dbg.append(" sysui=").append("com.android.systemui" in systemPkgs)
             dbg.append(" gms=").append("com.google.android.gms" in systemPkgs)
             dbg.append(" instN=").append(installedPkgs.size)
+            dbg.append(" pmDiag=").append(pmDiag)
             dbg.append(" thirdOnly=").append(thirdOnly)
             dbg.append(" recN=").append(dist.size)
             dbg.append(" hitN=").append(dist.count { it in systemPkgs })
