@@ -292,7 +292,6 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
                         showRecords = true
                     }) {
                         Text(a.label, fontSize = 16.sp, color = OxColors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (mode == "boot") Text("查看该应用启动记录", fontSize = 12.sp, color = OxColors.onSurfaceVariant)
                     }
                     Switch(checked = on, enabled = master, onCheckedChange = { v ->
                         states = states + (a.pkg to v)
