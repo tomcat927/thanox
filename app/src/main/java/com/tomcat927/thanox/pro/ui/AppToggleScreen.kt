@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ShowChart
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -202,11 +203,14 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
                 OxTopIconButton(Icons.Filled.Description, "规则") { showStartRules = true }
                 OxTopIconButton(Icons.Filled.Search, "搜索") { searchMode = true }
             }
+        } else if (mode == "run") {
+            // 官方 AioAppList（bgRestrict）：第一行 返回(arrow_back)+设置齿轮+搜索，第二行 headlineLarge(32sp)「后台运行」；无独立 hint 行
+            OxLargeTopBarBack(title = title, onBack = onBack) {
+                if (onOpenSettings != null) OxTopIconButton(Icons.Filled.Settings, "设置") { onOpenSettings() }
+                OxTopIconButton(Icons.Filled.Search, "搜索") { searchMode = true }
+            }
         } else {
             OxMediumTopBar(title = title, onBack = onBack, actions = {
-                if (mode == "run" && onOpenSettings != null) {
-                    TextButton(onClick = { onOpenSettings() }) { Text("设置", fontSize = 14.sp, color = OxColors.primary) }
-                }
                 if (mode == "applock") {
                     TextButton(onClick = { pinInput = ""; showPin = true }) { Text("设置", fontSize = 14.sp, color = OxColors.primary) }
                 }
@@ -221,7 +225,7 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
         }
 
         val hint = when (mode) {
-            "run" -> "白名单：开启=允许该应用在后台运行并免清理（一键加速/锁屏清理时保留）"
+            "run" -> "\"后台运行\"开关打开后，Thanox会在屏幕熄灭后进行一次进程清理；勾选的应用锁屏后可以继续运行，也就是说锁屏清理时不清理这些应用，另外在执行一键加速（一键加速就是清理下面这些没勾选的应用的后台）时，保留这些应用"
             "clean" -> "任务清理名单：这些 App 从最近任务划掉后会被强停"
             "boot" -> "允许选中的应用自启动、关联启动"
             "applock" -> "应用锁：名单内应用禁止打开（Xposed 冷启动拦截，需本模块生效）"
@@ -235,7 +239,7 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
             "logger" -> ""
             else -> ""
         }
-        if (!searchMode && hint.isNotBlank() && mode != "boot") {
+        if (!searchMode && hint.isNotBlank() && mode != "boot" && mode != "run") {
             Row(
                 Modifier.fillMaxWidth().padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 2.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -258,7 +262,7 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
                         }.start()
                     }
                     Stats.log("$title 总开关 -> $v")
-                }, onInfo = if (mode == "boot") { { showInfo = true } } else null)
+                }, onInfo = if (mode == "boot" || mode == "run") { { showInfo = true } } else null)
             }
         }
 
@@ -356,7 +360,7 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
                 onDismissRequest = { showInfo = false },
                 title = { Text(title) },
                 text = { Text(if (hint.isNotBlank()) hint else "本功能说明。") },
-                confirmButton = { TextButton(onClick = { showInfo = false }) { Text(if (mode == "boot") "确定" else "知道了") } }
+                confirmButton = { TextButton(onClick = { showInfo = false }) { Text(if (mode == "boot" || mode == "run") "确定" else "知道了") } }
             )
         }
 
