@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.FormatListBulleted
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
@@ -215,7 +216,7 @@ fun OxLargeTopBar(
     }
 }
 
-/** 官方 AioAppList 大标题顶栏：第一行 左返回箭头 + 右侧动作图标；第二行 28sp 大标题左 16dp。 */
+/** 官方 AioAppList 大标题顶栏：第一行 左返回箭头 + 右侧动作图标；第二行 headlineLarge(32sp) 大标题左 16dp。 */
 @Composable
 fun OxLargeTopBarBack(title: String, onBack: () -> Unit, actions: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth()) {
@@ -227,14 +228,15 @@ fun OxLargeTopBarBack(title: String, onBack: () -> Unit, actions: @Composable ()
                 Modifier.size(44.dp).clip(CircleShape).clickable { onBack() },
                 contentAlignment = Alignment.Center
             ) {
-                Text("←", fontSize = 24.sp, color = OxColors.onSurface)
+                Icon(Icons.Filled.ArrowBack, contentDescription = "Back",
+                    tint = OxColors.onSurface, modifier = Modifier.size(24.dp))
             }
             Spacer(Modifier.weight(1f))
             actions()
         }
         Text(
             title,
-            fontSize = 28.sp,
+            fontSize = 32.sp,
             color = OxColors.onSurface,
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 8.dp)
         )

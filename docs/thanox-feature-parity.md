@@ -1,6 +1,6 @@
 # Thanox 功能对齐清单（诚实版）
 
-对照对象：官方 **Thanox Pro v8.4-row**（仅通过 `screencap` + 无障碍控件树观察界面，未以用户身份使用）。历史 UI 对照在红米 Note 12 Turbo，2026-12-20 起**核心功能/设备结论以 OnePlus Ace 3 Pro（`2ef961c6`，Android 16，APatch+Vector）为准**；红米 `bd6e7d6b` 继续作副测试机。
+对照对象：官方 **Thanox Pro v8.4-row**（仅通过 `screencap` + 无障碍控件树观察界面，未以用户身份使用）。官方源码固定参考副本：`C:\data\vscode\android\Thanox-upstream`（Tornaco/Thanox tag `v8.4`，commit `51e9419`，depth=1）；UI/文案以真机 APK 实测为准，源码用于交叉验证。历史 UI 对照在红米 Note 12 Turbo，2026-12-20 起**核心功能/设备结论以 OnePlus Ace 3 Pro（`2ef961c6`，Android 16，APatch+Vector）为准**；红米 `bd6e7d6b` 继续作副测试机。
 
 图例：✅ 真实实现（Shizuku/root 系统命令） / 🟡 部分 / ⚠️ 仅界面复刻（开关不生效） / ❌ 需 Xposed/hook（本 App 架构做不到同等） / ⬜ 未做
 

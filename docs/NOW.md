@@ -9,7 +9,7 @@
 Last updated: 2026-12-22
 
 ## 目标与状态
-逐项复刻官方 Thanox Pro（包名 `com.tomcat927.thanox.pro`，只读参考 clone 在 `C:\Users\admin\AppData\Local\Temp\opencode\thanox-op\ref\Thanox`），以官方源码/UI 为唯一基准。
+逐项复刻官方 Thanox Pro（包名 `com.tomcat927.thanox.pro`），以官方源码/UI 为唯一基准。官方源码固定参考副本：`C:\data\vscode\android\Thanox-upstream`（`https://github.com/Tornaco/Thanox`，tag **v8.4**，commit `51e9419`，`--depth 1`；与真机官方 8.4-row 对应）。换版本：`git -C C:\data\vscode\android\Thanox-upstream fetch --depth 1 origin tag vX.Y && git -C ... checkout vX.Y`；不要 clone 到临时目录。
 用户口径：**「继续复刻任务，不要再询问下一步」**。
 核心调试结论以 **OnePlus Ace 3 Pro（PJX110，`2ef961c6`，Android 16，APatch + Vector v2.2）** 为准；Redmi `bd6e7d6b` 仅作副测试机/历史证据。
 当前状态：**进行中**；固定 Release 签名已打通并发布 `v2026.12.21-3666625`（固定证书签名），工作区干净；无功能性阻塞。
