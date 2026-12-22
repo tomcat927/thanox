@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FormatListBulleted
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.darkColorScheme
@@ -35,6 +36,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -213,6 +215,32 @@ fun OxLargeTopBar(
     }
 }
 
+/** 官方 AioAppList 大标题顶栏：第一行 左返回箭头 + 右侧动作图标；第二行 28sp 大标题左 16dp。 */
+@Composable
+fun OxLargeTopBarBack(title: String, onBack: () -> Unit, actions: @Composable () -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                Modifier.size(44.dp).clip(CircleShape).clickable { onBack() },
+                contentAlignment = Alignment.Center
+            ) {
+                Text("←", fontSize = 24.sp, color = OxColors.onSurface)
+            }
+            Spacer(Modifier.weight(1f))
+            actions()
+        }
+        Text(
+            title,
+            fontSize = 28.sp,
+            color = OxColors.onSurface,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 8.dp)
+        )
+    }
+}
+
 /** 官方中等顶栏：返回箭头 + 21sp 标题 + 右侧动作。 */
 @Composable
 fun OxMediumTopBar(title: String, onBack: () -> Unit, actions: @Composable () -> Unit) {
@@ -248,9 +276,17 @@ fun OxTopIconButton(icon: ImageVector, description: String? = null, onClick: () 
     }
 }
 
-/** 官方 SwitchBar：胶囊 32dp 圆角、min 64dp 高、整条可点、18sp W500 标题 + 右侧 Switch。 */
+/**
+ * 官方 SwitchBar：胶囊 32dp 圆角、min 64dp 高、整条可点、18sp W500 标题 + 右侧 Switch。
+ * onInfo 非空时在标题右侧显示官方 ⓘ（点击弹功能说明，不触发开关）。
+ */
 @Composable
-fun OxSwitchBar(title: String, isChecked: Boolean, onCheckChange: (Boolean) -> Unit) {
+fun OxSwitchBar(
+    title: String,
+    isChecked: Boolean,
+    onCheckChange: (Boolean) -> Unit,
+    onInfo: (() -> Unit)? = null
+) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 64.dp)
             .clip(RoundedCornerShape(32.dp))
@@ -259,14 +295,32 @@ fun OxSwitchBar(title: String, isChecked: Boolean, onCheckChange: (Boolean) -> U
             .padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            title,
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Medium,
-            color = OxColors.onSurface,
-            modifier = Modifier.weight(1f).padding(start = 16.dp, end = 8.dp),
-            maxLines = 1
-        )
+        Row(
+            Modifier.weight(1f).padding(start = 16.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                title,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Medium,
+                color = OxColors.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (onInfo != null) {
+                Box(
+                    Modifier.size(40.dp).clip(CircleShape).clickable { onInfo() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Outlined.Info,
+                        contentDescription = "Info",
+                        tint = OxColors.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+        }
         Box(Modifier.padding(end = 4.dp)) {
             Switch(
                 checked = isChecked,

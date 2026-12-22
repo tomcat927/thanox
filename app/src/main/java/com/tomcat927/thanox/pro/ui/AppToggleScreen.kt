@@ -25,8 +25,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.ShowChart
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -194,6 +195,13 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
                 )
                 TextButton(onClick = { query = "" }) { Text("✕", fontSize = 18.sp, color = OxColors.onSurfaceVariant) }
             }
+        } else if (mode == "boot") {
+            // 官方 AioAppList（bgStart）：第一行 返回+启动记录/规则/搜索 三个图标，第二行 28sp 大标题；无独立 hint 行
+            OxLargeTopBarBack(title = title, onBack = onBack) {
+                OxTopIconButton(Icons.Filled.ShowChart, "启动记录") { showChart = true }
+                OxTopIconButton(Icons.Filled.Description, "规则") { showStartRules = true }
+                OxTopIconButton(Icons.Filled.Search, "搜索") { searchMode = true }
+            }
         } else {
             OxMediumTopBar(title = title, onBack = onBack, actions = {
                 if (mode == "run" && onOpenSettings != null) {
@@ -205,11 +213,6 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
                 if (mode == "freeze" && onOpenSettings != null) {
                     TextButton(onClick = { onOpenSettings() }) { Text("设置", fontSize = 14.sp, color = OxColors.primary) }
                 }
-                if (mode == "boot") {
-                    OxTopIconButton(Icons.Filled.History, "启动记录") { showChart = true }
-                    TextButton(onClick = { showStartRules = true }) { Text("规则", fontSize = 14.sp, color = OxColors.primary) }
-                    TextButton(onClick = { showRecords = true }) { Text("详细记录", fontSize = 14.sp, color = OxColors.primary) }
-                }
                 if (mode == "clean") {
                     TextButton(onClick = { showCleanSettings = true }) { Text("设置", fontSize = 14.sp, color = OxColors.primary) }
                 }
@@ -220,7 +223,7 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
         val hint = when (mode) {
             "run" -> "白名单：开启=允许该应用在后台运行并免清理（一键加速/锁屏清理时保留）"
             "clean" -> "任务清理名单：这些 App 从最近任务划掉后会被强停"
-            "boot" -> "后台启动：关闭某应用 = 禁止其后台自启（广播/服务/Provider，需 Xposed 模块生效）；默认允许，可随时开启"
+            "boot" -> "允许选中的应用自启动、关联启动"
             "applock" -> "应用锁：名单内应用禁止打开（Xposed 冷启动拦截，需本模块生效）"
             "wakelock" -> "唤醒锁拦截：名单内应用申请 WakeLock 将被拦截（Xposed，需本模块生效）"
             "permnotify" -> "隐私提醒：名单内应用使用敏感权限(相机/录音/定位/通讯录等)时记录提醒（Xposed）"
@@ -232,7 +235,7 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
             "logger" -> ""
             else -> ""
         }
-        if (!searchMode && hint.isNotBlank()) {
+        if (!searchMode && hint.isNotBlank() && mode != "boot") {
             Row(
                 Modifier.fillMaxWidth().padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 2.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -255,7 +258,7 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
                         }.start()
                     }
                     Stats.log("$title 总开关 -> $v")
-                })
+                }, onInfo = if (mode == "boot") { { showInfo = true } } else null)
             }
         }
 
@@ -354,7 +357,7 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
                 onDismissRequest = { showInfo = false },
                 title = { Text(title) },
                 text = { Text(if (hint.isNotBlank()) hint else "本功能说明。") },
-                confirmButton = { TextButton(onClick = { showInfo = false }) { Text("知道了") } }
+                confirmButton = { TextButton(onClick = { showInfo = false }) { Text(if (mode == "boot") "确定" else "知道了") } }
             )
         }
 
