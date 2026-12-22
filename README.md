@@ -81,6 +81,7 @@ Kotlin + Jetpack Compose（Material3，`compose-bom 2024.09.03`）+ **system_ser
 ## 说明
 - **与官方同构的两层架构**：App 层只做 UI；后台管控与 hook 能力均由 system_server 的 Xposed 模块（LSPosed / Vector）执行，通过 Binder 服务 `thanox_xposed` 完成 AppOps/强停/冻结/停用/待机桶/进程等操作，以及自启拦截、应用锁、通知亮屏、唤醒锁拦截、权限提醒、隐私记录、隐藏应用等。**本版以 Xposed 模块为唯一执行后端**（Shizuku/root 命令后端为历史保留、当前未接入执行）。深度专有能力（移花接木、乖巧模式等）不做，UI 明确标注「不支持」。
 - **以白名单为核心**：清理/冻结默认作用于**全部后台第三方**、白名单/protect/输入法/桌面豁免；划卡以**任务清理名单**为范围，避免误杀任意后台应用。
+- **官方源码参考副本（固定路径）**：`C:\data\vscode\android\Thanox-upstream`（`https://github.com/Tornaco/Thanox`，tag **v8.4**，commit `51e9419`，`--depth 1`，与真机官方 8.4-row 对应）。仅作对照阅读，**不要 clone 到临时目录**；换版本：`git -C C:\data\vscode\android\Thanox-upstream fetch --depth 1 origin tag vX.Y && git -C C:\data\vscode\android\Thanox-upstream checkout vX.Y`。UI/文案以真机 APK 实测为准，源码用于交叉验证。
 
 ## License
 见 `LICENSE`。

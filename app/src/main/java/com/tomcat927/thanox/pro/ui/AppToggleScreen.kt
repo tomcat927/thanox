@@ -196,7 +196,7 @@ fun AppToggleScreen(title: String, mode: String, onBack: () -> Unit, onOpenSetti
                 TextButton(onClick = { query = "" }) { Text("✕", fontSize = 18.sp, color = OxColors.onSurfaceVariant) }
             }
         } else if (mode == "boot") {
-            // 官方 AioAppList（bgStart）：第一行 返回+启动记录/规则/搜索 三个图标，第二行 28sp 大标题；无独立 hint 行
+            // 官方 AioAppList（bgStart）：第一行 返回(arrow_back)+启动记录/规则/搜索 三个图标，第二行 headlineLarge(32sp) 大标题；无独立 hint 行
             OxLargeTopBarBack(title = title, onBack = onBack) {
                 OxTopIconButton(Icons.Filled.ShowChart, "启动记录") { showChart = true }
                 OxTopIconButton(Icons.Filled.Description, "规则") { showStartRules = true }
