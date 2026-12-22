@@ -49,6 +49,7 @@ Last updated: 2026-12-22
 
 ## 关键决策 / 约定
 - 只做真功能；做不到的 UI 标「需 Xposed/不支持」并禁用，不做假开关。
+- **应用锁：不需要（继续）开发/迭代**（用户决定 2026-12-22）。现有 `LockActivity`(PIN/系统锁屏)+Xposed 冷启动拦截+三档重新验证+解锁历史保留可用、不删除，但不再投入开发、不作对齐目标。
 - 不本地构建：push main → GitHub Actions build.yml → artifact `thanox-debug-apk`。
 - **主测试机 OnePlus Ace 3 Pro（`2ef961c6`）可直接操作/安装/取证**；Redmi `bd6e7d6b` 作副。
 - **所有 GitHub 下载走 Clash `127.0.0.1:7897`，禁止直连。**
