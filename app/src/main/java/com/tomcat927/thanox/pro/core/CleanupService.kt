@@ -15,7 +15,6 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import androidx.core.content.ContextCompat
-import com.tomcat927.thanox.pro.MainActivity
 import com.tomcat927.thanox.pro.LockActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -455,10 +454,14 @@ class CleanupService : Service() {
     }
 
     private fun buildNotification(text: String): Notification {
-        val pi = PendingIntent.getActivity(
-            this, 0, Intent(this, MainActivity::class.java),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
+        // 引擎已无自带 UI（退休旧 UI）：点击守护通知打开 port（官方 UI 壳）。
+        val launch = packageManager.getLaunchIntentForPackage("github.tornaco.android.thanos.pro")
+        val pi = launch?.let {
+            PendingIntent.getActivity(
+                this, 0, it,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+        }
         return Notification.Builder(this, CHANNEL)
             .setContentTitle("Thanox")
             .setContentText(text)

@@ -130,20 +130,24 @@ object UpdateDownloadManager {
                     NotificationChannel(NOTIF_CHANNEL, "更新通知", NotificationManager.IMPORTANCE_DEFAULT)
                 )
             }
-            val install = Intent(ctx, com.tomcat927.thanox.pro.MainActivity::class.java).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                putExtra("install_update", true)
-            }
-            val pi = PendingIntent.getActivity(
-                ctx, 0, install,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
+            // 引擎已无自带 UI（退休旧 UI）：通知点击打开 port（官方 UI 壳）。
+            val launch = ctx.packageManager.getLaunchIntentForPackage("github.tornaco.android.thanos.pro")
             val n = android.app.Notification.Builder(ctx, NOTIF_CHANNEL)
                 .setSmallIcon(android.R.drawable.stat_sys_download_done)
                 .setContentTitle("Thanox 更新就绪")
-                .setContentText("点击安装新版本")
+                .setContentText("点击打开")
                 .setAutoCancel(true)
-                .setContentIntent(pi)
+                .apply {
+                    if (launch != null) {
+                        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                        setContentIntent(
+                            PendingIntent.getActivity(
+                                ctx, 0, launch,
+                                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                            )
+                        )
+                    }
+                }
                 .build()
             nm.notify(NOTIF_ID, n)
         } catch (_: Throwable) {}
