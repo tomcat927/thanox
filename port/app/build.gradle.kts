@@ -215,19 +215,14 @@ dependencies {
 
     implementation(libs.storage)
 
+    // 公开模块（私有 module_sub / module_feature_launcher / services / db / patchx-entry /
+    //   patch-magisk:patch-framework / shizuku:ui 已移除：本移植用官方 UI 仅通过 base 的
+    //   ThanosManager 客户端 SDK 访问后端，对私有模块零 import；运行时由我们的适配层接管）。
     implementation(project(":modules:module_common"))
     implementation(project(":modules:module_filepicker"))
-    implementation(project(":modules:module_sub"))
-    implementation(project(":modules:module_feature_launcher"))
 
     implementation(project(":android_framework:base"))
     implementation(project(":android_framework:res"))
-    implementation(project(":android_framework:patch-magisk:patch-framework"))
-    implementation(project(":android_framework:services"))
-    implementation(project(":android_framework:db"))
-    implementation(project(":android_framework:patchx-entry"))
-
-    implementation(project(":shizuku:ui"))
 
     implementation(project(":third_party:apkbuilder"))
 
@@ -238,7 +233,7 @@ dependencies {
     implementation(project(":third_party:remix"))
     implementation(project(":third_party:reorderable"))
     implementation(project(":third_party:compose-color-picker"))
-    implementation(project("::third_party:libxposed:service"))
+    implementation(project(":third_party:libxposed:service"))
 }
 
 val generateProguardRules by tasks.registering {

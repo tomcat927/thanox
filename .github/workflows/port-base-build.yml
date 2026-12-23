@@ -63,6 +63,19 @@ jobs:
         with:
           gradle-version: '8.11.1'
 
-      - name: Build :modules:module_common (P0.2 android-library full stack)
+      # release flavor 需要 environment/keys/android.jks（上游仓库未含，只有加密件）。
+      # CI 里生成一个临时 debug keystore 并通过 -PkeyAlias/-PkeyPassword 覆盖签名口令。
+      - name: Generate throwaway signing keystore for CI
+        run: |
+          set -e
+          mkdir -p "$GITHUB_WORKSPACE/port/environment/keys"
+          keytool -genkeypair -v \
+            -keystore "$GITHUB_WORKSPACE/port/environment/keys/android.jks" \
+            -storepass android -keypass android \
+            -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+          test -f "$GITHUB_WORKSPACE/port/environment/keys/android.jks" && echo "keystore OK"
+
+      - name: Build :app:assembleRowRelease (P0.3 official UI)
         working-directory: port
-        run: gradle :modules:module_common:assembleRelease --no-daemon --stacktrace
+        run: gradle :app:assembleRowRelease -PnoMinify=true -PkeyAlias=androiddebugkey -PkeyPassword=android --no-daemon --stacktrace

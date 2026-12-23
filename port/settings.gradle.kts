@@ -49,6 +49,6 @@ include(":third_party:libxposed:interface")
 include(":third_party:libxposed:service")
 include(":third_party:libxposed:api")
 
-// ---- 官方 App UI（P0.3 放开）----
-// include(":app")
+// ---- 官方 App UI（P0.3）----
+include(":app")
 // include(":shortcut_stub")
