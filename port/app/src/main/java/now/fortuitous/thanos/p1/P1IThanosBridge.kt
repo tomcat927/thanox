@@ -412,6 +412,31 @@ class OurActivityManager(private val b: P1IThanosBridge) : IActivityManager.Defa
             Pkg.from(it.pkgList?.firstOrNull() ?: it.processName, it.uid)
         }.distinct().toMutableList()
 
+    override fun isPackageRunning(pkg: Pkg?): Boolean {
+        val name = pkg?.pkgName ?: return false
+        return b.snapshot().processes.any { it.pkgList?.contains(name) == true }
+    }
+
+    override fun isPackageIdle(pkg: Pkg?): Boolean = false
+
+    /**
+     * 最近使用：引擎暂无独立 recent 读取 op（RecentTasks 只在 system_server 侧过滤/记录）。
+     * 用当前运行进程按「已运行时长升序」近似——elapsed 越小=最近启动，故最近使用的在前。
+     * 仅作占位避免列表落在 Dummy；后续如加引擎 recent op 再替换为真实 recency。
+     */
+    override fun getLastRecentUsedPackages(count: Int): MutableList<Pkg> {
+        val s = b.snapshot()
+        return s.processes
+            .sortedBy { s.elapsedByPid[it.pid] ?: Long.MAX_VALUE }
+            .mapNotNull {
+                it.pkgList?.firstOrNull()?.takeIf { p -> p.isNotEmpty() }
+                    ?.let { p -> Pkg(p, it.uid) }
+            }
+            .distinctBy { it.pkgName }
+            .take(count.coerceAtLeast(0))
+            .toMutableList()
+    }
+
     override fun forceStopPackage(pkg: Pkg?, reason: String?) {
         val name = pkg?.pkgName ?: return
         try {
@@ -529,6 +554,15 @@ class OurPkgManager(private val b: P1IThanosBridge) : IPkgManager.Default() {
             else -> "all"
         }
         return b.pkgNames(kind).mapNotNull { b.appInfoOf(it, CURRENT_USER_ID) }.toMutableList()
+    }
+
+    /**
+     * AioAppList 系列页（查看全部应用/后台运行/后台启动/任务清理/智能冻结…）统一经此取列表。
+     * 复用 getPackageSetById 的桶逻辑（全部/三方/系统/白名单/已停用/快捷代理）。
+     */
+    override fun getInstalledPkgsByPackageSetId(pkgSetId: String?): MutableList<AppInfo> {
+        val set = getPackageSetById(pkgSetId, true, true)
+        return set.pkgList.mapNotNull { b.appInfoOf(it.pkgName, CURRENT_USER_ID) }.toMutableList()
     }
 
     private fun pkgSet(id: String, label: String, withPackages: Boolean, kind: String): PackageSet {
