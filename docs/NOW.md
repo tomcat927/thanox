@@ -6,7 +6,7 @@
 
 # NOW — Thanox 当前任务状态（会话先读这个，结束前更新它）
 
-Last updated: 2026-12-22
+Last updated: 2026-12-23
 
 ## 目标与状态
 逐项复刻官方 Thanox Pro（包名 `com.tomcat927.thanox.pro`），以官方源码/UI 为唯一基准。官方源码固定参考副本：`C:\data\vscode\android\Thanox-upstream`（`https://github.com/Tornaco/Thanox`，tag **v8.4**，commit `51e9419`，`--depth 1`；与真机官方 8.4-row 对应）。换版本：`git -C C:\data\vscode\android\Thanox-upstream fetch --depth 1 origin tag vX.Y && git -C ... checkout vX.Y`；不要 clone 到临时目录。
@@ -41,7 +41,7 @@ Last updated: 2026-12-22
 - 多数迁移动作仅 smoke，未逐项回归。
 
 ## 下一步（按顺序）
-1. 锁屏延时清理 1~2 天观察：**第 1 天(12-22)已通过**（CleanupService 连续 12.7h 无系统杀/ANR、exit-info 仅更新类退出；17h 内 14 次清理 37 个；白名单误杀 0；batterystats 仅 ~7.73mAh、无唤醒锁/闹钟）。已清空测试残留 `lock_kill`(123云盘→false/空，备份 /data/local/tmp/thanox_prefs.xml.bak2)，继续观察第 2 天（已建 automation 明日复核）。详见 progress-log 末条。
+1. ~~锁屏延时清理 1~2 天观察~~ **✅已完成（第 1 天 12-22 + 第 2 天 12-23 均通过）**：第 1 天 CleanupService 连续 12.7h 无系统杀/ANR、17h 内 14 次清理 37 个、白名单误杀 0、batterystats ~7.73mAh；第 2 天（当前 2026.12.22/3668291）CleanupService `isForeground` 连续存活 16h 无系统杀/ANR、锁屏清理完成 5 次清 22 个、白名单误杀 0、UID u0a491 估算 56.3mAh（占全局 1.84%）、无唤醒锁/闹钟；测试残留 `lock_kill` 已清空（false/空，备份 /data/local/tmp/thanox_prefs.xml.bak2），清空后「停止名单」事件 0 条无复发。稳定性观察通过、无异常需修复。详见 progress-log 2026-12-23 条。
 2. ~~用 debug exported provider 补齐 Provider caller 取证~~ **已完成（2026-12-22，`549004d`）**：hook `ContentProviderHelper.getContentProviderImpl` 取 `callingUid/callingPackage`，`start_block_callers` 对 Provider 冷启动生效；限制=仅冷启动可拦。详见 progress-log 末条。
 3. 扩展官方 JSON DSL（killer/ui/activity/power/globalVarOf$ 等），对照 prebuilt_profile/*.json 真机取证。
 4. parity 剩余 🟡/未验证项逐个实现/取证。
