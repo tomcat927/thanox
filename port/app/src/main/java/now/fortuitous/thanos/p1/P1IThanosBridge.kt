@@ -43,6 +43,23 @@ import github.tornaco.android.thanos.core.pm.PREBUILT_PACKAGE_SET_ID_DISABLED
 import github.tornaco.android.thanos.core.pm.PREBUILT_PACKAGE_SET_ID_SHORTCUT
 import github.tornaco.android.thanos.core.pm.PREBUILT_PACKAGE_SET_ID_SYSTEM
 import github.tornaco.android.thanos.core.pm.PREBUILT_PACKAGE_SET_ID_WHITELISTED
+import github.tornaco.android.thanos.core.IPluginLogger
+import github.tornaco.android.thanos.core.app.activity.IActivityStackSupervisor
+import github.tornaco.android.thanos.core.app.infinite.InfiniteZ
+import github.tornaco.android.thanos.core.app.usage.IUsageStatsManager
+import github.tornaco.android.thanos.core.backup.IBackupAgent
+import github.tornaco.android.thanos.core.input.IInputManager
+import github.tornaco.android.thanos.core.n.INotificationManager
+import github.tornaco.android.thanos.core.ops.IOps
+import github.tornaco.android.thanos.core.os.IServiceManager
+import github.tornaco.android.thanos.core.power.IPowerManager
+import github.tornaco.android.thanos.core.pref.IPrefManager
+import github.tornaco.android.thanos.core.profile.IProfileManager
+import github.tornaco.android.thanos.core.push.IPushManager
+import github.tornaco.android.thanos.core.push.wechat.IPushDelegateManager
+import github.tornaco.android.thanos.core.secure.IPrivacyManager
+import github.tornaco.android.thanos.core.secure.ops.IAppOpsService
+import github.tornaco.android.thanos.core.wm.IWindowManager
 
 /** 主用户 id（个人版设备单用户；P1 不做多用户区分）。 */
 private const val CURRENT_USER_ID = 0
@@ -72,6 +89,28 @@ class P1IThanosBridge private constructor(context: Context) : IThanos.Default() 
     private val audio = OurAudioManager()
     private val network = OurNetworkManager()
 
+    // 其余子管理器：官方 UI 各页会在不同位置访问，任一 getter 返回 null 都会触发 NPE
+    // （例如设置页 SettingsViewModel 直接调用 powerManager.isPowerSaveModeEnabled()）。
+    // 这里统一返回 Default 实例（no-op/默认值），先保证页面不崩；具体页面需要真实能力的
+    // 方法再按页覆写对应子管理器。
+    private val serviceManager = IServiceManager.Default()
+    private val prefManager = IPrefManager.Default()
+    private val activityStackSupervisor = IActivityStackSupervisor.Default()
+    private val privacyManager = IPrivacyManager.Default()
+    private val appOpsService = IAppOpsService.Default()
+    private val pushManager = IPushManager.Default()
+    private val notificationManager = INotificationManager.Default()
+    private val profileManager = IProfileManager.Default()
+    private val backupAgent = IBackupAgent.Default()
+    private val windowManager = IWindowManager.Default()
+    private val powerManager = IPowerManager.Default()
+    private val inputManager = IInputManager.Default()
+    private val pluginLogger = IPluginLogger.Default()
+    private val infiniteZ = InfiniteZ.Default()
+    private val usageStatsManager = IUsageStatsManager.Default()
+    private val pushDelegateManager = IPushDelegateManager.Default()
+    private val opsManager = IOps.Default()
+
     // ---------------------------------------------------------------- IThanos
 
     override fun asBinder(): IBinder = token
@@ -95,6 +134,40 @@ class P1IThanosBridge private constructor(context: Context) : IThanos.Default() 
     override fun getAudioManager(): IAudioManager = audio
 
     override fun getNetworkManager(): INetworkManager = network
+
+    override fun getServiceManager(): IServiceManager = serviceManager
+
+    override fun getPrefManager(): IPrefManager = prefManager
+
+    override fun getActivityStackSupervisor(): IActivityStackSupervisor = activityStackSupervisor
+
+    override fun getPrivacyManager(): IPrivacyManager = privacyManager
+
+    override fun getAppOpsService(): IAppOpsService = appOpsService
+
+    override fun getPushManager(): IPushManager = pushManager
+
+    override fun getNotificationManager(): INotificationManager = notificationManager
+
+    override fun getProfileManager(): IProfileManager = profileManager
+
+    override fun getBackupAgent(): IBackupAgent = backupAgent
+
+    override fun getWindowManager(): IWindowManager = windowManager
+
+    override fun getPowerManager(): IPowerManager = powerManager
+
+    override fun getInputManager(): IInputManager = inputManager
+
+    override fun getPluginLogger(pluginAlias: String?): IPluginLogger = pluginLogger
+
+    override fun getInfiniteZ(): InfiniteZ = infiniteZ
+
+    override fun getUsageStatsManager(): IUsageStatsManager = usageStatsManager
+
+    override fun getPushDelegateManager(): IPushDelegateManager = pushDelegateManager
+
+    override fun getOpsManager(): IOps = opsManager
 
     // ------------------------------------------------------- 数据源（子管理器共用）
 
