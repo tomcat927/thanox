@@ -28,6 +28,7 @@ object UpdateManager {
 
     data class Info(
         val versionCode: Int,
+        val versionName: String,
         val tagName: String,
         val downloadUrl: String,
         val fallbackDownloadUrl: String,
@@ -35,7 +36,26 @@ object UpdateManager {
         val fallbackSha256: String,
         val releaseUrl: String,
         val notes: String
-    )
+    ) {
+        /** 展示用版本：优先取可读日期（yyyy.MM.dd），否则由 versionCode 反推构建日期，绝不裸露 versionCode 数字。 */
+        fun display(): String = UpdateManager.prettyVersion(versionName, versionCode)
+    }
+
+    /** 从版本名/标签中提取可读日期 yyyy.MM.dd；提取不到则回退 versionName 原文，再不行用 versionCode 反推构建日期。 */
+    fun prettyVersion(name: String?, code: Int): String {
+        val d = name?.let { Regex("\\d{4}\\.\\d{1,2}\\.\\d{1,2}").find(it)?.value }
+        return d ?: name?.takeIf { it.isNotBlank() } ?: dateFromVersionCode(code)
+    }
+
+    /** 把 versionCode（自 2020-01-01 UTC 起的分钟数）反推为构建日期 yyyy.MM.dd（UTC，与默认 versionName 同口径）。 */
+    fun dateFromVersionCode(code: Int): String = try {
+        val t = java.time.Instant.parse("2020-01-01T00:00:00Z").plusSeconds(code.toLong() * 60L)
+        java.time.format.DateTimeFormatter.ofPattern("yyyy.MM.dd").withZone(java.time.ZoneOffset.UTC).format(t)
+    } catch (_: Throwable) { "v" + code }
+
+    /** 从 tag（如 v2026.12.23-3669329 / v2026.12.23）提取日期部分；取不到返回空串。 */
+    private fun dateFromTag(tag: String): String =
+        Regex("^v?(\\d{4}\\.\\d{1,2}\\.\\d{1,2})").find(tag)?.groupValues?.get(1) ?: ""
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE)
 
@@ -82,12 +102,14 @@ object UpdateManager {
         fun parseManifest(text: String): Info? = try {
             val o = JSONObject(text)
             val vc = o.optInt("version_code", 0)
+            val tag = o.optString("tag_name", "")
             val apk = o.optString("apk", "")
             val gApk = o.optString("github_apk", apk)
             val sha = o.optString("apk_sha256", "")
             val gSha = o.optString("github_apk_sha256", sha)
+            val vn = o.optString("version_name", "").ifBlank { dateFromTag(tag) }.ifBlank { dateFromVersionCode(vc) }
             if (vc <= 0 || apk.isBlank()) { errors.add("latest.json 字段无效"); null }
-            else Info(vc, o.optString("tag_name", ""), apk, gApk, sha, gSha,
+            else Info(vc, vn, tag, apk, gApk, sha, gSha,
                 o.optString("release_url", ""), o.optString("release_notes", ""))
         } catch (t: Throwable) { errors.add("latest.json 解析失败: " + t.javaClass.simpleName); null }
 
@@ -102,8 +124,9 @@ object UpdateManager {
                 if (name.endsWith(".apk")) { apkUrl = a.optString("browser_download_url", ""); break }
             }
             val vc = versionCodeFromTag(tag)
+            val vn = dateFromTag(tag).ifBlank { dateFromVersionCode(vc) }
             if (vc <= 0 || apkUrl.isBlank()) { errors.add("GitHub API 字段无效"); null }
-            else Info(vc, tag, PROXY_PREFIX + apkUrl, apkUrl, "", "", o.optString("html_url", ""), o.optString("body", ""))
+            else Info(vc, vn, tag, PROXY_PREFIX + apkUrl, apkUrl, "", "", o.optString("html_url", ""), o.optString("body", ""))
         } catch (t: Throwable) { errors.add("GitHub API 解析失败: " + t.javaClass.simpleName); null }
 
         fun tryManifest(forceProxy: Boolean): Info? {

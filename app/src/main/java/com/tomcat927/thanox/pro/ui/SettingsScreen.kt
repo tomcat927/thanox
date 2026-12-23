@@ -110,6 +110,14 @@ private fun currentVersionCode(ctx: Context): Int = try {
     0
 }
 
+/** 当前已安装版本的可读版本（yyyy.MM.dd），供更新提示展示，避免裸露 versionCode 数字。 */
+private fun currentVersionName(ctx: Context): String = try {
+    val pi = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
+    UpdateManager.prettyVersion(pi.versionName, currentVersionCode(ctx))
+} catch (_: Throwable) {
+    UpdateManager.dateFromVersionCode(currentVersionCode(ctx))
+}
+
 /** 从已安装包读取真实版本标签（vName (code)），避免 UI 写死旧版本号。 */
 private fun appVersionLabel(ctx: Context): String = try {
     val pi = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
@@ -262,8 +270,8 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
         if (UpdateManager.isAuto(ctx)) {
             val vc = currentVersionCode(ctx)
             when (val r = withContext(Dispatchers.IO) { UpdateManager.checkForUpdate(ctx, vc) }) {
-                is UpdateManager.CheckResult.Found -> { upInfo = r.info; upStatus = "发现新版本 v${r.info.versionCode}（当前 $vc）"; upErr = false }
-                UpdateManager.CheckResult.UpToDate -> { upInfo = null; upStatus = "已是最新（当前 $vc）"; upErr = false }
+                is UpdateManager.CheckResult.Found -> { upInfo = r.info; upStatus = "发现新版本 ${r.info.display()}（当前 ${currentVersionName(ctx)}）"; upErr = false }
+                UpdateManager.CheckResult.UpToDate -> { upInfo = null; upStatus = "已是最新（当前 ${currentVersionName(ctx)}）"; upErr = false }
                 is UpdateManager.CheckResult.Error -> { upInfo = null; upStatus = "检查失败：${r.reason}（请检查网络/代理/DNS）"; upErr = true }
             }
         }
@@ -553,8 +561,8 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                             upStatus = "检查中…"; upErr = false
                             val vc = currentVersionCode(ctx)
                             when (val r = withContext(Dispatchers.IO) { UpdateManager.checkForUpdate(ctx, vc) }) {
-                                is UpdateManager.CheckResult.Found -> { upInfo = r.info; upStatus = "发现新版本 v${r.info.versionCode}（当前 $vc）"; upErr = false }
-                                UpdateManager.CheckResult.UpToDate -> { upInfo = null; upStatus = "已是最新（当前 $vc）"; upErr = false }
+                                is UpdateManager.CheckResult.Found -> { upInfo = r.info; upStatus = "发现新版本 ${r.info.display()}（当前 ${currentVersionName(ctx)}）"; upErr = false }
+                                UpdateManager.CheckResult.UpToDate -> { upInfo = null; upStatus = "已是最新（当前 ${currentVersionName(ctx)}）"; upErr = false }
                                 is UpdateManager.CheckResult.Error -> { upInfo = null; upStatus = "检查失败：${r.reason}（请检查网络/代理/DNS）"; upErr = true }
                             }
                         }
@@ -567,7 +575,7 @@ fun SettingsScreen(onNavigate: (Int) -> Unit = {}) {
                                 suspend fun attempt(url: String, sha: String): Long? {
                                     if (url.isBlank()) return null
                                     val id = withContext(Dispatchers.IO) {
-                                        UpdateDownloadManager.enqueue(ctx, url, sha, "Thanox v${info.versionCode}")
+                                        UpdateDownloadManager.enqueue(ctx, url, sha, "Thanox ${info.display()}")
                                     }
                                     if (id <= 0) return null
                                     while (true) {

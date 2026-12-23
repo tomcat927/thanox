@@ -89,6 +89,7 @@ jobs:
       - name: Generate latest.json
         env:
           VC: ${{ steps.ver.outputs.vc }}
+          VN: ${{ steps.ver.outputs.vn }}
           TAG: ${{ steps.ver.outputs.tag }}
           SHA: ${{ steps.apk.outputs.sha }}
           REPO: ${{ github.repository }}
@@ -99,6 +100,7 @@ jobs:
           cat > latest.json <<EOF
           {
             "version_code": ${VC},
+            "version_name": "${VN}",
             "tag_name": "${TAG}",
             "apk": "${APK_PROXY}",
             "github_apk": "${APK_DIRECT}",
