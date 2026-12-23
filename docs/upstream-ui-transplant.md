@@ -1,0 +1,75 @@
+# 移植官方 Thanox UI/壳（copy 官方 app）可行性评估与方案
+
+> 状态：评估完成（2026-12-23）。结论：**UI/壳可 copy、且可独立编译**；真正要写的是把官方 UI 接到我们后端引擎的「适配层」，不是搬不动。
+> 依据：`C:\data\vscode\android\Thanox-upstream`（Tornaco/Thanox，tag v8.4，commit `51e9419`）。
+
+## 1. 结论（修正早期判断）
+
+- **能 copy**：LICENSE 为 **Apache-2.0**，允许复制/修改/再分发；保留版权与许可声明、标注修改文件、换名避开 Tornaco 商标即可。
+- **UI 能编译**：官方 UI 所在的 `app` 模块**没有任何对私有模块（services/db/shizuku/patchx/module_sub/module_feature_launcher）的 import**；它依赖的 `module.compose.common.*` 是**公开的 `:modules:module_common`**；`base` 是**纯 JVM、自包含（零 project 依赖）客户端 SDK**；AIDL（49 个）、`buildSrc`、`android_sdk/*.jar` 全在公开仓。
+- **缺的只有「服务端引擎」**：私有的是 `:android_framework:services`（及 db/patchx/shizuku 等），即真正在 system_server 里执行 kill/AppOps/冻结/hook 的实现。但官方预留了注入点，可用我们已有的 `XposedServer` 引擎替代。
+
+> 早期「不可行」的误判点：把「缺私有 services」直接等同于「UI 搬不动」。实际上 UI 侧不直接引用私有包，私有模块只是通过 `implementation(project())` 参与**打包注入**；去掉这些行、换成本地 `IThanos` 实现即可编译 UI。
+
+## 2. 关键证据
+
+| 项 | 结论 | 证据 |
+|---|---|---|
+| 许可 | Apache-2.0 | `LICENSE` |
+| 公开/私有分界 | 私有模块 remap 到 `internal/Thanox-Internal`（私有子模块，clone 不到） | `android/settings.gradle.kts` L69-103 |
+| UI 是否直依私有 | **否**（`.services/.db/.shizuku/.module.sub` import 全 0 命中） | grep `app/src` |
+| UI 依赖的 compose 组件 | 公开 `:modules:module_common` | `modules/module_common/.../compose/common/*.kt` |
+| module_common 依赖 | 只依赖公开 `base/res` + 公开 third_party | `modules/module_common/build.gradle.kts` L85-91 |
+| base 是否自包含 | 是（`kotlin.jvm` 纯 JVM，零 project 依赖，`compileOnly` android_sdk jar） | `android_framework/base/build.gradle.kts` |
+| AIDL 是否公开 | 是（49 个，全在 `base/src/main/java/**/*.aidl`） | glob |
+| buildSrc / android_sdk | 公开 | `android/buildSrc/**`、`android/android_sdk/*.jar` |
+| **后端注入点** | **有**：`ThanosManagerNative.setLocalService(IThanos)` 可注入进程内实现，绕过系统服务 binder 发现 | `ThanosManagerNative.java` L26-44 |
+| **未实现兜底** | 有：`ThanosManager` 自带 `IThanos.Default()`，未实现 manager 返回 no-op | `ThanosManager.java` L64+ |
+
+**接口规模**：AIDL 49 文件 / 方法声明粗计 ~541；`IThanos` 35 个方法，返回约 24 个子管理器（pkg/activity/appops/privacy/profile/power/wakelock…）。→ 全量实现很大，但可用 `.Default()` 兜底，**按页面增量实现**。
+
+## 3. 架构：官方 UI + 我们的引擎
+
+```
+进程内(我们的 App)                                      system_server
+┌───────────────────────────────┐                    ┌──────────────────────┐
+│ 官方 app UI (copy)             │   Xposed.request   │  我们的 XposedServer   │
+│   ↓ ThanosManager.from(ctx)    │  ───────────────▶  │  (op: proc/forcestop/ │
+│ base.ThanosManagerNative       │  (自定义 binder    │   appops/suspend/     │
+│   .setLocalService(适配层) ────┼──  0x54484E58)     │   files/...)          │
+│ 适配层 OurIThanos : IThanos.Stub│                    └──────────────────────┘
+│   ├ IPkgManager   → 转发我们的 ops                    (已有，真机验证过)
+│   ├ IActivityManager → ...
+│   └ 未实现的 → IThanos.Default() no-op
+└───────────────────────────────┘
+```
+
+- **不改官方 UI 源码**（除必要包名/入口配置），只在 `Application.onCreate` 调 `ThanosManagerNative.setLocalService(OurIThanos())`。
+- `OurIThanos` 的每个子 manager 适配器把官方 AIDL 方法翻译到我们已有的 `Xposed.request(op, arg)` 或直接 ops。
+- 未实现的页面方法返回 `.Default()` no-op，UI 照常渲染（多数页面 null-check / 响应式）。
+
+## 4. 工程落地方式（两种，建议 A）
+
+- **A（推荐，隔离）**：新建独立工程 = fork 公开仓 `android/`（多模块 + buildSrc + AIDL + android_sdk），`settings.gradle.kts` 去掉 `internalProjects` 的私有 include、`app/module_common` 去掉 `implementation(project(":私有"))`，新增 `thanox-adapter` 模块实现 `OurIThanos`。先只做官方 UI，后端接适配层。**好处**：官方构建体系、UI 完整搬入、不污染现有单模块 app；**代价**：需重建我们的签名/版本/CI 流水线（可照搬现有 Secrets 与 release.yml）。
+- **B（并入现仓）**：在现有单模块 app 里新增 `:thanox-base`/`:thanox-common`/`:thanox-res` 子模块 + 适配层，UI 逐步替换。**好处**：复用现有 CI/签名/引擎；**代价**：把纯 JVM 的 base、buildSrc 体系塞进现工程，模块化改造工作量高、易打乱现有可用构建。
+
+> 建议走 **A**：把「官方 UI」当作独立可编译工程做起来，稳定后再决定是否合并发布；这样主仓 `main`（当前可用、已发布）零风险。
+
+## 5. 分阶段计划
+
+- **P0 骨架可编译**：fork `android/`，剥离私有依赖，补齐 `base+res+module_common+公开third_party+android_sdk+buildSrc`，让 `:app` 能 `assembleRelease` 出一个「UI 能跑、但所有后端调用走 `.Default()` no-op」的壳。→ 里程碑：官方界面能启动、能翻页。
+- **P1 单页打通（进程管理）**：实现适配层 `IPkgManager`/`IActivityManager` 的进程相关方法，转发到我们 `proc`/`forcestop` ops，让官方「进程管理」页显示真实进程并可强停（真机取证）。
+- **P2 逐页接线**：按 `docs/thanox-feature-parity.md` 顺序，为每页实现对应 manager 方法，复用我们已验证的引擎 op。
+
+## 6. 合规清单（必须做）
+
+- 保留 `LICENSE` 与所有源文件头部版权声明；新仓根放 `NOTICE`。
+- 每个修改过的文件标注「Modified by ... on date」。
+- 发布包**换名/换图标**（不得用 Tornaco/Thanox 名称、图标、`github.tornaco.android.thanos` 作为对外应用名/applicationId 直觉误导）；建议 applicationId 用我们现有 `com.tomcat927.thanox.pro`。
+- 私有 `Thanox-Internal` 内容（services/db/patchx/shizuku）**不拷**（全版权保留），只拷公开部分。
+
+## 7. 风险 / 待确认
+
+- `Configs.thanoxAppId` 等 buildSrc 生成的常量会被官方 UI 用作 `BuildProp.THANOS_APP_PKG_NAME`（自身过滤、快捷代理 stub 前缀判断）；改为我们的包名后需核对相关行为（如进程列表自身过滤、应用集判断）。
+- base 依赖 lombok/guava/rxjava/gson/xlog + 自定义 AIDL task，需保证 AGP/Gradle/Kotlin 版本与官方一致（照搬官方 `gradle/libs.versions.toml`、wrapper）。
+- `.Default()` 兜底是否覆盖 UI 对返回值非空/非空的强依赖，需 P1 逐页验证。
