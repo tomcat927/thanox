@@ -98,6 +98,12 @@
             android:enabled="true"
             android:exported="true"
             android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+
+        <!-- 跨进程配置桥：供 port 官方 UI 壳读写引擎 prefs 名单/开关（调用方在 Provider 内校验） -->
+        <provider
+            android:name=".core.PrefsProvider"
+            android:authorities="${applicationId}.prefs"
+            android:exported="true" />
         <!-- Xposed 模块声明（LSPosed 识别） -->
         <meta-data android:name="xposedmodule" android:value="true" />
         <meta-data android:name="xposeddescription" android:value="Thanox 个人版 Hook 模块（LSPosed）" />

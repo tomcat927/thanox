@@ -544,6 +544,51 @@ class OurActivityManager(private val b: P1IThanosBridge) : IActivityManager.Defa
         setGlobalOff("autostart_block_off", !enable)
     }
 
+    // ------------- prefs 名单（跨进程经引擎 PrefsProvider） -------------
+    // 这些名单存引擎 App 的 SharedPreferences、由 CleanupService 消费，port 无法直接写；
+    // 通过引擎 PrefsProvider（跑在引擎进程）读写。映射：resident ↔ protect；cleanTask ↔
+    // taskClean 名单 + swipe_kill_enabled（划卡清理总开关）。读均带 3s 缓存，避免列表逐应用
+    // 调用 isPkg* 时产生成百上千次 binder 往返。
+    @Volatile private var residentCache: Pair<Long, Set<String>>? = null
+    @Volatile private var taskCleanCache: Pair<Long, Set<String>>? = null
+
+    override fun isPkgResident(pkg: Pkg?): Boolean {
+        val name = pkg?.pkgName ?: return false
+        val now = System.currentTimeMillis()
+        val c = residentCache
+        val s = if (c != null && now - c.first < 3000L) c.second
+        else EnginePrefs.getList(b.context(), "protect").also { residentCache = now to it }
+        return s.contains(name)
+    }
+
+    override fun setPkgResident(pkg: Pkg?, resident: Boolean) {
+        val name = pkg?.pkgName ?: return
+        EnginePrefs.setMembership(b.context(), "protect", name, resident)
+        residentCache = null
+    }
+
+    override fun isCleanUpOnTaskRemovalEnabled(): Boolean =
+        EnginePrefs.getBool(b.context(), "swipe_kill_enabled", false)
+
+    override fun setCleanUpOnTaskRemovalEnabled(enable: Boolean) {
+        EnginePrefs.putBool(b.context(), "swipe_kill_enabled", enable)
+    }
+
+    override fun isPkgCleanUpOnTaskRemovalEnabled(pkg: Pkg?): Boolean {
+        val name = pkg?.pkgName ?: return false
+        val now = System.currentTimeMillis()
+        val c = taskCleanCache
+        val s = if (c != null && now - c.first < 3000L) c.second
+        else EnginePrefs.getList(b.context(), "taskClean").also { taskCleanCache = now to it }
+        return s.contains(name)
+    }
+
+    override fun setPkgCleanUpOnTaskRemovalEnabled(pkg: Pkg?, enable: Boolean) {
+        val name = pkg?.pkgName ?: return
+        EnginePrefs.setMembership(b.context(), "taskClean", name, enable)
+        taskCleanCache = null
+    }
+
     // ------------- 首页状态头：运行应用数 / 内存 / Swap / 总 CPU -------------
     // 数据源均为 app 侧可读（/proc/meminfo、/proc/stat、ActivityManager.getMemoryInfo），
     // 无需新增引擎 op；getStatusHeaderInfo 在 Dispatchers.IO 调用，~120ms 采样可接受。
@@ -712,6 +757,30 @@ class OurPkgManager(private val b: P1IThanosBridge) : IPkgManager.Default() {
         val pkgs = names.map { Pkg(it, CURRENT_USER_ID) }
         return PackageSet(label, id, 0L, pkgs, names, true, "")
     }
+
+    // ------------- 智能冻结名单（跨进程经引擎 PrefsProvider → freeze 名单） -------------
+    // 引擎 freeze 名单由 CleanupService/场景执行「锁屏后整理、划卡冻结、智能冻结」，
+    // 官方 UI 的智能冻结页读写经此映射；读带 3s 缓存，减少 binder 往返。
+    @Volatile private var freezeCache: Pair<Long, Set<String>>? = null
+
+    private fun freezeList(): Set<String> {
+        val now = System.currentTimeMillis()
+        val c = freezeCache
+        if (c != null && now - c.first < 3000L) return c.second
+        return EnginePrefs.getList(b.context(), "freeze").also { freezeCache = now to it }
+    }
+
+    override fun isPkgSmartFreezeEnabled(pkg: Pkg?): Boolean =
+        pkg?.pkgName?.let { freezeList().contains(it) } ?: false
+
+    override fun setPkgSmartFreezeEnabled(pkg: Pkg?, enable: Boolean) {
+        val name = pkg?.pkgName ?: return
+        EnginePrefs.setMembership(b.context(), "freeze", name, enable)
+        freezeCache = null
+    }
+
+    override fun getSmartFreezePkgs(): MutableList<Pkg> =
+        freezeList().map { Pkg(it, CURRENT_USER_ID) }.toMutableList()
 }
 
 /** IAudioManager 适配：进程页仅用于「是否正在播放」标记，P1 暂返回 false。 */
