@@ -20,6 +20,7 @@ package now.fortuitous.thanos.p1
 import android.app.ActivityManager
 import android.content.ComponentName
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.os.Binder
 import android.os.IBinder
 import android.os.SystemClock
@@ -31,6 +32,7 @@ import github.tornaco.android.thanos.core.app.ThanosManagerNative
 import github.tornaco.android.thanos.core.audio.IAudioManager
 import github.tornaco.android.thanos.core.net.INetworkManager
 import github.tornaco.android.thanos.core.net.TrafficStats
+import github.tornaco.android.thanos.core.os.SwapInfo
 import github.tornaco.android.thanos.core.pm.AppInfo
 import github.tornaco.android.thanos.core.pm.IPkgManager
 import github.tornaco.android.thanos.core.pm.PackageSet
@@ -244,7 +246,11 @@ class P1IThanosBridge private constructor(context: Context) : IThanos.Default() 
             info.appLabel = label
             info.uid = ai.uid
             info.userId = if (userId >= 0) userId else ai.uid / 100000
-            info.flags = ai.flags
+            // 首页按 `flags == AppInfo.FLAGS_USER` 精确过滤运行中用户应用，
+            // 故这里必须写入 Thanox 自有 flags（而非 android ApplicationInfo.flags）。
+            val isSystem =
+                (ai.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0
+            info.flags = if (isSystem) AppInfo.FLAGS_SYSTEM else AppInfo.FLAGS_USER
             try {
                 val pi = pm.getPackageInfo(pkgName, 0)
                 info.versionCode = pi.versionCode
@@ -261,6 +267,9 @@ class P1IThanosBridge private constructor(context: Context) : IThanos.Default() 
             }
         }
     }
+
+    /** 供子管理器取应用 Context（内存 / 系统服务查询）。 */
+    fun context(): Context = appContext
 
     // ---------------------------------------------------------------- 安装
 
@@ -336,6 +345,71 @@ class OurActivityManager(private val b: P1IThanosBridge) : IActivityManager.Defa
             XposedClient.request("forcestop", name)
         } catch (_: Throwable) {
         }
+    }
+
+    // ------------- 首页状态头：运行应用数 / 内存 / Swap / 总 CPU -------------
+    // 数据源均为 app 侧可读（/proc/meminfo、/proc/stat、ActivityManager.getMemoryInfo），
+    // 无需新增引擎 op；getStatusHeaderInfo 在 Dispatchers.IO 调用，~120ms 采样可接受。
+
+    override fun getRunningAppsCount(): Int =
+        b.snapshot().processes.mapNotNull { it.pkgList?.firstOrNull() }
+            .filter { it.isNotEmpty() }.distinct().size
+
+    override fun getMemoryInfo(): ActivityManager.MemoryInfo {
+        val mi = ActivityManager.MemoryInfo()
+        try {
+            val am = b.context().getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+            am?.getMemoryInfo(mi)
+        } catch (_: Throwable) {
+        }
+        return mi
+    }
+
+    override fun getSwapInfo(): SwapInfo =
+        SwapInfo(meminfoKb("SwapTotal") * 1024L, meminfoKb("SwapFree") * 1024L)
+
+    override fun getTotalCpuPercent(update: Boolean): Float {
+        val a = statCpu()
+        try {
+            Thread.sleep(120L)
+        } catch (_: Throwable) {
+        }
+        val c = statCpu()
+        val dTotal = c[0] - a[0]
+        val dIdle = c[1] - a[1]
+        if (dTotal <= 0L) return 0f
+        return ((dTotal - dIdle).toFloat() / dTotal.toFloat() * 100f).coerceIn(0f, 100f)
+    }
+
+    /** 读 /proc/meminfo 的某字段（单位 kB）；读不到返回 0。 */
+    private fun meminfoKb(name: String): Long = try {
+        java.io.File("/proc/meminfo").readLines().asSequence()
+            .firstOrNull { it.trim().startsWith("$name:") }
+            ?.let {
+                it.trim().substringAfter(':').trim().split(Regex("\\s+")).firstOrNull()
+                    ?.toLongOrNull()
+            } ?: 0L
+    } catch (_: Throwable) {
+        0L
+    }
+
+    /** 返回 /proc/stat 第一行 cpu 的 [总 jiffies, 空闲 jiffies]。 */
+    private fun statCpu(): LongArray = try {
+        val line = java.io.File("/proc/stat").readLines().asSequence()
+            .firstOrNull { it.startsWith("cpu ") } ?: ""
+        if (line.isEmpty()) {
+            longArrayOf(0L, 0L)
+        } else {
+            val v = line.trim().split(Regex("\\s+"))
+            var total = 0L
+            val n = minOf(v.size - 1, 8)
+            for (i in 1..n) total += v[i].toLongOrNull() ?: 0L
+            val idle =
+                (v.getOrNull(4)?.toLongOrNull() ?: 0L) + (v.getOrNull(5)?.toLongOrNull() ?: 0L)
+            longArrayOf(total, idle)
+        }
+    } catch (_: Throwable) {
+        longArrayOf(0L, 0L)
     }
 }
 
