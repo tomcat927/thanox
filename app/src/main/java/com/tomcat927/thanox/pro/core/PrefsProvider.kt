@@ -13,8 +13,10 @@ import android.os.Process
  * 名单与开关。运行在引擎 app 进程（`ThanoxApplication.onCreate` 已 `Prefs.init`）。
  *
  * 设计边界：
- *  - 只做「名单 get/add/del/set」与「bool/str/int KV 读写」，不含任何业务逻辑；
+ *  - 只做「名单 get/add/del/set」「bool/str/int KV 读写」与「守护服务启停」，不含其他业务逻辑；
  *    `CleanupService` 行为不变（它照旧读 `Prefs`，只是名单被更新）。
+ *  - 守护服务启停：退休引擎自带旧 UI 后，原 `AutomationScreen` 的 `ServiceControl.start/stop`
+ *    入口消失，改由本 Provider 的 `service` op（arg=`start`/`stop`）暴露给 port 官方 UI 壳。
  *  - 之所以要单独进程内的 Provider，是因为引擎 hook（`XposedServer`）跑在 system_server，
  *    那里没有引擎 Application 上下文，无法直接访问 App 的 SharedPreferences。
  *
@@ -91,6 +93,14 @@ class PrefsProvider : ContentProvider() {
                     val (k, v) = split2(arg)
                     Prefs.putInt(k, v.toIntOrNull() ?: 0)
                     out.putString("value", "ok")
+                }
+                // ---- 守护服务启停（退休旧 UI 后由 port 经桥控制；复用 ServiceControl）----
+                "service" -> {
+                    when (arg.orEmpty()) {
+                        "start" -> { ServiceControl.start(ctx); out.putString("value", "ok") }
+                        "stop" -> { ServiceControl.stop(ctx); out.putString("value", "ok") }
+                        else -> out.putString("value", "ERR|unknown service action $arg")
+                    }
                 }
                 else -> out.putString("value", "ERR|unknown method $method")
             }
