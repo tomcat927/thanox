@@ -282,6 +282,8 @@ object ProcStartObserver {
     @Volatile private var lockSet: Set<String> = emptySet()
     @Volatile private var bgSet: Set<String> = emptySet()
     @Volatile private var exemptSet: Set<String> = emptySet()      // 全局白名单/后台保护/前台豁免
+    @Volatile private var bgEnabled: Boolean = true                // 后台运行限制全局开关（false=整体放行）
+    @Volatile private var autoEnabled: Boolean = true              // 后台启动全局开关（false=整体放行）
     @Volatile private var fgPkg: String = ""                        // 当前前台包名
 
     private fun readPkgs(vararg paths: String): Set<String> {
@@ -295,6 +297,12 @@ object ProcStartObserver {
         return set
     }
 
+    /** 全局门控哨兵：文件存在且内容为 "1" ⇒ 该功能整体停用（官方全局主开关=关）。默认无文件=启用。 */
+    private fun offFlag(path: String): Boolean = try {
+        val f = java.io.File(path)
+        f.exists() && f.canRead() && f.readText().trim() == "1"
+    } catch (_: Throwable) { false }
+
     /** 3 秒缓存读取两份名单：自启黑名单(仅后台来源) / 应用锁名单(所有来源,含 activity)。 */
     private fun refresh() {
         val now = SystemClock.elapsedRealtime()
@@ -304,6 +312,8 @@ object ProcStartObserver {
             lockSet = readPkgs("/data/system/thanox_x/applock_block")
             bgSet = readPkgs("/data/system/thanox_x/bg_restrict")
             exemptSet = readPkgs("/data/system/thanox_x/exempt_pkgs")
+            bgEnabled = !offFlag("/data/system/thanox_x/bg_restrict_off")
+            autoEnabled = !offFlag("/data/system/thanox_x/autostart_block_off")
             fgPkg = runCatching { java.io.File("/data/system/thanox_x/foreground_pkg").readText().trim() }.getOrDefault("")
         }
     }
@@ -394,7 +404,8 @@ object ProcStartObserver {
                         return
                     }
                     // 后台运行限制：名单内禁止后台来源(service/broadcast/content provider)启动
-                    if (bgSet.contains(pkg) && isBg && !exempt) {
+                    // 全局主开关关（bgEnabled=false）时整体放行，即便该应用在名单内
+                    if (bgEnabled && bgSet.contains(pkg) && isBg && !exempt) {
                         var ok = false
                         runCatching { param.setResult(null); ok = true }
                         XposedBridge.log("[Thanox] blocked bg-restrict: $pkg type=$type setResult=$ok")
@@ -402,7 +413,8 @@ object ProcStartObserver {
                         return
                     }
                     // 自启拦截：仅后台来源
-                    if (autoSet.contains(pkg) && isBg) {
+                    // 全局主开关关（autoEnabled=false）时整体放行，即便该应用在名单内
+                    if (autoEnabled && autoSet.contains(pkg) && isBg) {
                         if (exempt) {
                             record("allow", pkg, type, starterOf(param))
                         } else {
