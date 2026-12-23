@@ -33,6 +33,7 @@ import github.tornaco.android.thanos.util.ShortcutUtil
 import github.tornaco.android.thanos.util.initAppLog
 import io.reactivex.plugins.RxJavaPlugins
 import kotlinx.coroutines.runBlocking
+import now.fortuitous.thanos.p1.P1IThanosBridge
 import now.fortuitous.thanos.power.ShortcutStubActivity
 import org.lsposed.hiddenapibypass.HiddenApiBypass
 import tornaco.apps.thanox.ThanosShizuku
@@ -65,6 +66,10 @@ class ThanosApp : MultipleModulesApp() {
         }
 
         XLog.w("onCreate.$this")
+
+        // P1：注入本地 IThanos 适配层（必须在任何 ThanosManager.from() 之前），
+        // 使官方 UI 通过 proc/pkgmap op 通道取到真实进程/应用数据。
+        P1IThanosBridge.install(this)
 
         initThanos {
             AppFeatureManager.launchSubscribeActivity = { launchSubscribeActivity(it) {} }

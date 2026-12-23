@@ -1,0 +1,411 @@
+/*
+ * (C) Copyright 2022 Thanox
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ */
+
+package now.fortuitous.thanos.p1
+
+import android.app.ActivityManager
+import android.content.ComponentName
+import android.content.Context
+import android.os.Binder
+import android.os.IBinder
+import android.os.SystemClock
+import android.os.UserHandle
+import github.tornaco.android.thanos.BuildProp
+import github.tornaco.android.thanos.core.IThanos
+import github.tornaco.android.thanos.core.app.IActivityManager
+import github.tornaco.android.thanos.core.app.RunningAppProcessInfoCompat
+import github.tornaco.android.thanos.core.app.ThanosManagerNative
+import github.tornaco.android.thanos.core.audio.IAudioManager
+import github.tornaco.android.thanos.core.net.INetworkManager
+import github.tornaco.android.thanos.core.net.TrafficStats
+import github.tornaco.android.thanos.core.pm.AppInfo
+import github.tornaco.android.thanos.core.pm.IPkgManager
+import github.tornaco.android.thanos.core.pm.PackageSet
+import github.tornaco.android.thanos.core.pm.Pkg
+import github.tornaco.android.thanos.core.pm.PREBUILT_PACKAGE_SET_ID_3RD
+import github.tornaco.android.thanos.core.pm.PREBUILT_PACKAGE_SET_ID_ALL
+import github.tornaco.android.thanos.core.pm.PREBUILT_PACKAGE_SET_ID_DISABLED
+import github.tornaco.android.thanos.core.pm.PREBUILT_PACKAGE_SET_ID_SHORTCUT
+import github.tornaco.android.thanos.core.pm.PREBUILT_PACKAGE_SET_ID_SYSTEM
+import github.tornaco.android.thanos.core.pm.PREBUILT_PACKAGE_SET_ID_WHITELISTED
+
+/**
+ * P1 本地 IThanos 适配层：把官方 UI 壳对 `IThanos`/`IActivityManager`/`IPkgManager` 的调用，
+ * 翻译成对已激活根模块 `XposedServer`（system_server 内）的 op 通道调用（[XposedClient]）。
+ *
+ * 背景：官方 UI 期待一个 `IThanos` backend。我们不去迁移整个引擎，而是用一个**同进程**的
+ * `IThanos.Default` 子类充当 backend：进程/服务数据从 `proc` op 取，包列表从 `pkgmap` op 取，
+ * 应用信息从 app 端 PackageManager 取；其余未覆写的方法由 `Default` 返回 no-op 值。
+ *
+ * 注入：必须在任何 `ThanosManager.from()` **之前**调用 [install]，否则 Singleton 可能先缓存到
+ * fallback（虽 null 不粘滞，但优先注入更稳）。
+ *
+ * Modified by CoSpace on 2026-12-23（P1 移植新增，非上游代码）。
+ */
+class P1IThanosBridge private constructor(context: Context) : IThanos.Default() {
+
+    private val appContext: Context = context.applicationContext
+
+    /** 用一个活 Binder 满足 `ThanosManager.isServiceInstalled()` 的 asBinder()!=null&&isBinderAlive()。 */
+    private val token: IBinder = Binder()
+
+    private val activity = OurActivityManager(this)
+    private val pkg = OurPkgManager(this)
+    private val audio = OurAudioManager()
+    private val network = OurNetworkManager()
+
+    // ---------------------------------------------------------------- IThanos
+
+    override fun asBinder(): IBinder = token
+
+    override fun whoAreYou(): String = "Thanox P1 bridge (port)"
+
+    override fun getVersionName(): String = BuildProp.THANOS_VERSION_NAME
+
+    override fun fingerPrint(): String = BuildProp.THANOS_BUILD_FINGERPRINT
+
+    override fun hasFeature(feature: String?): Boolean = true
+
+    override fun isLoggingEnabled(): Boolean = false
+
+    override fun getPatchingSource(): MutableList<String> = ArrayList()
+
+    override fun getActivityManager(): IActivityManager = activity
+
+    override fun getPkgManager(): IPkgManager = pkg
+
+    override fun getAudioManager(): IAudioManager = audio
+
+    override fun getNetworkManager(): INetworkManager = network
+
+    // ------------------------------------------------------- 数据源（子管理器共用）
+
+    @Volatile private var cachedSnapshot: ProcSnapshot? = null
+    @Volatile private var snapshotAt: Long = 0L
+
+    private val snapshotLock = Any()
+
+    /** 取最近一次进程快照；TTL 800ms 内复用，避免一次加载里每个 pid 都发一次 proc。 */
+    fun snapshot(): ProcSnapshot {
+        val now = SystemClock.elapsedRealtime()
+        cachedSnapshot?.let { if (now - snapshotAt < 800L) return it }
+        synchronized(snapshotLock) {
+            val again = SystemClock.elapsedRealtime()
+            cachedSnapshot?.let { if (again - snapshotAt < 800L) return it }
+            val s = buildSnapshot()
+            cachedSnapshot = s
+            snapshotAt = again
+            return s
+        }
+    }
+
+    private fun buildSnapshot(): ProcSnapshot {
+        val processes = ArrayList<RunningAppProcessInfoCompat>()
+        val pssByPid = HashMap<Int, Long>()
+        val cpuByPid = HashMap<Int, Double>()
+        val elapsedByPid = HashMap<Int, Long>()
+        val services = ArrayList<ActivityManager.RunningServiceInfo>()
+
+        val body = try {
+            XposedClient.request("proc")
+        } catch (_: Throwable) {
+            null
+        }
+        if (body.isNullOrBlank() || body.startsWith("ERR")) {
+            return ProcSnapshot(processes, pssByPid, cpuByPid, elapsedByPid, services)
+        }
+        for (line in body.lineSequence()) {
+            try {
+                if (line.startsWith("P|")) {
+                    val t = line.split("|")
+                    if (t.size < 10) continue
+                    val pid = t[1].toIntOrNull() ?: continue
+                    val uid = t[2].toIntOrNull() ?: 0
+                    val elap = t[3].toLongOrNull() ?: 0L
+                    val oom = t[4].toIntOrNull() ?: 0
+                    val pss = t[5].toLongOrNull() ?: 0L
+                    val ut = t[6].toLongOrNull() ?: 0L
+                    val stt = t[7].toLongOrNull() ?: 0L
+                    val pkgName = t[8].trim()
+                    if (pkgName.isEmpty()) continue
+                    val procName = t.getOrElse(9) { pkgName }.trim().ifEmpty { pkgName }
+
+                    val info = RunningAppProcessInfoCompat()
+                    info.pid = pid
+                    info.uid = uid
+                    info.processName = procName
+                    info.pkgList = arrayOf(pkgName)
+                    info.importance = importanceOf(oom)
+                    processes.add(info)
+
+                    pssByPid[pid] = pss
+                    elapsedByPid[pid] = elap
+                    // /proc stat 的 utime/stime 单位是 clock tick（HZ=100），elap 是秒。
+                    val frac = if (elap > 0) (ut + stt).toDouble() / 100.0 / elap else 0.0
+                    cpuByPid[pid] = frac.coerceIn(0.0, 1.0)
+                } else if (line.startsWith("S|")) {
+                    // S|uid|pid|pkg|process|class|foreground|started|elapsedSec
+                    val t = line.split("|")
+                    if (t.size < 9) continue
+                    val uid = t[1].toIntOrNull() ?: 0
+                    val pid = t[2].toIntOrNull() ?: 0
+                    val svcPkg = t[3].trim()
+                    val proc = t[4].trim()
+                    val cls = t[5].trim()
+                    val fg = t[6].trim() == "1"
+                    val started = t[7].trim() == "1"
+                    if (svcPkg.isEmpty() || cls.isEmpty()) continue
+                    val rsi = ActivityManager.RunningServiceInfo()
+                    rsi.pid = pid
+                    rsi.uid = uid
+                    rsi.process = proc
+                    rsi.service = ComponentName(svcPkg, cls)
+                    rsi.foreground = fg
+                    rsi.started = started
+                    services.add(rsi)
+                }
+            } catch (_: Throwable) {
+                // 单行解析失败不影响整表
+            }
+        }
+        return ProcSnapshot(processes, pssByPid, cpuByPid, elapsedByPid, services)
+    }
+
+    private fun importanceOf(oom: Int): Int =
+        if (oom >= 900) ActivityManager.RunningAppProcessInfo.IMPORTANCE_CACHED
+        else ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+
+    // ---------------------------------------------------------- 包列表（pkgmap op）
+
+    @Volatile private var cachedThird: List<String>? = null
+    @Volatile private var thirdAt: Long = 0L
+    @Volatile private var cachedAll: List<String>? = null
+    @Volatile private var allAt: Long = 0L
+    private val pkgLock = Any()
+
+    /** kind = "third" | "all"。列表由 system_server 侧枚举（绕开部分 ROM 的应用层列举限制）。 */
+    fun pkgNames(kind: String): List<String> {
+        val now = SystemClock.elapsedRealtime()
+        if (kind == "third") {
+            cachedThird?.let { if (now - thirdAt < 15_000L) return it }
+            synchronized(pkgLock) {
+                cachedThird?.let { if (SystemClock.elapsedRealtime() - thirdAt < 15_000L) return it }
+                val r = parsePkgList(XposedClient.request("pkgmap", "third"))
+                cachedThird = r
+                thirdAt = SystemClock.elapsedRealtime()
+                return r
+            }
+        }
+        cachedAll?.let { if (now - allAt < 15_000L) return it }
+        synchronized(pkgLock) {
+            cachedAll?.let { if (SystemClock.elapsedRealtime() - allAt < 15_000L) return it }
+            val r = parsePkgList(XposedClient.request("pkgmap", "all"))
+            cachedAll = r
+            allAt = SystemClock.elapsedRealtime()
+            return r
+        }
+    }
+
+    private fun parsePkgList(s: String?): List<String> =
+        if (s.isNullOrBlank() || s.startsWith("ERR")) emptyList()
+        else s.lineSequence().map { it.substringAfterLast(' ').trim() }
+            .filter { it.isNotEmpty() }.distinct().toList()
+
+    // ---------------------------------------------------------- 应用信息（app 端 PM）
+
+    fun appInfoOf(pkgName: String, userId: Int): AppInfo? {
+        if (pkgName.isBlank()) return null
+        return try {
+            val pm = appContext.packageManager
+            val ai = pm.getApplicationInfo(pkgName, 0)
+            val label = try {
+                pm.getApplicationLabel(ai).toString()
+            } catch (_: Throwable) {
+                pkgName
+            }
+            val info = AppInfo()
+            info.pkgName = pkgName
+            info.appLabel = label
+            info.uid = ai.uid
+            info.userId = if (userId >= 0) userId else UserHandle.getUserId(ai.uid)
+            info.flags = ai.flags
+            try {
+                val pi = pm.getPackageInfo(pkgName, 0)
+                info.versionCode = pi.versionCode
+                info.versionName = pi.versionName
+            } catch (_: Throwable) {
+            }
+            info
+        } catch (_: Throwable) {
+            // 未安装/受限：返回带包名的最小对象，避免进程页丢行。
+            try {
+                AppInfo.unknown(pkgName)
+            } catch (_: Throwable) {
+                null
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- 安装
+
+    companion object {
+        @Volatile private var installed = false
+
+        /** 幂等安装：把本地 bridge 注入 ThanosManagerNative（须早于首次 ThanosManager.from()）。 */
+        fun install(context: Context) {
+            if (installed) return
+            synchronized(this) {
+                if (installed) return
+                try {
+                    ThanosManagerNative.setLocalService(P1IThanosBridge(context))
+                    installed = true
+                } catch (_: Throwable) {
+                }
+            }
+        }
+    }
+}
+
+/** 一次 proc 解析结果。 */
+class ProcSnapshot(
+    val processes: MutableList<RunningAppProcessInfoCompat>,
+    val pssByPid: Map<Int, Long>,
+    val cpuByPid: Map<Int, Double>,
+    val elapsedByPid: Map<Int, Long>,
+    val services: MutableList<ActivityManager.RunningServiceInfo>,
+)
+
+/** IActivityManager 适配：只覆写进程管理页实际用到的方法。 */
+class OurActivityManager(private val b: P1IThanosBridge) : IActivityManager.Default() {
+
+    override fun getRunningAppProcessLegacy(): MutableList<RunningAppProcessInfoCompat> =
+        ArrayList(b.snapshot().processes)
+
+    override fun getRunningServiceLegacy(max: Int): MutableList<ActivityManager.RunningServiceInfo> =
+        ArrayList(b.snapshot().services)
+
+    override fun getProcessPss(pids: IntArray): LongArray {
+        val s = b.snapshot()
+        return LongArray(pids.size) { i -> s.pssByPid[pids[i]] ?: 0L }
+    }
+
+    override fun getProcessStartTime(pid: Int): Long {
+        val elap = b.snapshot().elapsedByPid[pid] ?: 0L
+        return if (elap > 0) SystemClock.elapsedRealtime() - elap * 1000L else 0L
+    }
+
+    override fun updateProcessCpuUsageStats() {
+        // 无需采样：queryCpuUsageRatio 直接基于 proc 快照的 utime/stime 估算。
+    }
+
+    override fun queryCpuUsageRatio(pids: LongArray, update: Boolean): Float {
+        if (pids.isEmpty()) return 0f
+        val cpu = b.snapshot().cpuByPid
+        var sum = 0.0
+        var n = 0
+        for (p in pids) {
+            cpu[p.toInt()]?.let { sum += it; n++ }
+        }
+        return if (n > 0) (sum / n).toFloat() else 0f
+    }
+
+    override fun getRunningAppPackages(): MutableList<Pkg> =
+        b.snapshot().processes.map {
+            Pkg.from(it.pkgList?.firstOrNull() ?: it.processName, it.uid)
+        }.distinct().toMutableList()
+
+    override fun forceStopPackage(pkg: Pkg?, reason: String?) {
+        val name = pkg?.pkgName ?: return
+        try {
+            XposedClient.request("forcestop", name)
+        } catch (_: Throwable) {
+        }
+    }
+}
+
+/** IPkgManager 适配：应用集下拉 + 应用信息。 */
+class OurPkgManager(private val b: P1IThanosBridge) : IPkgManager.Default() {
+
+    override fun getAllPackageSets(withPackages: Boolean): MutableList<PackageSet> {
+        val list = ArrayList<PackageSet>()
+        list.add(pkgSet(PREBUILT_PACKAGE_SET_ID_ALL, "全部", withPackages, "all"))
+        list.add(pkgSet(PREBUILT_PACKAGE_SET_ID_3RD, "三方", withPackages, "third"))
+        list.add(pkgSet(PREBUILT_PACKAGE_SET_ID_SYSTEM, "系统", withPackages, "system"))
+        list.add(simpleSet(PREBUILT_PACKAGE_SET_ID_WHITELISTED, "白名单"))
+        list.add(simpleSet(PREBUILT_PACKAGE_SET_ID_DISABLED, "已停用"))
+        list.add(simpleSet(PREBUILT_PACKAGE_SET_ID_SHORTCUT, "快捷代理"))
+        return list
+    }
+
+    override fun getPackageSetById(
+        id: String?,
+        withPackages: Boolean,
+        shouldFilterUserWhiteList: Boolean
+    ): PackageSet {
+        val key = id ?: ""
+        return when (key) {
+            PREBUILT_PACKAGE_SET_ID_3RD -> pkgSet(key, "三方", true, "third")
+            PREBUILT_PACKAGE_SET_ID_SYSTEM -> pkgSet(key, "系统", true, "system")
+            PREBUILT_PACKAGE_SET_ID_ALL -> pkgSet(key, "全部", true, "all")
+            PREBUILT_PACKAGE_SET_ID_WHITELISTED -> simpleSet(key, "白名单")
+            PREBUILT_PACKAGE_SET_ID_DISABLED -> simpleSet(key, "已停用")
+            PREBUILT_PACKAGE_SET_ID_SHORTCUT -> simpleSet(key, "快捷代理")
+            else -> simpleSet(key, "自定义")
+        }
+    }
+
+    override fun getAppInfo(pkgName: String?): AppInfo? =
+        if (pkgName == null) null else b.appInfoOf(pkgName, UserHandle.myUserId())
+
+    override fun getAppInfoForUser(pkgName: String?, userId: Int): AppInfo? =
+        if (pkgName == null) null else b.appInfoOf(pkgName, userId)
+
+    override fun getInstalledPkgs(flags: Int): MutableList<AppInfo> {
+        val kind = when {
+            flags and AppInfo.FLAGS_USER != 0 && flags and AppInfo.FLAGS_SYSTEM == 0 -> "third"
+            else -> "all"
+        }
+        return b.pkgNames(kind).mapNotNull { b.appInfoOf(it, UserHandle.myUserId()) }.toMutableList()
+    }
+
+    private fun pkgSet(id: String, label: String, withPackages: Boolean, kind: String): PackageSet {
+        val names: List<String> = when {
+            !withPackages -> emptyList()
+            kind == "third" -> b.pkgNames("third")
+            kind == "system" -> {
+                val third = b.pkgNames("third").toHashSet()
+                b.pkgNames("all").filter { it !in third }
+            }
+            else -> b.pkgNames("all")
+        }
+        val pkgs = names.map { Pkg(it, UserHandle.myUserId()) }
+        return PackageSet(label, id, 0L, pkgs, names, true, "")
+    }
+
+    private fun simpleSet(id: String, label: String): PackageSet =
+        PackageSet(label, id, 0L, ArrayList(), ArrayList(), true, "")
+}
+
+/** IAudioManager 适配：进程页仅用于「是否正在播放」标记，P1 暂返回 false。 */
+class OurAudioManager : IAudioManager.Default() {
+    override fun hasAudioFocus(pkg: Pkg?): Boolean = false
+}
+
+/** INetworkManager 适配：返回零流量对象，满足 TrafficStatsState 取值不 NPE。 */
+class OurNetworkManager : INetworkManager.Default() {
+    override fun getUidTrafficStats(uid: Int): TrafficStats = TrafficStats(0L, 0L)
+}
