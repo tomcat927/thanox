@@ -103,4 +103,5 @@
 - P0.3 放开 `:app`，删除 7 行私有 project 依赖 → 暴露 support 缺失（CI `51271237221` 失败，定位根因）
 - P0.4 重建 support 客户端框架（`96cb5cf`）
 - **P0.5 修正 withThanos 契约（接收者 ThanosManager + inline，`341be21`）→ CI `51276747972` 全绿：`:app:assembleRowRelease` 首次完整编译通过，官方 UI 壳 APK 产出（workflow `port-base-build`，artifact `thanox-port-p0-apk`）。🎉 P0「可编译壳」达成。**
-  - 说明：本阶段仅验证「官方 UI 在纯公开源码 + 重建 support 框架下可编译打包」；运行时后端仍未注入 `IThanos`（`ThanosManager.from` 走默认 fallback，`isServiceInstalled=false`），启动会走 `ThanoxShizuku()` 空图分支。P1 才把 `proc/forcestop` 等 ops 接到我们 `XposedServer` 并真机翻页取证。
+  - **真机验证（2026-12-23，CI `51279990672`）**：设备 SM-F900F（序列号 `9663c229-9e24-051d-a255-f2f1784c7f5c`，Android 13，adb `127.0.0.1:15561`，全新安装）。APK 29.9MB、applicationId `github.tornaco.android.thanos.pro`、versionCode 3418879。`install -r` 成功；`am start`→`NavActivity` 冷启动跳 `OnBoardingActivity`（+591ms，无 FATAL）→ 逐屏「保持更新」→「使用指导」→`ChooserActivity`「你想用哪种激活方式使用 Thanox？」。**壳可装、可起、可真实翻页**（超出仅编译验证）。
+  - 说明：本阶段仅验证「官方 UI 在纯公开源码 + 重建 support 框架下可编译打包并可运行」；运行时后端仍未注入 `IThanos`（`ThanosManager.from` 走默认 fallback，`isServiceInstalled=false`），激活选择后无真实数据。P1 才把 `proc/forcestop` 等 ops 接到我们 `XposedServer` 并逐页真机取证。P1 适配层设计：`ThanosManagerNative.setLocalService(IThanos)` 须在首次 `ThanosManager.from` 前注入；各子管理器 `extend IActivityManager.Default()/IPkgManager.Default()…` 只覆写当前页所需方法（AIDL 已生成 `Default`），转发到 `XposedServer` op 协议，按页增量。
