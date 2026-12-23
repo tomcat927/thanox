@@ -97,7 +97,7 @@ class P1IThanosBridge private constructor(context: Context) : IThanos.Default() 
     private val prefManager = IPrefManager.Default()
     private val activityStackSupervisor = OurActivityStackSupervisor()
     private val privacyManager = IPrivacyManager.Default()
-    private val appOpsService = IAppOpsService.Default()
+    private val appOpsService = OurAppOpsService()
     private val pushManager = IPushManager.Default()
     private val notificationManager = INotificationManager.Default()
     private val profileManager = IProfileManager.Default()
@@ -772,5 +772,57 @@ class OurActivityStackSupervisor : IActivityStackSupervisor.Default() {
             }
         } catch (_: Throwable) {
         }
+    }
+}
+
+/**
+ * IAppOpsService 适配：仅实现官方「Watching apps（受监视的应用）」页所需的两个方法，
+ * 忠实映射引擎文件 `/data/system/thanox_x/watch_apps`（与引擎自身 AppConfigScreen 的
+ * 「受监视的应用」→ `XposedFiles.setMembership("watch_apps", pkg, v)` 完全一致）：
+ *  - PermNotifyHook 对 watch_apps 名单内的应用，在其使用敏感权限（相机/定位/通讯录等）时
+ *    弹出提醒通知（另写 perm_log）。
+ *  - perm_notify 是「记录」集合（默认记录到 perm_log），与「受监视/提醒」区分，本适配不动它。
+ * 其它 AppOps 方法（读写 op 等）沿用 Default，暂不接线。
+ */
+class OurAppOpsService : IAppOpsService.Default() {
+
+    private companion object {
+        const val P_WATCH = "/data/system/thanox_x/watch_apps"
+    }
+
+    private fun readText(path: String): String =
+        try {
+            XposedClient.request("fileread", path)
+        } catch (_: Throwable) {
+            null
+        } ?: ""
+
+    @Volatile private var cache: Pair<Long, Set<String>>? = null
+
+    private fun watchSet(): Set<String> {
+        val now = System.currentTimeMillis()
+        val c = cache
+        if (c != null && now - c.first < 2000L) return c.second
+        val s = readText(P_WATCH).lineSequence().map { it.trim() }
+            .filter { it.isNotEmpty() && !it.startsWith("#") }.toSet()
+        cache = now to s
+        return s
+    }
+
+    override fun isPkgOpRemindEnable(pkg: String?): Boolean {
+        val name = pkg ?: return false
+        return watchSet().contains(name)
+    }
+
+    override fun setPkgOpRemindEnable(pkg: String?, enable: Boolean) {
+        val name = pkg ?: return
+        val cur = watchSet().toMutableSet()
+        if (enable) cur.add(name) else cur.remove(name)
+        val content = if (cur.isEmpty()) "" else cur.joinToString("\n") + "\n"
+        try {
+            XposedClient.request("filewrite", "$P_WATCH|$content")
+        } catch (_: Throwable) {
+        }
+        cache = null
     }
 }
