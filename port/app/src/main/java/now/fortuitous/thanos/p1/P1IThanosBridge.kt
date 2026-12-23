@@ -587,7 +587,7 @@ class OurPkgManager(private val b: P1IThanosBridge) : IPkgManager.Default() {
         list.add(pkgSet(PREBUILT_PACKAGE_SET_ID_ALL, "全部", withPackages, "all"))
         list.add(pkgSet(PREBUILT_PACKAGE_SET_ID_3RD, "三方", withPackages, "third"))
         list.add(pkgSet(PREBUILT_PACKAGE_SET_ID_SYSTEM, "系统", withPackages, "system"))
-        list.add(simpleSet(PREBUILT_PACKAGE_SET_ID_WHITELISTED, "白名单"))
+        list.add(whitelistSet(PREBUILT_PACKAGE_SET_ID_WHITELISTED, "白名单", withPackages))
         list.add(simpleSet(PREBUILT_PACKAGE_SET_ID_DISABLED, "已停用"))
         list.add(simpleSet(PREBUILT_PACKAGE_SET_ID_SHORTCUT, "快捷代理"))
         return list
@@ -603,7 +603,7 @@ class OurPkgManager(private val b: P1IThanosBridge) : IPkgManager.Default() {
             PREBUILT_PACKAGE_SET_ID_3RD -> pkgSet(key, "三方", true, "third")
             PREBUILT_PACKAGE_SET_ID_SYSTEM -> pkgSet(key, "系统", true, "system")
             PREBUILT_PACKAGE_SET_ID_ALL -> pkgSet(key, "全部", true, "all")
-            PREBUILT_PACKAGE_SET_ID_WHITELISTED -> simpleSet(key, "白名单")
+            PREBUILT_PACKAGE_SET_ID_WHITELISTED -> whitelistSet(key, "白名单", true)
             PREBUILT_PACKAGE_SET_ID_DISABLED -> simpleSet(key, "已停用")
             PREBUILT_PACKAGE_SET_ID_SHORTCUT -> simpleSet(key, "快捷代理")
             else -> simpleSet(key, "自定义")
@@ -615,6 +615,32 @@ class OurPkgManager(private val b: P1IThanosBridge) : IPkgManager.Default() {
 
     override fun getAppInfoForUser(pkgName: String?, userId: Int): AppInfo? =
         if (pkgName == null) null else b.appInfoOf(pkgName, userId)
+
+    // ------------- 白名单（引擎文件 /data/system/thanox_x/exempt_pkgs） -------------
+    // 引擎 HookEntry.exemptSet 即从该文件读取：名单内应用免「后台运行限制/清理/强停」等强制。
+    // 核心 app 由 CleanupService 从 Prefs.allow() 落盘到该文件；port 跨包名读同一文件即得真实白名单。
+    @Volatile private var wlCache: Pair<Long, List<String>>? = null
+
+    private fun whitelistPkgs(): List<String> {
+        val now = System.currentTimeMillis()
+        val c = wlCache
+        if (c != null && now - c.first < 2000L) return c.second
+        val body = try {
+            XposedClient.request("fileread", "/data/system/thanox_x/exempt_pkgs")
+        } catch (_: Throwable) {
+            null
+        }
+        val list = body?.lineSequence()?.map { it.trim() }
+            ?.filter { it.isNotEmpty() && !it.startsWith("(") }?.distinct()?.toList()
+            ?: emptyList()
+        wlCache = now to list
+        return list
+    }
+
+    override fun getWhiteListPkgs(): Array<String> = whitelistPkgs().toTypedArray()
+
+    override fun isPkgInWhiteList(pkg: String?): Boolean =
+        pkg != null && whitelistPkgs().contains(pkg)
 
     override fun getInstalledPkgs(flags: Int): MutableList<AppInfo> {
         val kind = when {
@@ -649,6 +675,12 @@ class OurPkgManager(private val b: P1IThanosBridge) : IPkgManager.Default() {
 
     private fun simpleSet(id: String, label: String): PackageSet =
         PackageSet(label, id, 0L, ArrayList(), ArrayList(), true, "")
+
+    private fun whitelistSet(id: String, label: String, withPackages: Boolean): PackageSet {
+        val names = if (withPackages) whitelistPkgs() else emptyList()
+        val pkgs = names.map { Pkg(it, CURRENT_USER_ID) }
+        return PackageSet(label, id, 0L, pkgs, names, true, "")
+    }
 }
 
 /** IAudioManager 适配：进程页仅用于「是否正在播放」标记，P1 暂返回 false。 */
