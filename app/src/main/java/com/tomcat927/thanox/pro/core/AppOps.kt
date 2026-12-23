@@ -95,7 +95,9 @@ object AppOps {
 
     /** 压：后台运行忽略 + 后台任意忽略 + 唤醒锁忽略 + 待机桶受限 + 立即强停；优先 Xposed binder。 */
     fun restrict(pkgs: List<String>): Int {
+        val self = Prefs.appCtx.packageName
         for (p in pkgs) {
+            if (p == self) { Stats.log("跳过限制(自身保护)：$p"); continue }
             setOp(p, "RUN_IN_BACKGROUND", "ignore")
             setOp(p, "RUN_ANY_IN_BACKGROUND", "ignore")
             setOp(p, "WAKE_LOCK", "ignore")
@@ -133,8 +135,11 @@ object AppOps {
 
     fun forceStop(pkgs: List<String>): Int {
         val sysProt = protectedSystemPkgs()
+        val self = Prefs.appCtx.packageName
         var n = 0
         for (p in pkgs) {
+            // 保护：自身永不强停（否则任何清理/场景/手动操作都可能把 Thanox 自己杀掉，后台服务随之停摆）
+            if (p == self) { Stats.log("跳过强停(自身保护)：$p"); continue }
             // 保护：当前输入法 / 桌面 永不强停（否则锁屏清理会把输入法杀掉 → 键盘被切换）
             if (p in sysProt) { Stats.log("跳过强停(输入法/桌面保护)：$p"); continue }
             val r = try { Xposed.request(Prefs.appCtx, "forcestop", p) } catch (_: Throwable) { null }

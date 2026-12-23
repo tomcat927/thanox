@@ -185,6 +185,9 @@ object ProcManage {
         val freezeSet = try { Prefs.freeze().toHashSet() } catch (_: Throwable) { HashSet() }
         val agg = LinkedHashMap<String, AggX>()
         for (r in recs) {
+            // 对齐官方 ProcessManageViewModel：自身永不出现在进程列表（filterNot BuildProp.THANOS_APP_PKG_NAME），
+            // 既避免误把自己列为可清理目标，也避免手动强停自身导致后台服务停摆。
+            if (r.pkg == "com.tomcat927.thanox.pro") continue
             if (!filter.matches(r.pkg, r.pkg in systemPkgs, allowSet, freezeSet)) continue
             val a = agg.getOrPut(r.pkg) { AggX() }
             a.count += 1
