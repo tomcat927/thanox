@@ -9,6 +9,64 @@ import de.robv.android.xposed.XposedHelpers
 import de.robv.android.xposed.callbacks.XC_LoadPackage
 
 /**
+ * 拦截 hook 的公共护栏（2026-12-24 system_server OOM 事故加固）：
+ *  - tripped(key)：同一 key 在窗口内被拦超过阈值即 fail-open 放行，从源头断掉「拦→重试→再拦」风暴；
+ *  - log(key)：同一 key 的拦截日志每 30s 只打一条，杜绝刷爆 LSPosed 日志/堆。
+ * 计数用 ConcurrentHashMap.computeIfAbsent 保证同 key 同一数组同一把锁（修 getOrPut 非原子竞态）；
+ * 清理只移除过期项，不整表 clear()（避免把在途风暴计数清零后重新武装拦截、风暴重启）。
+ */
+object BlockGuard {
+    private val win = java.util.concurrent.ConcurrentHashMap<String, LongArray>()   // key -> [windowStartElapsed, count]
+    private val logWin = java.util.concurrent.ConcurrentHashMap<String, Long>()    // key -> lastLogElapsed
+    private const val WINDOW_MS = 10_000L
+    private const val LIMIT = 20
+    private const val LOG_THROTTLE_MS = 30_000L
+
+    fun tripped(key: String): Boolean {
+        val arr = win.computeIfAbsent(key) { longArrayOf(SystemClock.elapsedRealtime(), 0L) }
+        var open = false
+        synchronized(arr) {
+            val now = SystemClock.elapsedRealtime()   // 锁内取时间，避免等待锁期间 now 变旧
+            if (now - arr[0] > WINDOW_MS) { arr[0] = now; arr[1] = 0L }
+            arr[1]++
+            if (arr[1] > LIMIT) {
+                open = true
+                if (arr[1] == LIMIT + 1L) {
+                    XposedBridge.log("[Thanox] circuit-open($key): 拦截过频已放行(防 system_server OOM)")
+                }
+            }
+        }
+        if (win.size > 800) {
+            val cutoff = SystemClock.elapsedRealtime() - WINDOW_MS
+            try {
+                val it = win.entries.iterator()
+                while (it.hasNext()) {
+                    val e = it.next()
+                    val expired = synchronized(e.value) { e.value[0] < cutoff }
+                    if (expired) it.remove()
+                }
+            } catch (_: Throwable) { }
+        }
+        return open
+    }
+
+    fun log(key: String, msg: () -> String) {
+        val now = SystemClock.elapsedRealtime()
+        val last = logWin[key]
+        if (last != null && now - last < LOG_THROTTLE_MS) return
+        logWin[key] = now
+        if (logWin.size > 800) {
+            val cutoff = now - LOG_THROTTLE_MS
+            try {
+                val it = logWin.entries.iterator()
+                while (it.hasNext()) { val e = it.next(); if (e.value < cutoff) it.remove() }
+            } catch (_: Throwable) { }
+        }
+        XposedBridge.log(msg())
+    }
+}
+
+/**
  * Thanox 个人版 Xposed 模块入口（经典 Xposed API 82，LSPosed 加载）。
  * 参考官方 Thanox（Apache-2.0）思路：入口只做分派，具体功能单独实现。
  *
@@ -177,13 +235,14 @@ object OpenAppAskHook {
                     if (target == caller) return
                     val mode = decide(caller, target) ?: return
                     if (mode == MODE_ALLOW) return
+                    if (BlockGuard.tripped("openapp|$caller|$target")) return
                     // ASK 无浮窗可弹 → 与 DENY/IGNORE 一样同步阻止，并记录
                     param.setResult(null)
                     val tag = when (mode) {
                         MODE_IGNORE -> "deny"
                         else -> "ask"
                     }
-                    XposedBridge.log("[Thanox] blocked openapp-$tag: $caller -> $target")
+                    BlockGuard.log("openapp|$caller|$target") { "[Thanox] blocked openapp-$tag: $caller -> $target" }
                 } catch (_: Throwable) {
                 }
             }
@@ -286,47 +345,7 @@ object ProcStartObserver {
     @Volatile private var autoEnabled: Boolean = true              // 后台启动全局开关（false=整体放行）
     @Volatile private var fgPkg: String = ""                        // 当前前台包名
 
-    // ===== 防 OOM 两道闸（2026-12-24 事故修复）=====
-    // 事故：对 com.tencent.android.qqdownloader 的后台 service 每次 setResult(null) 中止启动，
-    // 该应用立刻重试 → 被拦 → 再重试，形成约 2000 次/秒的重试风暴；且每次拦截都无条件 XposedBridge.log，
-    // 4MB 的 LSPosed 日志十几秒刷满（26000+ 行同一句），反射+字符串+跨进程日志在 system_server 里
-    // 疯狂分配，512MB 堆耗尽 → OutOfMemoryError → system_server 软重启循环。
-    // 闸1 日志限流：同一事件每 LOG_THROTTLE_MS 只打一条，杜绝刷屏。
-    // 闸2 熔断：同一包在 BLOCK_WINDOW_MS 内被拦超过 BLOCK_LIMIT 次即 fail-open 放行（从源头断掉重试风暴，
-    //      因为一旦放行进程正常启动，调用方的重试循环自然结束）。宁可漏拦，不可打死 system_server。
-    private val blockWin = java.util.concurrent.ConcurrentHashMap<String, LongArray>() // pkg -> [windowStartElapsed, count]
-    private val logWin = java.util.concurrent.ConcurrentHashMap<String, Long>()        // key -> lastLogElapsed
-    private const val BLOCK_WINDOW_MS = 10_000L
-    private const val BLOCK_LIMIT = 50
-    private const val LOG_THROTTLE_MS = 30_000L
-
-    /** 熔断判定：true=该包本窗口内已拦截过频，应放行（fail-open），避免被拦应用疯狂重试打爆 system_server。 */
-    private fun tripped(pkg: String): Boolean {
-        val now = SystemClock.elapsedRealtime()
-        val arr = blockWin.getOrPut(pkg) { longArrayOf(now, 0L) }
-        synchronized(arr) {
-            if (now - arr[0] > BLOCK_WINDOW_MS) { arr[0] = now; arr[1] = 0L }
-            arr[1]++
-            if (arr[1] > BLOCK_LIMIT) {
-                if (arr[1] == BLOCK_LIMIT + 1L) {
-                    XposedBridge.log("[Thanox] circuit-open: $pkg 拦截过频已放行(防 system_server OOM)")
-                }
-                return true
-            }
-        }
-        if (blockWin.size > 800) blockWin.clear()
-        return false
-    }
-
-    /** 日志限流：同一 key 每 LOG_THROTTLE_MS 只真正打一条。 */
-    private fun logThrottled(key: String, msg: () -> String) {
-        val now = SystemClock.elapsedRealtime()
-        val last = logWin[key]
-        if (last != null && now - last < LOG_THROTTLE_MS) return
-        logWin[key] = now
-        if (logWin.size > 800) logWin.clear()
-        XposedBridge.log(msg())
-    }
+    // 防 OOM 两道闸（日志限流 + 熔断）统一走共享 BlockGuard（见文件顶部）。
 
     private fun readPkgs(vararg paths: String): Set<String> {
         val set = HashSet<String>()
@@ -439,20 +458,21 @@ object ProcStartObserver {
                     val exempt = exemptSet.contains(pkg) || pkg == fgPkg
                     // 应用锁：名单内禁止任何来源的启动（含 activity 冷启动）
                     if (lockSet.contains(pkg)) {
-                        if (tripped(pkg)) return
+                        // 应用锁只在后台来源熔断，避免后台服务风暴把前台 activity 的应用锁解除（免锁进）
+                        if (isBg && BlockGuard.tripped("applock|$pkg")) return
                         var ok = false
                         runCatching { param.setResult(null); ok = true }
-                        logThrottled("applock|$pkg") { "[Thanox] blocked applock: $pkg type=$type setResult=$ok" }
+                        BlockGuard.log("applock|$pkg") { "[Thanox] blocked applock: $pkg type=$type setResult=$ok" }
                         record("block", pkg, type, starterOf(param))
                         return
                     }
                     // 后台运行限制：名单内禁止后台来源(service/broadcast/content provider)启动
                     // 全局主开关关（bgEnabled=false）时整体放行，即便该应用在名单内
                     if (bgEnabled && bgSet.contains(pkg) && isBg && !exempt) {
-                        if (tripped(pkg)) return
+                        if (BlockGuard.tripped("bg|$pkg")) return
                         var ok = false
                         runCatching { param.setResult(null); ok = true }
-                        logThrottled("bg|$pkg") { "[Thanox] blocked bg-restrict: $pkg type=$type setResult=$ok" }
+                        BlockGuard.log("bg|$pkg") { "[Thanox] blocked bg-restrict: $pkg type=$type setResult=$ok" }
                         record("block", pkg, type, starterOf(param))
                         return
                     }
@@ -462,10 +482,10 @@ object ProcStartObserver {
                         if (exempt) {
                             record("allow", pkg, type, starterOf(param))
                         } else {
-                            if (tripped(pkg)) return
+                            if (BlockGuard.tripped("auto|$pkg")) return
                             var ok = false
                             runCatching { param.setResult(null); ok = true }
-                            logThrottled("auto|$pkg") { "[Thanox] blocked autostart: $pkg type=$type setResult=$ok" }
+                            BlockGuard.log("auto|$pkg") { "[Thanox] blocked autostart: $pkg type=$type setResult=$ok" }
                             record("block", pkg, type, starterOf(param))
                         }
                     }
@@ -546,9 +566,10 @@ object WakelockBlockHook {
                         XposedBridge.log("[Thanox] wake-check: pkg=$pkg tag=$tag block=$blocked enabled=$enabled")
                     }
                     if (pkg != null && blocked) {
+                        if (BlockGuard.tripped("wakelock|$pkg")) return
                         var ok = false
                         runCatching { param.setResult(null); ok = true }
-                        XposedBridge.log("[Thanox] blocked wakelock: $pkg tag=$tag setResult=$ok")
+                        BlockGuard.log("wakelock|$pkg") { "[Thanox] blocked wakelock: $pkg tag=$tag setResult=$ok" }
                     }
                 } catch (_: Throwable) {
                 }
@@ -888,9 +909,10 @@ object JobBlockHook {
                     val n = dbg.incrementAndGet()
                     if (n <= 60) XposedBridge.log("[Thanox] job-schedule: $pkg")
                     if (block.isNotEmpty() && block.contains(pkg)) {
+                        if (BlockGuard.tripped("job|$pkg")) return
                         var ok = false
                         runCatching { param.setResult(0); ok = true }   // JobScheduler.RESULT_FAILURE
-                        XposedBridge.log("[Thanox] blocked job-schedule: $pkg setResult=$ok")
+                        BlockGuard.log("job|$pkg") { "[Thanox] blocked job-schedule: $pkg setResult=$ok" }
                     }
                 } catch (_: Throwable) {
                 }
@@ -1210,26 +1232,27 @@ object SensorBlockHook {
                     val n = dbg.incrementAndGet()
                     if (n <= 20) XposedBridge.log("[Thanox] sensor call: $pkg method=$name")
                     if (!blocked(cl, pkg)) return
+                    // sensor 只做日志限流（不熔断：正常 App 会高频查传感器，熔断会削弱拦截语义）
                     when {
                         name.startsWith("register") -> {
                             param.setResult(false)
-                            XposedBridge.log("[Thanox] blocked sensor: $pkg method=$name")
+                            BlockGuard.log("sensor|$pkg") { "[Thanox] blocked sensor: $pkg method=$name" }
                         }
                         name == "requestTriggerSensor" -> {
                             param.setResult(false)
-                            XposedBridge.log("[Thanox] blocked sensor: $pkg method=$name")
+                            BlockGuard.log("sensor|$pkg") { "[Thanox] blocked sensor: $pkg method=$name" }
                         }
                         name == "createSensorEventQueue" || name == "createDirectChannel" -> {
                             param.setResult(null)
-                            XposedBridge.log("[Thanox] blocked sensor: $pkg method=$name")
+                            BlockGuard.log("sensor|$pkg") { "[Thanox] blocked sensor: $pkg method=$name" }
                         }
                         name == "getDefaultSensor" -> {
                             param.setResult(null)
-                            XposedBridge.log("[Thanox] blocked sensor: $pkg method=$name")
+                            BlockGuard.log("sensor|$pkg") { "[Thanox] blocked sensor: $pkg method=$name" }
                         }
                         name == "getSensorList" || name == "getFullSensorList" -> {
                             param.setResult(emptyList<Any>())
-                            XposedBridge.log("[Thanox] blocked sensor: $pkg method=$name")
+                            BlockGuard.log("sensor|$pkg") { "[Thanox] blocked sensor: $pkg method=$name" }
                         }
                     }
                 } catch (_: Throwable) {
