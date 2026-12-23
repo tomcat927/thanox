@@ -128,3 +128,19 @@
 - **来源铁证**：模块日志显示 `XposedServer.proc()`/`runOp(op=proc)` 由 `installBinder$cb$1.beforeHookedMethod`（我们的 MAGIC_INT 钩子）调用并返回 `P|` 行；`runningServices` 的 `NoSuchMethodError` 被内部 catch（`proc` 仍成功、服务计数 0，无需修引擎）。跨 uid PSS（HMS 205MB）port 应用无 root/A13 读不到 `smaps_rollup`，只能经根模块取得。
 
 **边界**：`forcestop` 已按同 op 通道接线（`OurActivityManager.forceStopPackage`→`XposedClient.request("forcestop",name)`），本轮未做破坏性强停实测，逐页验证时再取。**P1 进程渲染目标达成**，下一步按页增量接 P2。
+
+### 8.6 P2-a/b/c：首页 dashboard 状态头接真实数据 + 修复启动崩溃与自动连开进程页（2026-12-23，分支 `port/p0`）
+
+**P2-a（`dd40bf1`，CI `51292940251` 绿）**：页面 `NavViewModel2.getStatusHeaderInfo()` 需要 `getRunningAppsCount/getMemoryInfo/getSwapInfo/getTotalCpuPercent`，在 `OurActivityManager` 补齐——内存/交换读 app 侧 `/proc/meminfo`、CPU 用 `/proc/stat` 120ms 采样算占比、运行应用数用 `ActivityManager`；`appInfoOf` 的 `flags` 修正为 Thanox 语义 `FLAGS_USER/FLAGS_SYSTEM`；新增 `P1IThanosBridge.context()`。
+
+**P2-b（`c2a86bb`，CI `51295832483` 绿）**：真机启动即崩，根因 `SettingsViewModel` 因 `powerManager` 返回 null 触发 NPE → `OurIThanos` 补齐全部 17 个子管理器 getter（service/pref/activityStackSupervisor/privacy/appOps/push/notification/profile/backup/window/power/input/pluginLogger/infiniteZ/usageStats/pushDelegate/ops），统一返回缓存的 `Default()` 实例；装 `c2a86bb` 后 `logcat -b crash` 为空。
+
+**P2-c（`ce7c31a`，CI `51299397734` 绿）**：**根因**——P0 占位 `github.tornaco.android.thanos.support.main.NavHeaderContent` 在**组合期直接**调用 `content()`，而 `content` 即 `onHeaderClick()`→`PrebuiltFeatureLauncher.launch(ID_PROCESS_MANAGER)`→`ProcessManageActivityV2`，故首页每次重组都拉起一次进程页（一次冷启动 200ms 内连发 4 次 `START .../ProcessManageActivityV2 from uid 10596`，栈底 NavActivity 上堆 4 个进程页）。**修复**：重写为 Material3 真实状态头卡片（运行应用数/内存 used+进度条/交换/CPU），参数由 `content:@Composable()->Unit` 改为 `onClick:()->Unit`，仅 `Modifier.clickable` 点击触发；两处调用点 `AllNewNavScreen`/`NavScreen` 均为尾随 lambda 无需改。
+
+**真机证据（Redmi `bd6e7d6b` / A13 / `127.0.0.1:15569`，装 `ce7c31a`）**：
+- 冷启动 `NavActivity` 后 `topResumedActivity` 直接是 NavActivity，本包栈**仅 NavActivity、无进程页**。
+- 走完 onboarding（保留数据/隐私协议/风险提示）后首页 dashboard 渲染真实数据：`39 个应用运行中` / 内存 `4.17~4.19 GB / 11.72 GB` / 交换 `0.96 GB / 4.29 GB` / `CPU 1%`，功能网格齐全、标题「Thanox Pro」，`logcat -b crash` 空。
+- 交叉核对：`/proc/*/cmdline` distinct 包名≈48，与 ActivityManager 口径 39 个一致（差异为系统壳进程），数据为真非占位。
+- 点击 header 卡片 → 正确打开 `ProcessManageActivityV2`（`运行中 - 6` 真实进程），证明 `onClick` 接线生效且不再自动触发。
+
+**P2 遗留（下一步）**：`AioAppListActivity`（查看全部应用/应用集/后台运行等共用列表）可正确 `START` 打开、标题「查看全部应用」/应用集「默认」正常，但列表仅有 `Dummy`/`All Features` 占位——**真实应用列表数据源尚未接线**。附带结论：一批「点击无反应」实为屏幕 Asleep 令 `input tap` 失效，`KEYCODE_WAKEUP` 后全部正常，与代码无关。
