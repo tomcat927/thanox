@@ -12,8 +12,11 @@ object AppFeatureManager {
     /** 由 Application 启动时注入，用于跳转订阅页；个人版默认不注入。 */
     var launchSubscribeActivity: ((Context) -> Unit)? = null
 
-    /** 个人版：直接回调“已订阅(true)”，解锁全部功能。 */
-    fun withSubscriptionStatus(context: Context, callback: (Boolean?) -> Unit) {
+    /**
+     * 个人版：直接回调“已订阅(true)”，解锁全部功能。
+     * 参数用 (Boolean) -> Unit：函数型对参数逆变，调用方写 Boolean? 的 lambda 也可传入。
+     */
+    fun withSubscriptionStatus(context: Context, callback: (Boolean) -> Unit) {
         callback(true)
     }
 

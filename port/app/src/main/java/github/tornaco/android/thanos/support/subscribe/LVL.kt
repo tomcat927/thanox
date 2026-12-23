@@ -50,3 +50,13 @@ class LVLCheckActivity : Activity() {
         }
     }
 }
+
+/** 订阅页（prc flavor 使用）：个人版不会被启动，仅保留类以满足编译。 */
+class SubscribeActivity : Activity() {
+    companion object {
+        @JvmStatic
+        fun start(context: Context) {
+            context.startActivity(Intent(context, SubscribeActivity::class.java))
+        }
+    }
+}

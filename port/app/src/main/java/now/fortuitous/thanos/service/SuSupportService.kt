@@ -1,3 +1,11 @@
+/*
+ * (C) Copyright 2022 Thanox
+ * Licensed under the Apache License, Version 2.0.
+ *
+ * P0 移植修改：上游该项使用 com.topjohnwu.superuser.fallback.Shell（来自其私有
+ * libsu fork），公开的 libsu 6.0.0 core 不含 fallback 包。这里改为统一走 libsu
+ * 默认 Shell.cmd()；若配置了 customSuCommand，仅打印告警后回退默认实现。
+ */
 package now.fortuitous.thanos.service
 
 import android.app.Service
@@ -33,29 +41,20 @@ class SuSupportService : Service() {
                     .profileManager
                     .customSuCommand
                 if (!customCommand.isNullOrEmpty()) {
-                    XLog.w("Execute shell with custom command: $customCommand")
-                    val shell = com.topjohnwu.superuser.fallback.Shell.newInstance(customCommand)
-                    val result = shell.newJob().add(*command).exec()
+                    // 公开 libsu 6.0.0 不支持自定义 su 命令的 Shell 实例，回退默认实现。
                     XLog.w(
-                        "Custom SuSupportService, su: %s, exe: %s, result: %s",
-                        customCommand,
-                        command.contentToString(),
-                        result
+                        "Custom su command configured but unsupported in this port, fallback to default: %s",
+                        customCommand
                     )
-                    kotlin.runCatching { shell.waitAndClose() }
-                        .onFailure { XLog.e(it, "Shell close err") }
-                    return result.toSuRes()
-                } else {
-                    XLog.w("Execute shell with default command")
-                    return Shell.cmd(*command)
-                        .exec().apply {
-                            XLog.w("Shell res: out: ${this.out} err: ${this.err}")
-                        }.toSuRes()
                 }
+                XLog.w("Execute shell with default command")
+                return Shell.cmd(*command)
+                    .exec().apply {
+                        XLog.w("Shell res: out: ${this.out} err: ${this.err}")
+                    }.toSuRes()
             }
         }
     }
 }
 
 fun Shell.Result.toSuRes() = SuRes(this.out, this.err, this.code)
-fun com.topjohnwu.superuser.fallback.Shell.Result.toSuRes() = SuRes(this.out, this.err, this.code)
