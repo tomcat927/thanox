@@ -186,6 +186,15 @@ fun RunningAppsScreen(onBack: () -> Unit) {
                         }
                     }
                     item { Spacer(Modifier.height(6.dp)) }
+                    if (filter == ProcFilter.SHORTCUT) {
+                        item {
+                            Text(
+                                "本版未提供「快捷方式代理」功能：官方此项用于为应用创建桌面快捷方式代理 stub，本版无此类 stub，故该分类暂无应用。",
+                                fontSize = 13.sp, color = OxColors.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                            )
+                        }
+                    }
                     item { OxSectionHeader("运行中 - ${run.size}") }
                     items(run, key = { "r-" + it.pkg }) { ProcRow(ctx, it) { detail = it } }
                     item { OxSectionHeader("缓存中 - ${cache.size}") }
