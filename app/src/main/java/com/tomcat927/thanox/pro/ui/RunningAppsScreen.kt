@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tomcat927.thanox.pro.core.AppOps
 import com.tomcat927.thanox.pro.core.ProcApp
+import com.tomcat927.thanox.pro.core.ProcFilter
 import com.tomcat927.thanox.pro.core.ProcManage
 import com.tomcat927.thanox.pro.core.Rules
 import com.tomcat927.thanox.pro.core.Shell
@@ -73,7 +74,7 @@ import kotlinx.coroutines.withContext
 fun RunningAppsScreen(onBack: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    var thirdOnly by remember { mutableStateOf(true) }
+    var filter by remember { mutableStateOf(ProcFilter.THIRD) }
     var running by remember { mutableStateOf<List<ProcApp>>(emptyList()) }
     var cached by remember { mutableStateOf<List<ProcApp>>(emptyList()) }
     var notRunning by remember { mutableStateOf(0) }
@@ -90,7 +91,7 @@ fun RunningAppsScreen(onBack: () -> Unit) {
 
     suspend fun refresh() {
         loading = true
-        val r = withContext(Dispatchers.IO) { ProcManage.load(ctx, thirdOnly) }
+        val r = withContext(Dispatchers.IO) { ProcManage.load(ctx, filter) }
         running = r.first
         cached = r.second
         notRunning = r.third
@@ -101,7 +102,7 @@ fun RunningAppsScreen(onBack: () -> Unit) {
         } else null
     }
 
-    LaunchedEffect(thirdOnly) { refresh() }
+    LaunchedEffect(filter) { refresh() }
 
     detail?.let { a ->
         ProcDetailScreen(a.pkg, a.label, onBack = { detail = null })
@@ -134,8 +135,32 @@ fun RunningAppsScreen(onBack: () -> Unit) {
         }
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            FilterChip("全部", !thirdOnly) { thirdOnly = false }
-            FilterChip("三方", thirdOnly) { thirdOnly = true }
+            var filterMenu by remember { mutableStateOf(false) }
+            Box {
+                Row(
+                    Modifier.clip(RoundedCornerShape(16.dp)).background(OxColors.surfaceContainer)
+                        .clickable { filterMenu = true }
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("▽ ${filter.label}", fontSize = 14.sp, color = OxColors.onSurface)
+                }
+                DropdownMenu(expanded = filterMenu, onDismissRequest = { filterMenu = false }) {
+                    ProcFilter.values().forEach { f ->
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    f.label,
+                                    fontSize = 14.sp,
+                                    fontWeight = if (f == filter) FontWeight.Medium else FontWeight.Normal,
+                                    color = if (f == filter) OxColors.primary else OxColors.onSurface
+                                )
+                            },
+                            onClick = { filter = f; filterMenu = false }
+                        )
+                    }
+                }
+            }
         }
 
         Box(Modifier.fillMaxWidth().weight(1f)) {

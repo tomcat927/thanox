@@ -20,6 +20,34 @@ data class ProcApp(
 )
 
 /**
+ * 进程管理筛选桶（对齐官方 ProcessManage 的应用集下拉，见 `PrebuiltPkgSets.kt`）。
+ * 官方下拉来自 `pkgManager.getAllPackageSets()`：全部/三方/系统/快捷代理/白名单/已冻结（+自定义）。
+ * 我方映射：
+ *  - 白名单  -> `Prefs.allow()`（允许后台、免清理/免冻结的白名单）
+ *  - 已冻结  -> `Prefs.freeze()`（智能冻结冻名单）
+ *  - 快捷代理 -> 快捷方式代理 stub 包（官方 Shortcut Proxy）；我方未实现快捷方式代理 stub，故通常为空
+ */
+enum class ProcFilter(val label: String) {
+    ALL("全部"),
+    THIRD("三方"),
+    SYSTEM("系统"),
+    WHITELIST("白名单"),
+    FROZEN("已冻结"),
+    SHORTCUT("快捷代理");
+
+    /** 该包是否属于本筛选桶。system=true 表示系统应用。 */
+    fun matches(pkg: String, system: Boolean, allow: Set<String>, freeze: Set<String>): Boolean = when (this) {
+        ALL -> true
+        THIRD -> !system
+        SYSTEM -> system
+        WHITELIST -> pkg in allow
+        FROZEN -> pkg in freeze
+        // 官方「快捷代理」= 为应用创建的快捷方式代理 stub（包名含 thanox_shortcut）；本版无此类 stub
+        SHORTCUT -> pkg.contains("thanox_shortcut")
+    }
+}
+
+/**
  * 进程管理数据汇总（复刻官方 ProcessManage）。
  * 数据来源：Xposed 通道获取 AMS `getRunningAppProcesses()` 的应用进程列表（按 pkgList[0] 真实包名分组），
  * 内存/CPU/运行时长按 pid 读 /proc 统计 + 系统 PackageManager 取标签。
@@ -60,7 +88,7 @@ object ProcManage {
      */
     private class XRec(val pid: Int, val uid: Int, val elap: Long, val oom: Int, val pss: Long, val ut: Long, val stt: Long, val pkg: String, val procName: String)
 
-    private fun loadXposed(ctx: Context, thirdOnly: Boolean, xp: String): Triple<List<ProcApp>, List<ProcApp>, Int>? {
+    private fun loadXposed(ctx: Context, filter: ProcFilter, xp: String): Triple<List<ProcApp>, List<ProcApp>, Int>? {
         val labels = HashMap<String, String>()
         try { AppOps.listLaunchable(ctx).forEach { labels[it.pkg] = it.label } } catch (_: Throwable) { }
         // 系统/三方判定：以 ApplicationInfo 的 FLAG_SYSTEM|FLAG_UPDATED_SYSTEM_APP 为准（与 `pm list packages -s` 一致）。
@@ -152,9 +180,12 @@ object ProcManage {
             }
         }
         // 按真实包名（pkgList[0]）分组，一个包可对应多进程
+        // 筛选桶成员集合（白名单=Prefs.allow；已冻结=Prefs.freeze；均在 app 进程内读取，成本低）
+        val allowSet = try { Prefs.allow().toHashSet() } catch (_: Throwable) { HashSet() }
+        val freezeSet = try { Prefs.freeze().toHashSet() } catch (_: Throwable) { HashSet() }
         val agg = LinkedHashMap<String, AggX>()
         for (r in recs) {
-            if (thirdOnly && r.pkg in systemPkgs) continue
+            if (!filter.matches(r.pkg, r.pkg in systemPkgs, allowSet, freezeSet)) continue
             val a = agg.getOrPut(r.pkg) { AggX() }
             a.count += 1
             a.pss += r.pss
@@ -181,20 +212,20 @@ object ProcManage {
         running.sortWith(compareByDescending<ProcApp> { it.cpuPct }.thenByDescending { it.memMb })
         cached.sortByDescending { it.memMb }
         val notRunning = installedPkgs.count { pkg ->
-            pkg !in agg && (!thirdOnly || pkg !in systemPkgs) &&
+            pkg !in agg && filter.matches(pkg, pkg in systemPkgs, allowSet, freezeSet) &&
                 pkg != "android" && pkg != "com.tomcat927.thanox.pro"
         }
         return Triple(running, cached, notRunning)
     }
 
-    /** 返回 (运行中, 缓存中, 未在运行数量)。thirdOnly=false 时包含系统应用。 */
-    fun load(ctx: Context, thirdOnly: Boolean): Triple<List<ProcApp>, List<ProcApp>, Int> {
+    /** 返回 (运行中, 缓存中, 未在运行数量)。filter 决定显示哪个应用集（默认三方）。 */
+    fun load(ctx: Context, filter: ProcFilter): Triple<List<ProcApp>, List<ProcApp>, Int> {
         // 优先走 Xposed 通道（system_server hook 内取 AMS getRunningAppProcesses 的应用进程列表）
         val xp = try { Xposed.request(ctx, "proc") } catch (_: Throwable) { null }
         try { Prefs.putStr("xposed_dbg", if (xp == null) "xp=null" else "xp=" + xp.length + " hasP=" + xp.contains("P|")) } catch (_: Throwable) { }
         if (xp != null && xp.contains("P|")) {
             try {
-                val r = loadXposed(ctx, thirdOnly, xp)
+                val r = loadXposed(ctx, filter, xp)
                 if (r != null) {
                     lastSource = "xposed"
                     return r
