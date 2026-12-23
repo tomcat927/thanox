@@ -63,6 +63,6 @@ jobs:
         with:
           gradle-version: '8.11.1'
 
-      - name: Build :android_framework:base
+      - name: Build :modules:module_common (P0.2 android-library full stack)
         working-directory: port
-        run: gradle :android_framework:base:assemble --no-daemon --stacktrace
+        run: gradle :modules:module_common:assembleRelease --no-daemon --stacktrace

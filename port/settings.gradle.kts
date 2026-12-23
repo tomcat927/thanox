@@ -24,37 +24,31 @@ dependencyResolutionManagement {
     }
 }
 
-// P0.1(当前)：只编译公开的客户端 SDK `:android_framework:base`，验证
-// 工具链(JDK21/AGP8.10/Kotlin2.1.20/Gradle8.11.1) + AIDL 代码生成 + lombok + buildSrc 插件。
-// 后续阶段逐步放开下面被注释的公开模块（P0.2 补 res/module_common，P0.3 补 app UI）。
-// 私有模块（:android_framework:services|db|patchx*、:modules:module_sub|feature_launcher、
-//   :shizuku:*、:third_party:sec_net）不在公开仓，永不 include；其能力由我们的 XposedServer 适配层替代。
-include(":android_framework:base")
-// include(":android_framework:res")
+// 仅包含公开模块。私有子模块（:android_framework:services|db|patchx*、:modules:module_sub|
+//   :modules:module_feature_launcher、:shizuku:*、:third_party:sec_net、:android_framework:tests）
+// 不在公开仓，永不 include；其运行时能力由本项目自研的 XposedServer 适配层替代。
 
-// include(":modules:module_common")
-// include(":modules:module_filepicker")
-// include(":shortcut_stub")
-// include(":annotation_processors:xposed_hook_annotation")
-// include(":annotation_processors:xposed_hook_compiler")
-// include(":third_party:dateformatter")
-// include(":third_party:recyclerview-fastscroll")
-// include(":third_party:search")
-// include(":third_party:apkbuilder")
-// include(":third_party:time-duration-picker")
-// include(":third_party:remix")
-// include(":third_party:compose-color-picker")
-// include(":third_party:reorderable")
-// include(":third_party:libxposed:interface")
-// include(":third_party:libxposed:service")
-// include(":third_party:libxposed:api")
-// include(":android_framework:res")
-// include(":android_framework:patchx-lib")
-// include(":android_framework:hidden-api")
-// include(":android_framework:dex-maker")
-// include(":android_framework:patch-common")
-// include(":android_framework:patch-magisk:module")
-// include(":android_framework:patch-magisk:bridge")
-// include(":android_framework:patch-magisk:bridge-dex-app")
-// include(":android_framework:patch-magisk:patch-framework")
+// ---- 客户端 SDK 与资源 ----
+include(":android_framework:base")   // 纯 JVM 客户端 SDK（ThanosManager + 49 个 AIDL）
+include(":android_framework:res")    // 公共资源（android library）
+
+// ---- 公共 UI 基础模块（P0.2 验证 Android 库全链路）----
+include(":modules:module_common")
+include(":modules:module_filepicker")
+
+// ---- 公共第三方模块 ----
+include(":third_party:dateformatter")
+include(":third_party:recyclerview-fastscroll")
+include(":third_party:search")
+include(":third_party:apkbuilder")
+include(":third_party:time-duration-picker")
+include(":third_party:remix")
+include(":third_party:compose-color-picker")
+include(":third_party:reorderable")
+include(":third_party:libxposed:interface")
+include(":third_party:libxposed:service")
+include(":third_party:libxposed:api")
+
+// ---- 官方 App UI（P0.3 放开）----
 // include(":app")
+// include(":shortcut_stub")
