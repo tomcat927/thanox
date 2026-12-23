@@ -449,7 +449,7 @@ class OurActivityManager(private val b: P1IThanosBridge) : IActivityManager.Defa
     // 引擎 hook 仅从 /data/system/thanox_x/{bg_restrict, autostart_block, applock_block, exempt_pkgs}
     // 读取并强制（HookEntry.readPkgs）。故 bg_restrict / autostart_block 的 per-app 勾选可在此真实写回。
     // 注意：任务清理/冻结/白名单/后台保护名单在核心 app 的 SharedPreferences、由其自身服务执行，
-    // port 无法直接写，需引擎新增 op 或跨进程 prefs（后续）。全局主开关同理暂由文件存在性体现。
+    // port 无法直接写，需引擎新增 op 或跨进程 prefs（后续）。
 
     @Volatile private var bgCache: Pair<Long, Set<String>>? = null
     @Volatile private var startCache: Pair<Long, Set<String>>? = null
@@ -511,6 +511,37 @@ class OurActivityManager(private val b: P1IThanosBridge) : IActivityManager.Defa
         val s = if (c != null && now - c.first < 3000L) c.second
         else readSetFile("autostart_block").also { startCache = now to it }
         return s.contains(name)
+    }
+
+    // ------------- 全局主开关（后台运行限制 / 后台启动） -------------
+    // 引擎 HookEntry 新增全局门控：存在哨兵文件 /data/system/thanox_x/<name>（内容 "1"）即整体停用
+    // 该功能（即便 per-app 名单仍列着该应用也不强制）；哨兵不存在=默认启用（向后兼容）。
+    // 因此全局开关与逐应用名单解耦：关全局=整体放行（官方语义），名单保留、重开即恢复强制。
+    private fun globalOff(name: String): Boolean = try {
+        XposedClient.request("fileread", "/data/system/thanox_x/$name").trim() == "1"
+    } catch (_: Throwable) {
+        false
+    }
+
+    private fun setGlobalOff(name: String, off: Boolean) {
+        val path = "/data/system/thanox_x/$name"
+        try {
+            if (off) XposedClient.request("filewrite", "$path|1")
+            else XposedClient.request("filedel", path)
+        } catch (_: Throwable) {
+        }
+    }
+
+    override fun isBgRestrictEnabled(): Boolean = !globalOff("bg_restrict_off")
+
+    override fun setBgRestrictEnabled(enable: Boolean) {
+        setGlobalOff("bg_restrict_off", !enable)
+    }
+
+    override fun isStartBlockEnabled(): Boolean = !globalOff("autostart_block_off")
+
+    override fun setStartBlockEnabled(enable: Boolean) {
+        setGlobalOff("autostart_block_off", !enable)
     }
 
     // ------------- 首页状态头：运行应用数 / 内存 / Swap / 总 CPU -------------
