@@ -1,0 +1,10 @@
+Thanox UI/壳移植 (port/)
+========================
+
+本目录 `port/` 的源码派生自开源项目 Thanox（https://github.com/Tornaco/Thanox），
+原始作者 Tornaco，遵循 Apache License 2.0（见同目录 `LICENSE`）。
+
+- 仅复制公开部分（app UI / android_framework:base 等 / modules:module_common 等 / third_party / buildSrc）。
+- 私有子模块 Thanox-Internal（:android_framework:services|db|patchx*、:modules:module_sub、
+  :shizuku:*、:third_party:sec_net 等）**未包含**，其运行时能力由本项目自研的 XposedServer 后端适配层替代。
+- 所有原始源文件保留其 Apache-2.0 版权头；本目录在 Apache-2.0 下分发。

@@ -1,0 +1,56 @@
+name: port-base-build
+
+# P0.1：验证官方公开客户端 SDK `:android_framework:base` 能在 CI 编译
+# （JDK21 + AGP8.10 + Kotlin2.1.20 + Gradle8.11.1 + AIDL 生成 + lombok + buildSrc 插件）。
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'port/**'
+    paths:
+      - 'port/**'
+      - '.github/workflows/port-base-build.yml'
+
+jobs:
+  build-base:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install SDK components (platform-35 + build-tools incl. aidl)
+        run: |
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager "platforms;android-35" "build-tools;35.0.0" "build-tools;30.0.3" >/dev/null
+
+      - name: Fetch prebuilt android_sdk jars/aidl from upstream public repo
+        run: |
+          set -e
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/Tornaco/Thanox.git /tmp/th
+          cd /tmp/th
+          git sparse-checkout set android/android_sdk
+          mkdir -p "$GITHUB_WORKSPACE/port/android_sdk"
+          cp -a android/android_sdk/. "$GITHUB_WORKSPACE/port/android_sdk/"
+          echo "--- android_sdk content sample ---"
+          ls "$GITHUB_WORKSPACE/port/android_sdk" | head -30
+          test -f "$GITHUB_WORKSPACE/port/android_sdk/30/android-30.jar" && echo "android-30.jar OK"
+          test -f "$GITHUB_WORKSPACE/port/android_sdk/framework.aidl" && echo "framework.aidl OK"
+          test -f "$GITHUB_WORKSPACE/port/android_sdk/thanos.aidl" && echo "thanos.aidl OK"
+
+      - name: Set up Gradle 8.11.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Build :android_framework:base
+        working-directory: port
+        run: gradle :android_framework:base:assemble --no-daemon --stacktrace

@@ -1,0 +1,7 @@
+out/
+build/
+.gradle/
+*.iml
+local.properties
+android_sdk/
+codex.local.properties
