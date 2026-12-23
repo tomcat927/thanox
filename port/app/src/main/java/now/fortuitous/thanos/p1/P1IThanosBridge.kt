@@ -23,7 +23,6 @@ import android.content.Context
 import android.os.Binder
 import android.os.IBinder
 import android.os.SystemClock
-import android.os.UserHandle
 import github.tornaco.android.thanos.BuildProp
 import github.tornaco.android.thanos.core.IThanos
 import github.tornaco.android.thanos.core.app.IActivityManager
@@ -42,6 +41,9 @@ import github.tornaco.android.thanos.core.pm.PREBUILT_PACKAGE_SET_ID_DISABLED
 import github.tornaco.android.thanos.core.pm.PREBUILT_PACKAGE_SET_ID_SHORTCUT
 import github.tornaco.android.thanos.core.pm.PREBUILT_PACKAGE_SET_ID_SYSTEM
 import github.tornaco.android.thanos.core.pm.PREBUILT_PACKAGE_SET_ID_WHITELISTED
+
+/** 主用户 id（个人版设备单用户；P1 不做多用户区分）。 */
+private const val CURRENT_USER_ID = 0
 
 /**
  * P1 本地 IThanos 适配层：把官方 UI 壳对 `IThanos`/`IActivityManager`/`IPkgManager` 的调用，
@@ -241,7 +243,7 @@ class P1IThanosBridge private constructor(context: Context) : IThanos.Default() 
             info.pkgName = pkgName
             info.appLabel = label
             info.uid = ai.uid
-            info.userId = if (userId >= 0) userId else UserHandle.getUserId(ai.uid)
+            info.userId = if (userId >= 0) userId else ai.uid / 100000
             info.flags = ai.flags
             try {
                 val pi = pm.getPackageInfo(pkgName, 0)
@@ -369,7 +371,7 @@ class OurPkgManager(private val b: P1IThanosBridge) : IPkgManager.Default() {
     }
 
     override fun getAppInfo(pkgName: String?): AppInfo? =
-        if (pkgName == null) null else b.appInfoOf(pkgName, UserHandle.myUserId())
+        if (pkgName == null) null else b.appInfoOf(pkgName, CURRENT_USER_ID)
 
     override fun getAppInfoForUser(pkgName: String?, userId: Int): AppInfo? =
         if (pkgName == null) null else b.appInfoOf(pkgName, userId)
@@ -379,7 +381,7 @@ class OurPkgManager(private val b: P1IThanosBridge) : IPkgManager.Default() {
             flags and AppInfo.FLAGS_USER != 0 && flags and AppInfo.FLAGS_SYSTEM == 0 -> "third"
             else -> "all"
         }
-        return b.pkgNames(kind).mapNotNull { b.appInfoOf(it, UserHandle.myUserId()) }.toMutableList()
+        return b.pkgNames(kind).mapNotNull { b.appInfoOf(it, CURRENT_USER_ID) }.toMutableList()
     }
 
     private fun pkgSet(id: String, label: String, withPackages: Boolean, kind: String): PackageSet {
@@ -392,7 +394,7 @@ class OurPkgManager(private val b: P1IThanosBridge) : IPkgManager.Default() {
             }
             else -> b.pkgNames("all")
         }
-        val pkgs = names.map { Pkg(it, UserHandle.myUserId()) }
+        val pkgs = names.map { Pkg(it, CURRENT_USER_ID) }
         return PackageSet(label, id, 0L, pkgs, names, true, "")
     }
 
