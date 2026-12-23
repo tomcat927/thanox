@@ -74,7 +74,7 @@
 Kotlin + Jetpack Compose（Material3，`compose-bom 2024.09.03`）+ **system_server Xposed 模块**（LSPosed / Vector，核心执行后端，Binder `thanox_xposed`）+ 前台 Service + BroadcastReceiver + SharedPreferences(org.json)；Shizuku API `13.1.5` 仅保留用于后端状态展示；GitHub Actions 构建。
 
 ## 构建
-- 推送 `main` 触发 `.github/workflows/build.yml`，Artifacts 产出两个包：`thanox-debug-apk`（debug）与 `thanox-release-apk`（release，带固定签名）。
+- 推送 `main` 触发 `.github/workflows/build.yml`，Artifacts 产出 `thanox-release-apk`（release，带固定签名）。debug 产物已停用（`assembleDebug` 步骤已从 `build.yml` 移除，统一用 release 包验证/交付）。
 - 打 `v*` tag 或手动 dispatch 触发 `.github/workflows/release.yml`：构建 release APK + `latest.json` 并发布 GitHub Release（`app-release.apk` + `latest.json`）。
 - 本地不构建。
 

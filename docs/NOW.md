@@ -53,7 +53,7 @@ Last updated: 2026-12-23
 ## 关键决策 / 约定
 - 只做真功能；做不到的 UI 标「需 Xposed/不支持」并禁用，不做假开关。
 - **应用锁：不需要（继续）开发/迭代**（用户决定 2026-12-22）。现有 `LockActivity`(PIN/系统锁屏)+Xposed 冷启动拦截+三档重新验证+解锁历史保留可用、不删除，但不再投入开发、不作对齐目标。
-- 不本地构建：push main → GitHub Actions build.yml → artifact `thanox-debug-apk`。
+- 不本地构建：push main → GitHub Actions build.yml → artifact `thanox-release-apk`（固定 release 签名；debug 产物已停用）。
 - **主测试机 OnePlus Ace 3 Pro（`2ef961c6`）可直接操作/安装/取证**；Redmi `bd6e7d6b` 作副。
 - **所有 GitHub 下载走 Clash `127.0.0.1:7897`，禁止直连。**
 - 禁止 git add -A / git add .；多命令写脚本 push /data/local/tmp/x.sh 再 `su -c 'sh x.sh'`。
@@ -69,7 +69,7 @@ Last updated: 2026-12-23
 
 ## 如何验证（实操速查）
 - CI：push main → `gh run list --branch main --limit 1 --json databaseId,headSha` → `gh run watch <id> --exit-status --interval 15` → success + headSha。
-- 取包（先设代理）：`$env:HTTPS_PROXY='http://127.0.0.1:7897'`；`gh run download <id> -n thanox-debug-apk -D C:\Users\admin\AppData\Local\Temp\opencode\thanox-apkNN`；`adb -s 2ef961c6 install -r <dir>\app-debug.apk`；`am start -n com.tomcat927.thanox.pro/.MainActivity`。
+- 取包（先设代理）：`$env:HTTPS_PROXY='http://127.0.0.1:7897'`；`gh run download <id> -n thanox-release-apk -D C:\Users\admin\AppData\Local\Temp\opencode\thanox-apkNN`；`adb -s 2ef961c6 install -r <dir>\app-release.apk`；`am start -n com.tomcat927.thanox.pro/.MainActivity`。
 - 主测试机 OnePlus（`2ef961c6`，Android16，APatch+Vector，`user_rotation=0`/`accelerometer_rotation=0`；日志 `/data/adb/lspd/log/modules_*.log`）。副机 Redmi（`bd6e7d6b`，LSPosed id7445，默认 rotation=1，取证 0/0，结束恢复 1/0）。
 - 名单/状态文件：`/data/system/thanox_x/`；start_block_actions/callers、recent_exclude/task_removed、start_log。
 - 收尾：清测试数据、git status 空、`git ls-remote origin refs/heads/main`==HEAD、按设备恢复旋转。

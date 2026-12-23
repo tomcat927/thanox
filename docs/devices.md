@@ -56,13 +56,13 @@ Last updated: 2026-12-22
 adb devices -l
 adb -s 2ef961c6 shell "getprop ro.product.model; getprop ro.serialno; ro.build.version.release"
 adb -s 2ef961c6 shell "su -c id"
-adb -s 2ef961c6 install -r <app-debug.apk>
+adb -s 2ef961c6 install -r <app-release.apk>
 adb -s 2ef961c6 shell "am start -n com.tomcat927.thanox.pro/.MainActivity"
 adb -s 2ef961c6 shell "su -c 'grep -E \"Thanox|tomcat927\" /data/adb/lspd/log/modules_*.log | tail -20'"
 
 # CI 完成后取包（务必走代理）
 $env:HTTPS_PROXY='http://127.0.0.1:7897'; $env:HTTP_PROXY='http://127.0.0.1:7897'
-gh run download <run-id> -n thanox-debug-apk -D C:\Users\admin\AppData\Local\Temp\opencode\thanox-apk
+gh run download <run-id> -n thanox-release-apk -D C:\Users\admin\AppData\Local\Temp\opencode\thanox-apk
 ```
 
 ## 已知限制/注意

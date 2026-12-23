@@ -42,16 +42,6 @@ jobs:
             echo "::warning::未配置 THANOX_KEYSTORE_B64，release 构建退回 debug 签名"
           fi
 
-      - name: Build debug APK
-        run: gradle :app:assembleDebug --no-daemon --stacktrace
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: thanox-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-
       - name: Build release APK
         env:
           THANOX_KEYSTORE_PASSWORD: ${{ secrets.THANOX_KEYSTORE_PASSWORD }}
