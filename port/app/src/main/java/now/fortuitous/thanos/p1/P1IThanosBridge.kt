@@ -518,7 +518,7 @@ class OurActivityManager(private val b: P1IThanosBridge) : IActivityManager.Defa
     // 该功能（即便 per-app 名单仍列着该应用也不强制）；哨兵不存在=默认启用（向后兼容）。
     // 因此全局开关与逐应用名单解耦：关全局=整体放行（官方语义），名单保留、重开即恢复强制。
     private fun globalOff(name: String): Boolean = try {
-        XposedClient.request("fileread", "/data/system/thanox_x/$name").trim() == "1"
+        XposedClient.request("fileread", "/data/system/thanox_x/$name").orEmpty().trim() == "1"
     } catch (_: Throwable) {
         false
     }
