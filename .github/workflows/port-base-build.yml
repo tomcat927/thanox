@@ -83,11 +83,11 @@ jobs:
       - name: Show produced APKs
         run: |
           set -e
-          find "$GITHUB_WORKSPACE/port/app/build/outputs" -name '*.apk' -print || true
+          find "$GITHUB_WORKSPACE/port/out" -name '*.apk' -print || true
 
       - name: Upload P0 shell APK
         uses: actions/upload-artifact@v4
         with:
           name: thanox-port-p0-apk
-          path: port/app/build/outputs/apk/**/*.apk
+          path: port/out/app/**/*.apk
           if-no-files-found: error
