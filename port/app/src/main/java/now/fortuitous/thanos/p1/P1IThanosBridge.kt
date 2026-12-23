@@ -445,6 +445,74 @@ class OurActivityManager(private val b: P1IThanosBridge) : IActivityManager.Defa
         }
     }
 
+    // ------------- 文件型功能写回（后台运行限制 / 后台启动） -------------
+    // 引擎 hook 仅从 /data/system/thanox_x/{bg_restrict, autostart_block, applock_block, exempt_pkgs}
+    // 读取并强制（HookEntry.readPkgs）。故 bg_restrict / autostart_block 的 per-app 勾选可在此真实写回。
+    // 注意：任务清理/冻结/白名单/后台保护名单在核心 app 的 SharedPreferences、由其自身服务执行，
+    // port 无法直接写，需引擎新增 op 或跨进程 prefs（后续）。全局主开关同理暂由文件存在性体现。
+
+    @Volatile private var bgCache: Pair<Long, Set<String>>? = null
+    @Volatile private var startCache: Pair<Long, Set<String>>? = null
+
+    private fun readSetFile(name: String): Set<String> {
+        val path = "/data/system/thanox_x/$name"
+        val body = try {
+            XposedClient.request("fileread", path)
+        } catch (_: Throwable) {
+            null
+        } ?: return emptySet()
+        return body.lineSequence().map { it.trim() }
+            .filter { it.isNotEmpty() && !it.startsWith("(") }.toSet()
+    }
+
+    private fun setMembership(name: String, pkg: String, present: Boolean) {
+        val path = "/data/system/thanox_x/$name"
+        try {
+            if (present) {
+                XposedClient.request("fileappend", "$path|$pkg")
+            } else {
+                val cur = readSetFile(name)
+                if (cur.contains(pkg)) {
+                    val next = cur.toMutableSet().apply { remove(pkg) }
+                    XposedClient.request("filewrite", "$path|${next.joinToString("\n")}")
+                }
+            }
+        } catch (_: Throwable) {
+        }
+    }
+
+    /** 后台运行限制：true=该应用进 bg_restrict（禁止后台组件启动）。 */
+    override fun setPkgBgRestrictEnabled(pkg: Pkg?, enable: Boolean) {
+        val name = pkg?.pkgName ?: return
+        setMembership("bg_restrict", name, enable)
+        bgCache = null
+    }
+
+    override fun isPkgBgRestricted(pkg: Pkg?): Boolean {
+        val name = pkg?.pkgName ?: return false
+        val now = System.currentTimeMillis()
+        val c = bgCache
+        val s = if (c != null && now - c.first < 3000L) c.second
+        else readSetFile("bg_restrict").also { bgCache = now to it }
+        return s.contains(name)
+    }
+
+    /** 后台启动：true=该应用进 autostart_block（禁止自启/关联启动）。 */
+    override fun setPkgStartBlockEnabled(pkg: Pkg?, enable: Boolean) {
+        val name = pkg?.pkgName ?: return
+        setMembership("autostart_block", name, enable)
+        startCache = null
+    }
+
+    override fun isPkgStartBlocking(pkg: Pkg?): Boolean {
+        val name = pkg?.pkgName ?: return false
+        val now = System.currentTimeMillis()
+        val c = startCache
+        val s = if (c != null && now - c.first < 3000L) c.second
+        else readSetFile("autostart_block").also { startCache = now to it }
+        return s.contains(name)
+    }
+
     // ------------- 首页状态头：运行应用数 / 内存 / Swap / 总 CPU -------------
     // 数据源均为 app 侧可读（/proc/meminfo、/proc/stat、ActivityManager.getMemoryInfo），
     // 无需新增引擎 op；getStatusHeaderInfo 在 Dispatchers.IO 调用，~120ms 采样可接受。
