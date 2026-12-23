@@ -79,3 +79,15 @@ jobs:
       - name: Build :app:assembleRowRelease (P0.3 official UI)
         working-directory: port
         run: gradle :app:assembleRowRelease -PnoMinify=true -PkeyAlias=androiddebugkey -PkeyPassword=android --no-daemon --stacktrace
+
+      - name: Show produced APKs
+        run: |
+          set -e
+          find "$GITHUB_WORKSPACE/port/app/build/outputs" -name '*.apk' -print || true
+
+      - name: Upload P0 shell APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: thanox-port-p0-apk
+          path: port/app/build/outputs/apk/**/*.apk
+          if-no-files-found: error

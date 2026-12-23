@@ -1,6 +1,6 @@
 # 移植官方 Thanox UI/壳（copy 官方 app）可行性评估与方案
 
-> 状态：评估完成（2026-12-23）。结论：**UI/壳可 copy、且可独立编译**；真正要写的是把官方 UI 接到我们后端引擎的「适配层」，不是搬不动。
+> 状态：**P0 移植进行中（2026-12-23）**。⚠️ 下方「第 1 节结论」中「UI 零私有 import、可独立编译」已被实作证伪，见 **第 8 节「P0 实作进展与结论修正」**（官方 UI 依赖私有 `module_sub` 的 `support` 客户端框架层，需在工程内重建）。真正要写的是「support 客户端框架 + 适配层」。
 > 依据：`C:\data\vscode\android\Thanox-upstream`（Tornaco/Thanox，tag v8.4，commit `51e9419`）。
 
 ## 1. 结论（修正早期判断）
@@ -73,3 +73,34 @@
 - `Configs.thanoxAppId` 等 buildSrc 生成的常量会被官方 UI 用作 `BuildProp.THANOS_APP_PKG_NAME`（自身过滤、快捷代理 stub 前缀判断）；改为我们的包名后需核对相关行为（如进程列表自身过滤、应用集判断）。
 - base 依赖 lombok/guava/rxjava/gson/xlog + 自定义 AIDL task，需保证 AGP/Gradle/Kotlin 版本与官方一致（照搬官方 `gradle/libs.versions.toml`、wrapper）。
 - `.Default()` 兜底是否覆盖 UI 对返回值非空/非空的强依赖，需 P1 逐页验证。
+
+## 8. P0 实作进展与结论修正（2026-12-23，分支 `port/p0`）
+
+### 8.1 结论修正（重要）
+早期「官方 UI 对私有模块零 import、可独立编译」**不成立**：只查了 `services/db/shizuku/patchx/module_sub` 的直接 import，漏看了 UI 通过 `import github.tornaco.android.thanos.support.*` 依赖的**私有 `support` 客户端框架层**（位于私有 `:modules:module_sub`，公开仓不含）。`:app` build.gradle 正是 `implementation(project(":modules:module_sub"))`。
+
+`support` 层缺失的具体 API（`app` 中 `import ...support.*` 共 21 个符号 + `tornaco.apps.thanox.*` 3 个）：
+- `Context.withThanos { /* this: ThanoxAppContext */ }`（几乎所有 UI 文件使用；接收者 `ThanoxAppContext` 提供 `activityManager/pkgManager/audioManager/powerManager/activityStackSupervisor/backupAgent` 等）
+- `ThanoxAppContext`（`ContextWrapper` 子类；Activity 用它 `override getApplicationContext()`）
+- `hasFeature/fingerPrint/hasFrameworkInitializeError/patchingSource`（feature 相关）
+- Compose 组件 `FeatureGrid` / `FeatureAccessDialog` / `Modifier.clickableWithRippleBorderless`
+- `AppFeatureManager`（订阅）、`initThanos`、`support.main.*`（顶部统计模型）、`support.subscribe.*`（LVL 订阅）、`tornaco.apps.thanox.*`（MainGraph/ThanosShizuku）
+
+### 8.2 处置（用户确认「重建 support 客户端框架」）
+在工程内新建 `github.tornaco.android.thanos.support` 包，桥接到公开的 `ThanosManager`（`android_framework:base`，其 getter 返回 wrapper 类型 `ActivityManager/PackageManager/...`，方法名与 UI 调用点全部吻合）：
+- `ThanoxAppContext(context: Context) : ContextWrapper(context.applicationContext)`：暴露 11 个 wrapper 管理器 getter + `hasFeature/fingerPrint/hasFrameworkInitializeError/patchingSource`，全部委托 `ThanosManager`。
+- `ContextExt.kt`：**P0.5 修正后的最终契约**——`inline fun <T> Context.withThanos(block: ThanosManager.() -> T): T?`（接收者是 **ThanosManager**；`inline` 使块内可调用挂起函数 `withContext/delay/suspend fun`；仅 `isServiceInstalled` 时执行，否则 null）；另加 Java 友好顶层重载 `fun withThanos(context: Context, block: Consumer<ThanosManager>)`（Java `ContextExtKt.withThanos(ctx, thanos -> {...})`；参数类型 Function1 vs Consumer 不复用，JVM 签名不冲突）。**踩坑**：初版误将接收者写成 `ThanoxAppContext` 且非 inline，导致 8 处编译错误——`isChecked: ThanosManager.(Pkg)->X` 扩展函数参数、`trafficStats.update(uid, this)`（签名 `(Int, ThanosManager)`）、块内挂起调用均要求 receiver=ThanosManager 且 inline。接收者类型由全部调用点反推确定（`ThanoxAppContext` 仅用于 Activity 覆盖 `getApplicationContext()` 返回，非 withThanos 接收者）。
+- `FeatureComponents.kt`：`FeatureGrid` = `LazyVerticalGrid` 封装（`content: LazyGridScope.() -> Unit`，配合调用点 `heightIn(max=1000.dp)` 规避嵌套滚动）；`FeatureAccessDialog` = 空实现（个人版全解锁）；`clickableWithRippleBorderless` = `Modifier.combinedClickable` + `LocalIndication`。
+- `AppFeatureManager`：个人版 `withSubscriptionStatus(ctx){cb(true)}`；签名用 `(Boolean) -> Unit`（可接收 Kotlin 侧 `Boolean?`/`Boolean` lambda 与 Java 侧 `return null` lambda，经函数型参数逆变）。`initThanos(block) = block()`（`this` 仍指 `ThanosApp`，与 `ThanosApp.kt` 用法一致）。
+- `support.main.NavHeaderModels`（`StatusHeaderInfo/CpuUsage/MemUsage/MemType/defaultStatusHeaderInfo/NavHeaderContent` 占位）、`support.subscribe.LVL`（`LVLStateHolder` 恒 `isSubscribed=true`、`LVLStateEffects/ThanosApp` no-op、`LVLCheckActivity/SubscribeActivity` stub）、`tornaco.apps.thanox.Shizuku`（`MainGraph` 空、`ThanosShizuku` no-op、`ThanosShizukuMainActivity`）为占位。
+
+### 8.3 独立小问题
+- `SuSupportService` 上游用 `com.topjohnwu.superuser.fallback.Shell`（来自其**私有 libsu fork**；公开 `libsu 6.0.0` 的 core 只有 `superuser/internal`，无 `fallback`）。已改为纯 libsu 6.0.0 `Shell.cmd()`，自定义 su 命令告警后回退。
+
+### 8.4 里程碑状态
+- P0.1 `:android_framework:base`（纯 JVM）✅ CI `51268470059` 绿
+- P0.2 `:modules:module_common`（compose+hilt+kapt+databinding+aidl）✅ CI `51269290865` 绿
+- P0.3 放开 `:app`，删除 7 行私有 project 依赖 → 暴露 support 缺失（CI `51271237221` 失败，定位根因）
+- P0.4 重建 support 客户端框架（`96cb5cf`）
+- **P0.5 修正 withThanos 契约（接收者 ThanosManager + inline，`341be21`）→ CI `51276747972` 全绿：`:app:assembleRowRelease` 首次完整编译通过，官方 UI 壳 APK 产出（workflow `port-base-build`，artifact `thanox-port-p0-apk`）。🎉 P0「可编译壳」达成。**
+  - 说明：本阶段仅验证「官方 UI 在纯公开源码 + 重建 support 框架下可编译打包」；运行时后端仍未注入 `IThanos`（`ThanosManager.from` 走默认 fallback，`isServiceInstalled=false`），启动会走 `ThanoxShizuku()` 空图分支。P1 才把 `proc/forcestop` 等 ops 接到我们 `XposedServer` 并真机翻页取证。
