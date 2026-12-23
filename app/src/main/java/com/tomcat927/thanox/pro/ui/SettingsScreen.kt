@@ -110,7 +110,7 @@ private fun currentVersionCode(ctx: Context): Int = try {
     0
 }
 
-/** 当前已安装版本的可读版本（yyyy.MM.dd），供更新提示展示，避免裸露 versionCode 数字。 */
+/** 当前已安装版本的可读版本（yyyy.MM.dd HH:mm），供更新提示展示，精确到分钟、同日多版可区分，避免裸露 versionCode 数字。 */
 private fun currentVersionName(ctx: Context): String = try {
     val pi = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
     UpdateManager.prettyVersion(pi.versionName, currentVersionCode(ctx))
@@ -122,7 +122,7 @@ private fun currentVersionName(ctx: Context): String = try {
 private fun appVersionLabel(ctx: Context): String = try {
     val pi = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
     val code = if (android.os.Build.VERSION.SDK_INT >= 28) pi.longVersionCode else pi.versionCode.toLong()
-    "v${pi.versionName} ($code)"
+    "v${UpdateManager.prettyVersion(pi.versionName, currentVersionCode(ctx))} ($code)"
 } catch (_: Throwable) { "v?" }
 
 internal fun copyToClipboard(ctx: Context, text: String) {
