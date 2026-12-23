@@ -95,7 +95,7 @@ class P1IThanosBridge private constructor(context: Context) : IThanos.Default() 
     // 方法再按页覆写对应子管理器。
     private val serviceManager = IServiceManager.Default()
     private val prefManager = IPrefManager.Default()
-    private val activityStackSupervisor = IActivityStackSupervisor.Default()
+    private val activityStackSupervisor = OurActivityStackSupervisor()
     private val privacyManager = IPrivacyManager.Default()
     private val appOpsService = IAppOpsService.Default()
     private val pushManager = IPushManager.Default()
@@ -691,4 +691,86 @@ class OurAudioManager : IAudioManager.Default() {
 /** INetworkManager 适配：返回零流量对象，满足 TrafficStatsState 取值不 NPE。 */
 class OurNetworkManager : INetworkManager.Default() {
     override fun getUidTrafficStats(uid: Int): TrafficStats = TrafficStats(0L, 0L)
+}
+
+/**
+ * IActivityStackSupervisor 适配：仅实现「关联启动/打开其他应用」所需的 4 个方法，
+ * 忠实映射引擎文件（与 HookEntry.OpenAppAskHook 完全一致）：
+ *  - openapp_enabled：全局门控文件（存在即启用；引擎 `if (!enabled) return`）。
+ *  - openapp_modes：每行 `caller|mode`，mode 取 ALLOW=0 / ASK=1 / IGNORE=-1 / ALLOW_LISTED=2
+ *    （与 ActivityStackSupervisor.LaunchOtherAppPkgSetting 常量一致）。
+ * 其它（应用锁/组件替换/规则等）沿用 Default，暂不接线。
+ */
+class OurActivityStackSupervisor : IActivityStackSupervisor.Default() {
+
+    private companion object {
+        const val MODE_ALLOW = 0
+        const val MODE_ASK = 1
+        const val MODE_IGNORE = -1
+        const val MODE_ALLOW_LISTED = 2
+        const val P_ENABLED = "/data/system/thanox_x/openapp_enabled"
+        const val P_MODES = "/data/system/thanox_x/openapp_modes"
+    }
+
+    private fun readText(path: String): String =
+        try {
+            XposedClient.request("fileread", path)
+        } catch (_: Throwable) {
+            null
+        } ?: ""
+
+    @Volatile private var modesCache: Pair<Long, Map<String, Int>>? = null
+
+    private fun modesMap(): Map<String, Int> {
+        val now = System.currentTimeMillis()
+        val c = modesCache
+        if (c != null && now - c.first < 2000L) return c.second
+        val body = readText(P_MODES)
+        val out = HashMap<String, Int>()
+        body.lineSequence().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }
+            .forEach { line ->
+                val p = line.split("|")
+                if (p.size >= 2 && p[0].isNotBlank()) {
+                    p[1].toIntOrNull()?.let { out[p[0]] = it }
+                }
+            }
+        modesCache = now to out
+        return out
+    }
+
+    override fun getLaunchOtherAppSetting(pkg: Pkg?): Int {
+        val name = pkg?.pkgName ?: return MODE_ALLOW
+        return modesMap()[name] ?: MODE_ALLOW
+    }
+
+    override fun setLaunchOtherAppSetting(pkg: Pkg?, setting: Int) {
+        val name = pkg?.pkgName ?: return
+        // 先读后写：保留其它应用的行，替换/追加本应用行。
+        val cur = readText(P_MODES)
+        val kept = cur.lineSequence().map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .filterNot { it.substringBefore("|").trim() == name }
+            .toMutableList()
+        kept.add("$name|$setting")
+        val content = kept.joinToString("\n") + "\n"
+        try {
+            XposedClient.request("filewrite", "$P_MODES|$content")
+        } catch (_: Throwable) {
+        }
+        modesCache = null
+    }
+
+    override fun isLaunchOtherAppBlockerEnabled(): Boolean =
+        readText(P_ENABLED).trim() == "1"
+
+    override fun setLaunchOtherAppBlockerEnabled(enable: Boolean) {
+        try {
+            if (enable) {
+                XposedClient.request("filewrite", "$P_ENABLED|1")
+            } else {
+                XposedClient.request("filedel", P_ENABLED)
+            }
+        } catch (_: Throwable) {
+        }
+    }
 }
