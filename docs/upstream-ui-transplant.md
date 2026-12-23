@@ -105,3 +105,26 @@
 - **P0.5 修正 withThanos 契约（接收者 ThanosManager + inline，`341be21`）→ CI `51276747972` 全绿：`:app:assembleRowRelease` 首次完整编译通过，官方 UI 壳 APK 产出（workflow `port-base-build`，artifact `thanox-port-p0-apk`）。🎉 P0「可编译壳」达成。**
   - **真机验证（2026-12-23，CI `51279990672`）**：设备 SM-F900F（序列号 `9663c229-9e24-051d-a255-f2f1784c7f5c`，Android 13，adb `127.0.0.1:15561`，全新安装）。APK 29.9MB、applicationId `github.tornaco.android.thanos.pro`、versionCode 3418879。`install -r` 成功；`am start`→`NavActivity` 冷启动跳 `OnBoardingActivity`（+591ms，无 FATAL）→ 逐屏「保持更新」→「使用指导」→`ChooserActivity`「你想用哪种激活方式使用 Thanox？」。**壳可装、可起、可真实翻页**（超出仅编译验证）。
   - 说明：本阶段仅验证「官方 UI 在纯公开源码 + 重建 support 框架下可编译打包并可运行」；运行时后端仍未注入 `IThanos`（`ThanosManager.from` 走默认 fallback，`isServiceInstalled=false`），激活选择后无真实数据。P1 才把 `proc/forcestop` 等 ops 接到我们 `XposedServer` 并逐页真机取证。P1 适配层设计：`ThanosManagerNative.setLocalService(IThanos)` 须在首次 `ThanosManager.from` 前注入；各子管理器 `extend IActivityManager.Default()/IPkgManager.Default()…` 只覆写当前页所需方法（AIDL 已生成 `Default`），转发到 `XposedServer` op 协议，按页增量。
+
+### 8.5 P1：注入本地 `IThanos` 适配层 → 官方「进程管理」页真机渲染真实数据（2026-12-23，分支 `port/p0`）
+
+**目标**：让官方 UI 经 `ThanosManager.from()` 拿到一个真实后端，进程管理单页先出真数据；不迁移引擎、不改 `applicationId`、不重启。
+
+**注入原理**：`ThanosManager.isServiceInstalled()` 的判据是「service != sDefaultFallbackService && service.asBinder()!=null && asBinder().isBinderAlive() && whoAreYou() 含 "Thanox"」。故本地适配层只需 `IThanos.Default` 子类 + `asBinder()` 返回一个**活** `Binder`、`whoAreYou()` 含 "Thanox"，即可被视作已安装服务；在 `ThanosApp.onCreate` 于首次 `ThanosManager.from()` 之前 `ThanosManagerNative.setLocalService(...)`。
+
+**数据通道**：复用根模块 `XposedServer` 在 `AMS.onTransact` 上拦截的 `MAGIC_INT(0x54484E58)` binder 事务（`serve()` 解析 payload → `runOp` → reply 写 `"$seq\n"+body`）。该通道**不校验调用方包名**，故 port 壳可直接复用（`XposedClient.request(op,arg)`）。`proc` op 返回 `P|pid|uid|elapsedSec|oomAdj|pssKb|utime|stime|pkg|processName` 与 `S|uid|pid|pkg|process|class|foreground|started|elapsedSec`；`pkgmap(third/all)` 返回包名列表。
+
+**落地文件（新增，仅本任务路径）**：
+- `app/.../p1/XposedClient.kt`：MAGIC_INT transact 客户端。
+- `app/.../p1/P1IThanosBridge.kt`：`IThanos.Default` 子类 + `OurActivityManager/OurPkgManager/OurAudioManager/OurNetworkManager`（均 `extends Xxx.Default`），覆写进程页所需方法；`proc` 快照 TTL≈800ms、`pkgmap` 缓存 TTL≈15s；`AppInfo` 由 app 端 PackageManager 补齐。
+- `ThanosApp.kt`：`onCreate` 在 `initThanos{}` 前 `P1IThanosBridge.install(this)`。
+
+**编译坑**：首轮 `P1IThanosBridge.kt` 4 处 `UserHandle.getUserId/myUserId` 在该 classpath 的 `UserHandle` 上 Unresolved → 改 `uid/100000` 与常量 `CURRENT_USER_ID=0`。`b9d117c` 后 CI `51288420550` 全绿。
+
+**真机证据（Redmi Note 12 Turbo / `bd6e7d6b` / Android13 / adb `127.0.0.1:15569`，LSPosed 活跃、双包在位）**：
+- `install -r -d` 覆盖旧 `8.4-row`；`ProcessManageActivityV2` 到前台，无 FATAL。
+- 截图：`▽三方`、「运行中 - 7」，7 个真实第三方应用（Thanox 294MB/1进程、HMS Core 5进程/205MB、全局复制、讯飞输入法 2进程、Clash Meta 2进程、frp、AutoJs6），各带内存/CPU%/运行时长。
+- 数据为真：`com.tomcat927.thanox.pro` meminfo PSS 288MB≈页面该行 294MB；`elapsed` 走 `uptimeMillis`（排除深睡，设备 `/proc/uptime` 21h46m 含约 8h 深睡 → 进程运行 ~13h20m 正确）；`ps` 计数一致。
+- **来源铁证**：模块日志显示 `XposedServer.proc()`/`runOp(op=proc)` 由 `installBinder$cb$1.beforeHookedMethod`（我们的 MAGIC_INT 钩子）调用并返回 `P|` 行；`runningServices` 的 `NoSuchMethodError` 被内部 catch（`proc` 仍成功、服务计数 0，无需修引擎）。跨 uid PSS（HMS 205MB）port 应用无 root/A13 读不到 `smaps_rollup`，只能经根模块取得。
+
+**边界**：`forcestop` 已按同 op 通道接线（`OurActivityManager.forceStopPackage`→`XposedClient.request("forcestop",name)`），本轮未做破坏性强停实测，逐页验证时再取。**P1 进程渲染目标达成**，下一步按页增量接 P2。
