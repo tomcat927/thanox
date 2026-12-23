@@ -221,6 +221,9 @@ dependencies {
     implementation(project(":modules:module_common"))
     implementation(project(":modules:module_filepicker"))
 
+    // 单 APK 合并（Phase 4）：引擎作为库模块并入，:app 依赖之（4.1 空壳，4.2 迁入代码）。
+    implementation(project(":engine"))
+
     implementation(project(":android_framework:base"))
     implementation(project(":android_framework:res"))
 

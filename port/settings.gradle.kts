@@ -51,4 +51,7 @@ include(":third_party:libxposed:api")
 
 // ---- 官方 App UI（P0.3）----
 include(":app")
+
+// ---- 引擎（单 APK 合并 Phase 4）：原 com.tomcat927.thanox.pro 作为库模块并入 ----
+include(":engine")
 // include(":shortcut_stub")
