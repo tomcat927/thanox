@@ -1187,9 +1187,10 @@ object XposedServer {
             val binder = XposedHelpers.callStaticMethod(smCls, "getService", "activity") ?: return null
             val stubCls = XposedHelpers.findClass("android.app.IActivityManager\$Stub", cl)
             val iact = XposedHelpers.callStaticMethod(stubCls, "asInterface", binder) ?: return null
-            // getRunningServices(int) 的参数是原始 int，XposedHelpers.callMethod 会按 Integer 匹配而失败，
-            // 必须用 findMethodExact 指定 int.class 再用 Method.invoke（反射会自动拆箱）。
-            val m = XposedHelpers.findMethodExact(iact.javaClass, "getRunningServices", Integer.TYPE)
+            // getRunningServices(int) 的参数是原始 int：从 IActivityManager 接口解析方法再 invoke，
+            // 直接对 iact.javaClass（本机为 ActivityManagerService）findMethodExact 会 NoSuchMethodError。
+            val iface = XposedHelpers.findClass("android.app.IActivityManager", cl)
+            val m = XposedHelpers.findMethodExact(iface, "getRunningServices", Integer.TYPE)
             val raw = m.invoke(iact, Int.MAX_VALUE)
             @Suppress("UNCHECKED_CAST")
             val svcs = raw as? List<Any>
