@@ -12,7 +12,7 @@ Last updated: 2026-12-24（Phase 4.4 op/scope 取证收尾）
 逐项复刻官方 Thanox Pro（包名 `com.tomcat927.thanox.pro`），以官方 UI 为唯一界面。官方源码固定参考副本：`C:\data\vscode\android\Thanox-upstream`（Tornaco/Thanox tag v8.4，commit `51e9419`）。
 用户口径：**「继续复刻任务，不要再询问下一步」**。
 主线调试机 OnePlus Ace 3 Pro（PJX110，`2ef961c6`，Android 16，APatch+Vector）；Redmi Note 12 Turbo（`23049RAD8C`，`bd6e7d6b`，A13，LSPosed）为 4.4 单包验证机（adb `127.0.0.1:15569`，经 frp 隧道）。
-当前状态：**Phase 4.4（单 APK 合并）单包全量回归已跑完，4 个 P1 桥缺口已修复（`d9897a4`，CI 验证中）**。回归结论：主流程功能全部可用；修复明细见 `docs/regression-checklist.md`。
+当前状态：**Phase 4.4（单 APK 合并）单包全量回归完成并全部收口**：4 个 P1 桥缺口已修复（`d9897a4`+`cb3ff23`，CI `51623473814` success）且真机复测全部通过（APK `2026.12.24(3671542)`）。回归清单全部 ✅。
 
 ## Phase 4.4 已完成（分支 feat/single-apk，细节见 progress-log 2026-12-24 各条）
 - **4.4 核心 `959e1eb`**：进程内直连去 PrefsProvider（`EnginePrefs` 同进程调引擎 `Prefs`）；appId 覆盖升级迁移；minSdk 26；versionCode=分钟数/versionName=日期；CI `51498517589`。
@@ -25,10 +25,9 @@ Last updated: 2026-12-24（Phase 4.4 op/scope 取证收尾）
 - **现场已还原**：飞书开关关、全局开关开、Clash VPN 已恢复运行、`autostart_block`/`bg_restrict` 与备份一致（仅 perm_log/start_log 运行时日志差异，按 hook 运行时追加接受）；/sdcard 与 /data/local/tmp 本会话临时文件已清理（backup-44 保留）。
 
 ## 下一步（按顺序）
-1. CI run `51621332324`（`d9897a4`）成功后下载 artifact 真机复测 4 个修复项：①应用集新建/改名/加减成员（`appsets_json` 落库）；②通知中心→记录器（不再崩溃、空列表）；③情景模式列表（不再转圈、空列表显示）；④情景模式保存（弹「未实现规则引擎」错误对话框=诚实失败）、总开关写 `scenes_master_enabled`。全部通过后更新 regression-checklist ⚠️→✅/如实标注。
-2. 真机复测通过后评估 `release.yml` 从根引擎 `:app` 切到 port 合并包。
-3. 每步：只 add 本任务路径 → `git diff --cached --check` → commit → push → CI → 真机证据 → 文档。
-4. 真机取证踩坑（2026-12-24）：`input` 无反应先 `screencap` 看是否全黑=屏幕已灭（约 30s 超时），`input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard` 后再操作；偶发横屏时 `input` 坐标按 `cur=2400x1080` 取（勿用竖屏 y 值，滑动起点越界会静默失效）；隧道 `device offline` 先 `adb disconnect/connect 127.0.0.1:15569` 重连；讯飞输入法会吞 `input text`（字符进候选栏不 commit），需临时 `ime set com.android.inputmethod.latin/.LatinIME`，测完还原；`AioAppListActivity` 未 exported 不能 `am start` 直达；对话框「确定」按钮可能被键盘遮挡，先 BACK 收键盘再点。
+1. 评估 `release.yml` 从根引擎 `:app` 切到 port 合并包（回归已全部通过，具备切换条件；切换前与用户确认）。
+2. 每步：只 add 本任务路径 → `git diff --cached --check` → commit → push → CI → 真机证据 → 文档。
+3. 真机取证踩坑（2026-12-24）：`input` 无反应先 `screencap` 看是否全黑=屏幕已灭（约 30s 超时），`input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard` 后再操作；偶发横屏时 `input` 坐标按 `cur=2400x1080` 取（勿用竖屏 y 值，滑动起点越界会静默失效）；隧道 `device offline` 先 `adb disconnect/connect 127.0.0.1:15569` 重连，本机 visitor 进程死了要 `stcp-tunnel.ps1 start` 重启；讯飞输入法会吞 `input text`（字符进候选栏不 commit），需临时 `ime set com.android.inputmethod.latin/.LatinIME`，测完还原；`AioAppListActivity` 未 exported 不能 `am start` 直达；对话框「确定」按钮可能被键盘遮挡，先 BACK 收键盘再点；AppPicker 多选行点击后图标变红勾、确认 FAB 在右下角「完成」。
 
 ## 关键决策 / 约定
 - 只做真功能；做不到的标「需 Xposed/不支持」并禁用，不做假开关；有损映射如实标注。
