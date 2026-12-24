@@ -20,6 +20,7 @@ package now.fortuitous.thanos
 import android.content.Context
 import android.os.Build
 import com.elvishew.xlog.XLog
+import com.tomcat927.thanox.pro.EngineInit
 import dagger.hilt.android.HiltAndroidApp
 import github.tornaco.android.thanos.MultipleModulesApp
 import github.tornaco.android.thanos.core.app.AppGlobals
@@ -51,6 +52,9 @@ class ThanosApp : MultipleModulesApp() {
     override fun onCreate() {
         AppGlobals.setContext(this.applicationContext)
         super.onCreate()
+
+        // 单 APK 合并（Phase 4.2）：原引擎 ThanoxApplication 的初始化并入这里（Prefs.init）。
+        EngineInit.init(this)
 
         // Install error handler.
         // Error handler default print error info.
