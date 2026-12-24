@@ -855,7 +855,7 @@ class AioAppListActivity : BaseAppListFilterActivity() {
                 ),
                 appItemConfig = AppItemConfig(
                     itemType = AppItemConfig.ItemType.OptionSelectable(
-                        options = priv.allFieldsProfiles.map { profile ->
+                        options = priv.allFieldsProfiles.orEmpty().map { profile ->
                             AppItemConfig.ItemType.OptionSelectable.Option(
                                 title = { profile.label },
                                 iconRes = github.tornaco.android.thanos.icon.remix.R.drawable.ic_remix_file_list_2_line,
