@@ -50,16 +50,21 @@ import github.tornaco.android.thanos.core.app.usage.IUsageStatsManager
 import github.tornaco.android.thanos.core.backup.IBackupAgent
 import github.tornaco.android.thanos.core.input.IInputManager
 import github.tornaco.android.thanos.core.n.INotificationManager
+import github.tornaco.android.thanos.core.n.NotificationRecord
 import github.tornaco.android.thanos.core.ops.IOps
 import github.tornaco.android.thanos.core.os.IServiceManager
 import github.tornaco.android.thanos.core.power.IPowerManager
 import github.tornaco.android.thanos.core.pref.IPrefManager
 import github.tornaco.android.thanos.core.profile.IProfileManager
+import github.tornaco.android.thanos.core.profile.IRuleAddCallback
+import github.tornaco.android.thanos.core.profile.IRuleCheckCallback
+import github.tornaco.android.thanos.core.profile.RuleInfo
 import github.tornaco.android.thanos.core.push.IPushManager
 import github.tornaco.android.thanos.core.push.wechat.IPushDelegateManager
 import github.tornaco.android.thanos.core.secure.IPrivacyManager
 import github.tornaco.android.thanos.core.secure.ops.IAppOpsService
 import github.tornaco.android.thanos.core.wm.IWindowManager
+import com.tomcat927.thanox.pro.core.AppSets
 
 /** 主用户 id（个人版设备单用户；P1 不做多用户区分）。 */
 private const val CURRENT_USER_ID = 0
@@ -99,8 +104,8 @@ class P1IThanosBridge private constructor(context: Context) : IThanos.Default() 
     private val privacyManager = IPrivacyManager.Default()
     private val appOpsService = OurAppOpsService()
     private val pushManager = IPushManager.Default()
-    private val notificationManager = INotificationManager.Default()
-    private val profileManager = IProfileManager.Default()
+    private val notificationManager = OurNotificationManager()
+    private val profileManager = OurProfileManager()
     private val backupAgent = IBackupAgent.Default()
     private val windowManager = IWindowManager.Default()
     private val powerManager = IPowerManager.Default()
@@ -666,6 +671,10 @@ class OurPkgManager(private val b: P1IThanosBridge) : IPkgManager.Default() {
         list.add(whitelistSet(PREBUILT_PACKAGE_SET_ID_WHITELISTED, "白名单", withPackages))
         list.add(simpleSet(PREBUILT_PACKAGE_SET_ID_DISABLED, "已停用"))
         list.add(simpleSet(PREBUILT_PACKAGE_SET_ID_SHORTCUT, "快捷代理"))
+        // 自定义应用集：读取引擎 AppSets（appsets_json，v0.12.0 官方导入共用同一存储）
+        for (g in AppSets.load()) {
+            list.add(appSetToPackageSet(g, withPackages))
+        }
         return list
     }
 
@@ -682,8 +691,62 @@ class OurPkgManager(private val b: P1IThanosBridge) : IPkgManager.Default() {
             PREBUILT_PACKAGE_SET_ID_WHITELISTED -> whitelistSet(key, "白名单", true)
             PREBUILT_PACKAGE_SET_ID_DISABLED -> simpleSet(key, "已停用")
             PREBUILT_PACKAGE_SET_ID_SHORTCUT -> simpleSet(key, "快捷代理")
-            else -> simpleSet(key, "自定义")
+            else -> {
+                // 自定义应用集按 label 索引（AppSets 的 id 即 name）
+                AppSets.load().firstOrNull { it.name == key }?.let { appSetToPackageSet(it, true) }
+                    ?: simpleSet(key, "自定义")
+            }
         }
+    }
+
+    // ------------- 自定义应用集 CRUD（引擎 AppSets → appsets_json） -------------
+    // 2026-12-24 回归发现：Default 桩 createPackageSet 返回 null 导致「创建应用集」只弹错误 Toast；
+    // 这里对接引擎 AppSets（与 v0.12.0 官方导入同一存储），使应用集 CRUD 真实落库。
+    // id 语义：沿用引擎 AppSet.name 作为 PackageSet.id（引擎侧无 UUID）。
+
+    private fun appSetToPackageSet(g: AppSet, withPackages: Boolean): PackageSet {
+        val names = if (withPackages) g.pkgs.toList() else emptyList()
+        val pkgs = names.map { Pkg(it, CURRENT_USER_ID) }
+        return PackageSet(g.name, g.name, System.currentTimeMillis(), pkgs, names, false, "")
+    }
+
+    override fun createPackageSet(label: String?): PackageSet? {
+        val name = label?.trim() ?: return null
+        if (!AppSets.create(name)) return null
+        return PackageSet(name, name, System.currentTimeMillis(), ArrayList(), ArrayList(), false, "")
+    }
+
+    override fun removePackageSet(id: String?): Boolean {
+        val name = id ?: return false
+        if (AppSets.load().none { it.name == name }) return false
+        AppSets.remove(name)
+        return true
+    }
+
+    override fun addToPackageSet(pkg: Pkg?, id: String?) {
+        val name = id ?: return
+        val p = pkg?.pkgName ?: return
+        if (AppSets.load().none { it.name == name }) return
+        AppSets.addMember(name, p)
+    }
+
+    override fun removeFromPackageSet(pkg: Pkg?, id: String?) {
+        val name = id ?: return
+        val p = pkg?.pkgName ?: return
+        if (AppSets.load().none { it.name == name }) return
+        AppSets.removeMember(name, p)
+    }
+
+    override fun updatePackageSetLabel(newLabel: String?, id: String?): Boolean {
+        val old = id ?: return false
+        val name = newLabel?.trim() ?: return false
+        val list = AppSets.load()
+        if (list.none { it.name == old }) return false
+        if (list.any { it.name == name }) return false
+        // AppSet.name 为 val：整体重建（保留成员）
+        val rebuilt = list.map { if (it.name == old) com.tomcat927.thanox.pro.core.AppSet(name, it.pkgs) else it }
+        AppSets.save(rebuilt)
+        return true
     }
 
     override fun getAppInfo(pkgName: String?): AppInfo? =
@@ -787,6 +850,83 @@ class OurPkgManager(private val b: P1IThanosBridge) : IPkgManager.Default() {
 class OurAudioManager : IAudioManager.Default() {
     override fun hasAudioFocus(pkg: Pkg?): Boolean = false
 }
+
+/**
+ * INotificationManager 适配（2026-12-24 回归修复）：
+ * Default 桩对 List 返回值给 null，官方记录器页 `withContext { ... }` 的非空断言直接
+ * FATAL NPE（NotificationRecordPagingSource.kt:71）。合并包引擎端没有通知记录 hook，
+ * 这里如实返回空集合：记录器页可打开、显示空列表，不再崩溃。
+ * 通知亮屏等开关类方法沿用 Default（无 hook 消费，开关本身可持久化由 UI 层完成）。
+ */
+class OurNotificationManager : INotificationManager.Default() {
+    override fun getShowingNotificationRecordsForPackage(pkg: Pkg?): MutableList<NotificationRecord> =
+        ArrayList()
+    override fun getAllNotificationRecordsByPage(start: Int, limit: Int): MutableList<NotificationRecord> =
+        ArrayList()
+    override fun getNotificationRecordsForPackage(packageName: String?): MutableList<NotificationRecord> =
+        ArrayList()
+    override fun getAllNotificationRecordsByPageAndKeyword(
+        start: Int, limit: Int, keyword: String?
+    ): MutableList<NotificationRecord> = ArrayList()
+    override fun getAllNotificationRecordsByPageAndKeywordInDateRange(
+        start: Int, limit: Int, startTimeMills: Long, endTimeMills: Long, keyword: String?
+    ): MutableList<NotificationRecord> = ArrayList()
+}
+
+/**
+ * IProfileManager 适配（2026-12-24 回归修复）：
+ *  - `getAllRules`/`getEnabledRules`：Default 桩返回 null 导致情景模式列表 NPE 被吞、永远转圈；
+ *    官方 RuleInfo 规则引擎在合并包未实现，如实返回空数组（列表页显示为空，不再转圈）。
+ *  - `isProfileEnabled`/`setProfileEnabled`：映射引擎 KEY_SCENES_MASTER（CleanupService 场景执行总开关）。
+ *  - `addRule`：合并包无规则引擎，回调 onRuleAddFail 诚实告知（编辑器保存时弹出错误对话框）。
+ *  - `checkRule`：JSON 基础校验（数组可解析即 valid），YAML 不支持时回调 fail。
+ */
+class OurProfileManager : IProfileManager.Default() {
+
+    override fun getAllRules(): Array<RuleInfo> = arrayOf()
+    override fun getEnabledRules(): Array<RuleInfo> = arrayOf()
+
+    override fun isProfileEnabled(): Boolean =
+        com.tomcat927.thanox.pro.core.Prefs.getBool(
+            com.tomcat927.thanox.pro.core.Prefs.KEY_SCENES_MASTER, true
+        )
+
+    override fun setProfileEnabled(enable: Boolean) {
+        com.tomcat927.thanox.pro.core.Prefs.putBool(
+            com.tomcat927.thanox.pro.core.Prefs.KEY_SCENES_MASTER, enable
+        )
+    }
+
+    override fun addRule(
+        author: String?,
+        versionCode: Int,
+        ruleJson: String?,
+        callback: IRuleAddCallback?,
+        format: Int
+    ) {
+        // 合并包无规则引擎（RuleInfo DSL），诚实失败而非静默。
+        callback?.onRuleAddFail(
+            1,
+            "此版本未实现情景规则引擎（profile rule engine），无法保存规则"
+        )
+    }
+
+    override fun checkRule(ruleJson: String?, callback: IRuleCheckCallback?, format: Int) {
+        val json = ruleJson ?: ""
+        if (format == 0) { // RULE_FORMAT_JSON
+            try {
+                org.json.JSONArray(json)
+                val probe = RuleInfo(0, "", "", json, "", 0L, false, format, 1, 1)
+                callback?.onValid(probe)
+            } catch (e: Throwable) {
+                callback?.onInvalid(2, "JSON 语法错误: ${e.message}")
+            }
+        } else {
+            callback?.onInvalid(3, "此版本仅支持 JSON 格式")
+        }
+    }
+}
+
 
 /** INetworkManager 适配：返回零流量对象，满足 TrafficStatsState 取值不 NPE。 */
 class OurNetworkManager : INetworkManager.Default() {
