@@ -190,9 +190,9 @@
 # If you do not use Rx:
 -dontwarn rx.**
 
-# XposedEntry
+# XposedEntry（单 APK 合并后仅走 legacy Xposed API：assets/xposed_init → com.tomcat927.thanox.pro.xposed.HookEntry；
+# 不再保留 META-INF/xposed/java_init.list，否则 LSPosed 会优先当新 API 模块加载一个不存在的旧类）
 -keep class github.tornaco.android.thanos.services.xposed.XposedHookEntry
--keep class github.tornaco.android.thanos.services.xposed.LSPosedHookEntry
 -keep class github.tornaco.android.thanos.core** {*;}
 -keep class github.tornaco.android.thanos.services** {*;}
 -keep class github.tornaco.android.thanos.db** {*;}
