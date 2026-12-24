@@ -12,7 +12,7 @@ Last updated: 2026-12-24（Phase 4.4 op/scope 取证收尾）
 逐项复刻官方 Thanox Pro（包名 `com.tomcat927.thanox.pro`），以官方 UI 为唯一界面。官方源码固定参考副本：`C:\data\vscode\android\Thanox-upstream`（Tornaco/Thanox tag v8.4，commit `51e9419`）。
 用户口径：**「继续复刻任务，不要再询问下一步」**。
 主线调试机 OnePlus Ace 3 Pro（PJX110，`2ef961c6`，Android 16，APatch+Vector）；Redmi Note 12 Turbo（`23049RAD8C`，`bd6e7d6b`，A13，LSPosed）为 4.4 单包验证机（adb `127.0.0.1:15569`，经 frp 隧道）。
-当前状态：**Phase 4.4（单 APK 合并）功能验证基本完成**，分支 `feat/single-apk` HEAD `a972e72`（CI `51538554424` success），工作区干净；剩余文档收尾与全量回归清单更新。
+当前状态：**Phase 4.4（单 APK 合并）功能验证完成，单包全量真机回归进行中**，分支 `feat/single-apk` HEAD `c2c06f2`，工作区干净。回归进度与证据见 `docs/regression-checklist.md`（已完成：安装/装载/scope/首页/进程页/后台启动双向/后台运行双向+哨兵/一键加速+白名单豁免/任务清理直写/隐匿页/受监视双向/应用详情/forestop/通知基线）。
 
 ## Phase 4.4 已完成（分支 feat/single-apk，细节见 progress-log 2026-12-24 各条）
 - **4.4 核心 `959e1eb`**：进程内直连去 PrefsProvider（`EnginePrefs` 同进程调引擎 `Prefs`）；appId 覆盖升级迁移；minSdk 26；versionCode=分钟数/versionName=日期；CI `51498517589`。
@@ -25,10 +25,10 @@ Last updated: 2026-12-24（Phase 4.4 op/scope 取证收尾）
 - **现场已还原**：飞书开关关、全局开关开、Clash VPN 已恢复运行、`autostart_block`/`bg_restrict` 与备份一致（仅 perm_log/start_log 运行时日志差异，按 hook 运行时追加接受）；/sdcard 与 /data/local/tmp 本会话临时文件已清理（backup-44 保留）。
 
 ## 下一步（按顺序）
-1. 四份文档更新落地（本轮编辑后 commit/push）：`NOW.md`（本文件）、`progress-log.md`（追加 4.4 全部提交与证据条目）、`single-apk-merge-plan.md`（状态改"已实施/验证通过"）、`regression-checklist.md`（按单 APK 2026.12.24(3671025) 重立清单）。
-2. 按新 checklist 跑单包全量真机回归（Redmi `bd6e7d6b`）。
-3. 全量回归通过后评估 `release.yml` 从根引擎 `:app` 切到 port 合并包。
-4. 每步：只 add 本任务路径 → `git diff --cached --check` → commit → push → CI → 真机证据 → 文档。
+1. 继续 ⏳ 项回归：应用集新建/编辑、进程管理六桶筛选（已逐桶验证过、需在合并包复证）、设置页全部子页、运行记录、场景。
+2. 全量回归通过后评估 `release.yml` 从根引擎 `:app` 切到 port 合并包。
+3. 每步：只 add 本任务路径 → `git diff --cached --check` → commit → push → CI → 真机证据 → 文档。
+4. 真机取证踩坑（2026-12-24）：`input` 无反应先 `screencap` 看是否全黑=屏幕已灭（约 30s 超时），`input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard` 后再操作；偶发横屏时 `input` 坐标按 `cur=2400x1080` 取（勿用竖屏 y 值，滑动起点越界会静默失效）；隧道 `device offline` 先 `adb disconnect/connect 127.0.0.1:15569` 重连。
 
 ## 关键决策 / 约定
 - 只做真功能；做不到的标「需 Xposed/不支持」并禁用，不做假开关；有损映射如实标注。
