@@ -45,13 +45,13 @@
 | 项 | 期望 | 结果 |
 |---|---|---|
 | 设置页全部子页 | 功能开关/恢复工具/导入导出/关于 | ✅（2026-12-24 真机全子页走查：①「功能开关」24 项渲染+闸门闭环（关「一键加速」→flag 落盘+重启后首页格消失、重开→恢复；开关变化需重启 App 生效，属官方语义）；②尽力省电/应用稳定性维护/全局白名单开关渲染；③恢复工具子页 RecoveryUtilsActivity（恢复应用组件设置+手动说明）✅；④策略（启用自动配置/显示通知/模板设置/配置模板）；⑤数据（备份/恢复）；⑥外观（显示版本信息/显示包名/Dynamic color/Dark mode FOLLOW_SYSTEM）；⑦开发者（显示当前活动/流量详情/新版权限管理/Test New home screen/导出日志）——Test New home screen 开关实测落盘生效；⑧关于（应用信息 `2026.12.24, 3671025, thanox@tornaco:58e5`/群组/开放源代码许可/已订阅/Since 2016）。反馈弹窗（含导出日志按钮）正常 |
-| 运行记录 / 场景 | 列表 + 建场景 | ⚠️（2026-12-24 真机：**「通知中心→记录器」点击即崩溃（复现 2 次）**——`FATAL NullPointerException: withContext(...) must not be null` @ `NotificationRecordPagingSource.kt:71`，进程直接死掉退回桌面。根因：合并包 `P1IThanosBridge` 的 `notificationManager` 是 `INotificationManager.Default()` 桩（:102），AIDL Default 的 `List` 返回值给 null，Kotlin `withContext` 非空断言炸。通知记录功能在合并包未接实现且未做判空，待修复。**「情景模式」**入口首页功能格 [621,508] 可见（情景模式格存在），场景页未及验证；**Test New home screen 开关 ✅**：设置→开发者→开启→`NEW_HOME=true` 落盘→重启生效 `applyNewHome: true`（AllNewNavScreen 启用） |
+| 运行记录 / 场景 | 列表 + 建场景 | ⚠️（2026-12-24 真机：**「通知中心→记录器」点击即崩溃（复现 2 次）**——`FATAL NullPointerException: withContext(...) must not be null` @ `NotificationRecordPagingSource.kt:71`，进程直接死掉退回桌面。根因：合并包 `P1IThanosBridge` 的 `notificationManager` 是 `INotificationManager.Default()` 桩（:102），AIDL Default 的 `List` 返回值给 null，Kotlin `withContext` 非空断言炸。通知记录功能在合并包未接实现且未做判空，待修复。**「情景模式（场景）」页面 ✅ 可用部分**：RuleListActivity 打开正常、总开关双向切换实测（checked=false↔true）、「更多选项」菜单 7 项（指南/选择文件导入/导入示例/查看在线情景/全局变量/引擎/Action Console）、「新建」→选 JSON→进 RuleEditorActivity 代码编辑器（行号+语法高亮+符号键盘+放大缩小粘贴保存）、退出确认弹窗正常；⚠️ **列表加载失败**（永远转圈：`getAllRules()` 返回 null → `Arrays.asList(null)` NPE 被 RxJava 吞掉 `Rxs.ON_ERROR_LOGGING`）；⚠️ **保存无效**（`addRule` 走 Default 桩 no-op，callback 不触发、无 Toast、规则不入库——rules_table 2204 行无变化）。情景模式引擎（profile manager）在合并包未接实现，属 P1 桥缺口。**Test New home screen 开关 ✅**：设置→开发者→开启→`NEW_HOME=true` 落盘→重启生效 `applyNewHome: true`（AllNewNavScreen 启用） |
 | 通知基线 | 无守护通知残留（POST_NOTIFICATIONS granted=false、appops ignore、importance NONE） | ✅（`a972e72` 后复查与基线一致） |
 
 ## 结论（滚动更新）
-- 已完成：安装/身份/装载/scope/首页/进程页/后台启动双向/后台运行双向+哨兵/一键加速+白名单豁免/任务清理直写/隐匿页/受监视双向/应用详情/进程管理六桶/设置全部子页+功能开关闸门闭环/forestop/通知基线。
-- 已发现问题（待修复）：①应用集新建/编辑 `createPackageSet` 返回 null（`OurPkgManager` 未覆写，自定义应用集 CRUD 未接）；②通知中心「记录器」点击即 NPE 崩溃（`INotificationManager.Default()` 桩 List 返回 null，`NotificationRecordPagingSource.kt:71` withContext 非空断言炸）。
-- 待跑：场景（情景模式）页验证。
+- 已完成：安装/身份/装载/scope/首页/进程页/后台启动双向/后台运行双向+哨兵/一键加速+白名单豁免/任务清理直写/隐匿页/受监视双向/应用详情/进程管理六桶/设置全部子页+功能开关闸门闭环/情景模式页 UI 层/forcestop/通知基线。
+- 已发现问题（待修复，均属 P1 桥未覆盖的官方能力缺口）：①应用集新建/编辑 `createPackageSet` 返回 null（`OurPkgManager` 未覆写，自定义应用集 CRUD 未接）；②通知中心「记录器」点击即 NPE 崩溃（`INotificationManager.Default()` 桩 List 返回 null，`NotificationRecordPagingSource.kt:71` withContext 非空断言炸）；③情景模式列表永远转圈（`getAllRules()` 返回 null → `Arrays.asList(null)` NPE 被 RxJava `ON_ERROR_LOGGING` 吞掉）；④情景模式规则保存无效（`addRule` 走 Default no-op，callback 不触发、rules_table 2204 行无变化）。
+- 单包全量回归清单全部条目已跑完（✅/⚠️ 均附真机证据）。
 - 历史缺口（v0.12.0 口径）见附录；根引擎 UI 已被官方 UI 替代，旧清单仅作参考。
 
 ---
