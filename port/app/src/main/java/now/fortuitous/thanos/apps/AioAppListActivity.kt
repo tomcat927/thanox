@@ -825,7 +825,9 @@ class AioAppListActivity : BaseAppListFilterActivity() {
                     }
                 ),
                 batchOperationConfig = BatchOperationConfig(
-                    operations = priv.allFieldsProfiles.map { profile ->
+                    // 单 APK 合并（Phase 4.4）：隐私截获尚未接线，Default 桩的 allFieldsProfiles 返回 null，
+                    // 这里按空列表处理，避免点开「隐匿」页即 NPE；功能本体未实现，仅修崩溃。
+                    operations = priv.allFieldsProfiles.orEmpty().map { profile ->
                         BatchOperationConfig.Operation(
                             title = { profile.label },
                             onClick = { models ->
