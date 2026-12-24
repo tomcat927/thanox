@@ -64,6 +64,7 @@ import github.tornaco.android.thanos.core.push.wechat.IPushDelegateManager
 import github.tornaco.android.thanos.core.secure.IPrivacyManager
 import github.tornaco.android.thanos.core.secure.ops.IAppOpsService
 import github.tornaco.android.thanos.core.wm.IWindowManager
+import com.tomcat927.thanox.pro.core.AppSet
 import com.tomcat927.thanox.pro.core.AppSets
 
 /** 主用户 id（个人版设备单用户；P1 不做多用户区分）。 */
@@ -737,16 +738,15 @@ class OurPkgManager(private val b: P1IThanosBridge) : IPkgManager.Default() {
         AppSets.removeMember(name, p)
     }
 
-    override fun updatePackageSetLabel(newLabel: String?, id: String?): Boolean {
-        val old = id ?: return false
-        val name = newLabel?.trim() ?: return false
+    override fun updatePackageSetLabel(newLabel: String?, id: String?) {
+        val old = id ?: return
+        val name = newLabel?.trim() ?: return
         val list = AppSets.load()
-        if (list.none { it.name == old }) return false
-        if (list.any { it.name == name }) return false
+        if (list.none { it.name == old }) return
+        if (list.any { it.name == name }) return
         // AppSet.name 为 val：整体重建（保留成员）
         val rebuilt = list.map { if (it.name == old) com.tomcat927.thanox.pro.core.AppSet(name, it.pkgs) else it }
         AppSets.save(rebuilt)
-        return true
     }
 
     override fun getAppInfo(pkgName: String?): AppInfo? =
