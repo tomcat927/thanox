@@ -20,10 +20,8 @@ package now.fortuitous.thanos.p1
 /**
  * P1：与 system_server 中已激活的 Thanox Xposed 引擎（XposedServer）通信的极简客户端。
  *
- * 复用根 app（com.tomcat927.thanox.pro）的 binder 魔数通道：对 ServiceManager 的 "activity"
- * binder 发送 `MAGIC_INT` transact，payload = "$seq|$op|$arg"，reply.readString() 返回
- * "$seq\n<body>"（首行 seq 用于匹配，余下为 body）。该通道不校验调用方包名，因此官方 UI 壳
- * 可直接复用已激活模块提供的通道，无需把引擎搬进本工程。
+ * 单 APK 合并（Phase 4.4）后本客户端仍保留：app ↔ system_server 的 Binder 通道必需。
+ * 该通道不校验调用方包名，由 system_server 内 HookEntry 起的 XposedServer 提供。
  *
  * 依赖：进程需已调用 HiddenApiBypass.addHiddenApiExemptions("") 以便反射访问隐藏的
  * ServiceManager.getService（ThanosApp.onCreate 已处理）。

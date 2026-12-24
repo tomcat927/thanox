@@ -544,11 +544,11 @@ class OurActivityManager(private val b: P1IThanosBridge) : IActivityManager.Defa
         setGlobalOff("autostart_block_off", !enable)
     }
 
-    // ------------- prefs 名单（跨进程经引擎 PrefsProvider） -------------
-    // 这些名单存引擎 App 的 SharedPreferences、由 CleanupService 消费，port 无法直接写；
-    // 通过引擎 PrefsProvider（跑在引擎进程）读写。映射：resident ↔ protect；cleanTask ↔
-    // taskClean 名单 + swipe_kill_enabled（划卡清理总开关）。读均带 3s 缓存，避免列表逐应用
-    // 调用 isPkg* 时产生成百上千次 binder 往返。
+    // ------------- prefs 名单（同进程直连引擎 Prefs） -------------
+    // 这些名单存引擎 Prefs（SharedPreferences `thanox_prefs`）、由 CleanupService 消费；
+    // Phase 4.4 去掉 PrefsProvider 后面板同进程直接调用 EnginePrefs → Prefs。映射：
+    // resident ↔ protect；cleanTask ↔ taskClean 名单 + swipe_kill_enabled（划卡清理总开关）。
+    // 读均带 3s 缓存，减少列表逐应用调用 isPkg* 时的反复读取。
     @Volatile private var residentCache: Pair<Long, Set<String>>? = null
     @Volatile private var taskCleanCache: Pair<Long, Set<String>>? = null
 
@@ -694,7 +694,7 @@ class OurPkgManager(private val b: P1IThanosBridge) : IPkgManager.Default() {
 
     // ------------- 白名单（引擎文件 /data/system/thanox_x/exempt_pkgs） -------------
     // 引擎 HookEntry.exemptSet 即从该文件读取：名单内应用免「后台运行限制/清理/强停」等强制。
-    // 核心 app 由 CleanupService 从 Prefs.allow() 落盘到该文件；port 跨包名读同一文件即得真实白名单。
+    // 核心 app 由 CleanupService 从 Prefs.allow() 落盘到该文件；同包内读同一文件即得真实白名单。
     @Volatile private var wlCache: Pair<Long, List<String>>? = null
 
     private fun whitelistPkgs(): List<String> {
@@ -758,9 +758,9 @@ class OurPkgManager(private val b: P1IThanosBridge) : IPkgManager.Default() {
         return PackageSet(label, id, 0L, pkgs, names, true, "")
     }
 
-    // ------------- 智能冻结名单（跨进程经引擎 PrefsProvider → freeze 名单） -------------
+    // ------------- 智能冻结名单（同进程直连引擎 Prefs → freeze 名单） -------------
     // 引擎 freeze 名单由 CleanupService/场景执行「锁屏后整理、划卡冻结、智能冻结」，
-    // 官方 UI 的智能冻结页读写经此映射；读带 3s 缓存，减少 binder 往返。
+    // 官方 UI 的智能冻结页读写经此映射；读带 3s 缓存。
     @Volatile private var freezeCache: Pair<Long, Set<String>>? = null
 
     private fun freezeList(): Set<String> {

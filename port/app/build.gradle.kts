@@ -25,11 +25,24 @@ android {
 
     signingConfigs {
         create("release") {
-            Configs.KeyStorePath.also {
-                storeFile = rootProject.file(it)
-                storePassword = keyStorePassword()
-                keyAlias = keyStoreAlias()
-                keyPassword = keyStorePassword()
+            // 单 APK 合并（Phase 4.4、R9）：与引擎/release.yml 统一使用稳定 release keystore。
+            // CI/发布优先用 env 注入的 THANOX_KEYSTORE*（与根 app/build.gradle.kts 同口径）；
+            // 未配置时回退 buildSrc 的 environment/keys/android.jks + -PkeyAlias/-PkeyPassword。
+            val ksPath = System.getenv("THANOX_KEYSTORE")
+            if (!ksPath.isNullOrBlank()) {
+                storeFile = file(ksPath)
+                storePassword = System.getenv("THANOX_KEYSTORE_PASSWORD") ?: ""
+                keyAlias = System.getenv("THANOX_KEY_ALIAS") ?: ""
+                keyPassword = System.getenv("THANOX_KEY_PASSWORD") ?: ""
+                storeType = System.getenv("THANOX_KEYSTORE_TYPE")?.takeIf { it.isNotBlank() }
+                    ?: if (ksPath.lowercase().endsWith(".p12") || ksPath.lowercase().endsWith(".pfx")) "PKCS12" else "JKS"
+            } else {
+                Configs.KeyStorePath.also {
+                    storeFile = rootProject.file(it)
+                    storePassword = keyStorePassword()
+                    keyAlias = keyStoreAlias()
+                    keyPassword = keyStorePassword()
+                }
             }
         }
     }
@@ -65,7 +78,7 @@ android {
     productFlavors {
         create("row") {
             dimension = "market"
-            versionNameSuffix = "-row"
+            // 合并单 APK 身份统一为引擎的 yyyy.MM.dd，不再追加 -row 后缀。
         }
         create("prc") {
             dimension = "market"

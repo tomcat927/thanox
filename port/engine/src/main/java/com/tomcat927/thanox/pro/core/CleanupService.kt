@@ -454,8 +454,8 @@ class CleanupService : Service() {
     }
 
     private fun buildNotification(text: String): Notification {
-        // 引擎已无自带 UI（退休旧 UI）：点击守护通知打开 port（官方 UI 壳）。
-        val launch = packageManager.getLaunchIntentForPackage("github.tornaco.android.thanos.pro")
+        // 单 APK 合并（Phase 4.4）：守护通知点击打开本应用（官方 UI 主入口）。
+        val launch = packageManager.getLaunchIntentForPackage(packageName)
         val pi = launch?.let {
             PendingIntent.getActivity(
                 this, 0, it,

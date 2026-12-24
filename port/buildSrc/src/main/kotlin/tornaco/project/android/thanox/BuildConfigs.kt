@@ -9,7 +9,8 @@ private val props = Properties()
 
 object Configs {
     const val compileSdkVersion = 35
-    const val minSdkVersion = 24
+    // 单 APK 合并（Phase 4.4、D2）：引擎需要 API 26+，port 由 24 统一到 26。
+    const val minSdkVersion = 26
     const val targetSdkVersion = 35
 
     // We use this value to find some build tools binaries.
@@ -30,6 +31,9 @@ object Configs {
     var thanoxBuildIsDebug: Boolean? = false
     var thanoxBuildIsRow: Boolean? = false
 
+    // 单 APK 合并（Phase 4.4、D1=A）：row 最终 applicationId 保留引擎身份 com.tomcat927.thanox.pro，
+    // 承接现网数据 / LSPosed 模块身份 / /data/system/thanox_x 路径，可直接覆盖升级现引擎。
+    const val mergedAppId = "com.tomcat927.thanox.pro"
     val thanoxAppIdPrefix: String get() = "github.tornaco.android.thanos"
     val thanoxBuildFP: String get() = "thanox@tornaco:${UUID.randomUUID().toString()}"
     val thanoxShortcutAppIdPrefix: String get() = "github.tornaco.android.thanos.shortcut"
@@ -116,7 +120,7 @@ class ThanoxProjectBuildPlugin : Plugin<Project> {
         val isRow = Configs.thanoxBuildFlavor == "row"
         Configs.thanoxBuildIsRow = isRow
         Configs.thanoxAppId =
-            if (isRow) "${Configs.thanoxAppIdPrefix}.pro" else Configs.thanoxAppIdPrefix
+            if (isRow) Configs.mergedAppId else Configs.thanoxAppIdPrefix
 
         log("thanoxBuildHostName: ${Configs.thanoxBuildHostName}")
         log("thanoxBuildFlavor: ${Configs.thanoxBuildFlavor}")

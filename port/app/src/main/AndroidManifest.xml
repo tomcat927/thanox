@@ -12,11 +12,6 @@
         android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission" />
 
-    <!-- 允许访问引擎（com.tomcat927.thanox.pro）的跨进程配置 Provider -->
-    <queries>
-        <provider android:authorities="${applicationId}.prefs" />
-    </queries>
-
     <application
         android:name="now.fortuitous.thanos.ThanosApp"
         android:allowBackup="false"

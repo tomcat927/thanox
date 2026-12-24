@@ -63,21 +63,36 @@ jobs:
         with:
           gradle-version: '8.11.1'
 
-      # release flavor 需要 environment/keys/android.jks（上游仓库未含，只有加密件）。
-      # CI 里生成一个临时 debug keystore 并通过 -PkeyAlias/-PkeyPassword 覆盖签名口令。
-      - name: Generate throwaway signing keystore for CI
+      # 单 APK 合并（Phase 4.4、R9）：与根 build.yml / release.yml 同口径，优先用稳定 release keystore
+      # （secrets.THANOX_KEYSTORE_B64，产物签名与现网 com.tomcat927.thanox.pro 一致、可覆盖升级）；
+      # 未配置 secret 时退回临时 debug keystore（-PkeyAlias/-PkeyPassword 仅在回退路径生效）。
+      - name: Materialize keystore (stable signing if secret configured)
+        env:
+          KS_B64: ${{ secrets.THANOX_KEYSTORE_B64 }}
         run: |
           set -e
           mkdir -p "$GITHUB_WORKSPACE/port/environment/keys"
-          keytool -genkeypair -v \
-            -keystore "$GITHUB_WORKSPACE/port/environment/keys/android.jks" \
-            -storepass android -keypass android \
-            -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
-            -dname "CN=Android Debug,O=Android,C=US"
-          test -f "$GITHUB_WORKSPACE/port/environment/keys/android.jks" && echo "keystore OK"
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/thanox.p12"
+            echo "THANOX_KEYSTORE=$RUNNER_TEMP/thanox.p12" >> "$GITHUB_ENV"
+            echo "THANOX_KEYSTORE_TYPE=PKCS12" >> "$GITHUB_ENV"
+            echo "keystore materialized (stable signing)"
+          else
+            echo "::warning::未配置 THANOX_KEYSTORE_B64，回退临时 debug 签名（无法覆盖升级现网引擎）"
+            keytool -genkeypair -v \
+              -keystore "$GITHUB_WORKSPACE/port/environment/keys/android.jks" \
+              -storepass android -keypass android \
+              -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+            test -f "$GITHUB_WORKSPACE/port/environment/keys/android.jks" && echo "throwaway keystore OK"
+          fi
 
-      - name: Build :app:assembleRowRelease (P0.3 official UI)
+      - name: Build :app:assembleRowRelease (single APK)
         working-directory: port
+        env:
+          THANOX_KEYSTORE_PASSWORD: ${{ secrets.THANOX_KEYSTORE_PASSWORD }}
+          THANOX_KEY_ALIAS: ${{ secrets.THANOX_KEY_ALIAS }}
+          THANOX_KEY_PASSWORD: ${{ secrets.THANOX_KEY_PASSWORD }}
         run: gradle :app:assembleRowRelease -PnoMinify=true -PkeyAlias=androiddebugkey -PkeyPassword=android --no-daemon --stacktrace
 
       - name: Show produced APKs

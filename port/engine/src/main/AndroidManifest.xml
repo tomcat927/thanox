@@ -72,10 +72,6 @@
             android:multiprocess="false"
             android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
 
-        <!-- 跨进程配置桥：供官方 UI 壳读写引擎 prefs 名单/开关（4.4 改同进程直连后移除） -->
-        <provider
-            android:name="com.tomcat927.thanox.pro.core.PrefsProvider"
-            android:authorities="${applicationId}.prefs"
-            android:exported="true" />
+        <!-- 跨进程配置桥 PrefsProvider 已在 Phase 4.4 移除：单 APK 同进程直连 Prefs -->
     </application>
 </manifest>

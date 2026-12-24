@@ -130,8 +130,8 @@ object UpdateDownloadManager {
                     NotificationChannel(NOTIF_CHANNEL, "更新通知", NotificationManager.IMPORTANCE_DEFAULT)
                 )
             }
-            // 引擎已无自带 UI（退休旧 UI）：通知点击打开 port（官方 UI 壳）。
-            val launch = ctx.packageManager.getLaunchIntentForPackage("github.tornaco.android.thanos.pro")
+            // 单 APK 合并（Phase 4.4）：更新就绪通知点击打开本应用（官方 UI 主入口）。
+            val launch = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)
             val n = android.app.Notification.Builder(ctx, NOTIF_CHANNEL)
                 .setSmallIcon(android.R.drawable.stat_sys_download_done)
                 .setContentTitle("Thanox 更新就绪")

@@ -335,11 +335,9 @@ object NotifWakeHook {
  */
 object ProcStartObserver {
     /**
-     * 引擎自身包名：永不参与任何进程启动拦截。
-     * 原因：port 壳经 ContentProvider 跨进程读写引擎 prefs（core/PrefsProvider），引擎进程在未存活时
-     * 需按 "content provider" 来源被系统**冷启动**。若无条件走 bg-restrict/autostart 拦截，会把
-     * 自己的 Provider 拉起判定为后台启动而拦掉（logcat: "Unable to launch app ... provider ... process is bad"），
-     * 导致跨进程 prefs 桥整体失效；且引擎自拦截也会危及引擎自身运行。
+     * 引擎/合并包自身包名：永不参与任何进程启动拦截。
+     * 说明：单 APK 合并 Phase 4.4 已移除跨进程 PrefsProvider（官方 UI 与引擎同进程直连 Prefs），
+     * 但自豁免仍保留——避免引擎服务/Provider/组件自身被后台启动规则拦截，也避免 UI 与 hook 自相残杀。
      */
     private const val SELF_PKG = "com.tomcat927.thanox.pro"
     private val seen = java.util.concurrent.atomic.AtomicInteger(0)
