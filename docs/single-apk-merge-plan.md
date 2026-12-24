@@ -1,7 +1,8 @@
-# 单 APK 合并方案（引擎 + 官方 UI 壳 → 一个 App）— 评审稿
+# 单 APK 合并方案（引擎 + 官方 UI 壳 → 一个 App）
 
-> 状态：**方案评审稿（未实施）**。日期 2026-12-24，分支 `port/p0`。
-> 目的：把当前「两个包」收敛成「一个包 = 官方 UI + 引擎后端」，先评审、后动手，不在一夜之间改架构。
+> 状态：**已实施并验证通过（Phase 4.1~4.4）**。实施分支 `feat/single-apk`（HEAD `a972e72`），方案定稿 2026-12-24。
+> 目的：把当前「两个包」收敛成「一个包 = 官方 UI + 引擎后端」。D1=A（保留 `com.tomcat927.thanox.pro`）、D2=minSdk 26、D3=port 工具链、D4=scope 已补全并真机验证。
+> 实施与证据详情见 `docs/progress-log.md` 2026-12-24 各条；当前状态指针见 `docs/NOW.md`。
 
 ---
 
@@ -18,7 +19,27 @@
 
 目标：合并成**单个 APK**（同时是官方 UI + 真 LSPosed 模块），单签名、单包、去掉跨进程桥与「引擎自拦截」这类副作用。
 
-用户决定（2026-12-24）：**现在就规划合并**（先出方案/风险清单评审，不立即动手）。
+用户决定（2026-12-24）：先出方案/风险清单评审，再开 `feat/single-apk` 分支实施（已按此执行完毕）。
+
+---
+
+## 0.5 实施结果（2026-12-24，feat/single-apk）
+
+| Phase | 提交 | CI | 结果 |
+|---|---|---|---|
+| 4.1 工具链+空 `:engine` | `67f4e9c` | `51489128616` success | ✅ |
+| 4.2 引擎 42 文件迁入 | 同上 | 同上 | ✅ |
+| 4.3 manifest/资源/xposed 接入 | `7484df7` | `51491881273` success + 真机冒烟 | ✅ |
+| 4.4 直连去 Provider + 身份迁移 | `959e1eb` | `51498517589` success + 真机验证 | ✅ |
+| legacy 入口修复 | `406c865`+`c281527` | `51525541444` success | ✅ |
+| `proc` op 修复 | `154795a` | `51532228122` success | ✅ |
+| 隐匿页 NPE 修复 | `8aa63dc`+`a972e72` | `51538554424` success | ✅ |
+
+- **覆盖升级验证通过**：合并包以 `com.tomcat927.thanox.pro` 覆盖现引擎（`install -r`，签名一致），LSPosed mid=8011 身份与 `/data/system/thanox_x` 名单零迁移。
+- **LSPosed 1.9.2 走 legacy**（`assets/xposed_init` + 无 `META-INF/xposed/*`）：重启装载链完整（`Loading legacy module` → `hook loaded in android` → `XposedServer installed`）。
+- **scope 四项全装载**（2026-12-24 整机重启后）：`system`/`com.android.providers.settings`（system_server 内）/`com.android.phone`/自身；telephony 隐私伪装实际拦截 GMS `getImeiForSlot`。
+- **XposedClient 7 种 op 全部真机取证**：`proc/pkgmap/fileread/filewrite/fileappend/filedel/forcestop`（详见 progress-log「op 全量取证收口」条）。
+- **待办**：按 `docs/regression-checklist.md` 跑单包全量回归；通过后评估 `release.yml` 切换到 port 合并包。
 
 ---
 
@@ -165,4 +186,4 @@ port/
 
 ## 9. 一句话结论
 
-合并**可行、可控**，推荐：**以 `port/` 为唯一构建根，引擎作为 `:engine` 库并入 `:app`；applicationId 首选保留 `com.tomcat927.thanox.pro`（数据与模块身份零迁移）；工具链收敛到 port 的 AGP8.10/Kotlin2.1/Java21；分 4.1~4.4 四步走、每步 CI+真机**。请先就 §4 的 D1~D4 拍板，再开 `feat/single-apk` 分支实施。
+合并**已按本方案完成**：以 `port/` 为唯一构建根，引擎作为 `:engine` 库并入 `:app`；applicationId 保留 `com.tomcat927.thanox.pro`（D1=A，数据与模块身份零迁移）；工具链收敛到 port 的 AGP8.10/Kotlin2.1/Java21；4.1~4.4 全部 CI 绿 + 真机验证通过。剩余：单包全量回归 → 评估 `release.yml` 切换。
