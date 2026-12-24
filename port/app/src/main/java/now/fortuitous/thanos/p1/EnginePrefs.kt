@@ -14,11 +14,11 @@ import android.os.Bundle
  */
 object EnginePrefs {
 
-    private const val AUTHORITY = "com.tomcat927.thanox.pro.prefs"
-    private const val URI_STR = "content://$AUTHORITY/prefs"
+    private const val AUTHORITY_SUFFIX = ".prefs"
+    private fun uri(ctx: Context) = "content://${ctx.packageName}$AUTHORITY_SUFFIX/prefs"
 
     private fun call(ctx: Context, method: String, arg: String?): Bundle? = try {
-        ctx.contentResolver.call(Uri.parse(URI_STR), method, arg, null)
+        ctx.contentResolver.call(Uri.parse(uri(ctx)), method, arg, null)
     } catch (_: Throwable) {
         null
     }

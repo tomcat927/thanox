@@ -1,7 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string-array name="scope">
-        <item>android</item>
+        <!-- LSPosed 实测：system_server 的作用域名是 system（写 android 模块不加载）；其余为引擎 hook 的进程 -->
+        <item>system</item>
+        <item>com.android.phone</item>
+        <item>com.android.providers.settings</item>
+        <item>com.tomcat927.thanox.pro</item>
     </string-array>
 
     <string-array name="process_manage_categories">

@@ -23,6 +23,7 @@ dependencies {
     // 引擎 core/xposed 代码依赖（对齐根工程 app/build.gradle.kts 的版本）。
     implementation(libs.kotlinx.coroutines.android)
     implementation("dev.rikka.shizuku:api:13.1.5")
+    implementation("dev.rikka.shizuku:provider:13.1.5")
 
     // LockActivity 使用 Compose。
     implementation(libs.core.ktx)

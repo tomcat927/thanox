@@ -14,7 +14,7 @@
 
     <!-- 允许访问引擎（com.tomcat927.thanox.pro）的跨进程配置 Provider -->
     <queries>
-        <provider android:authorities="com.tomcat927.thanox.pro.prefs" />
+        <provider android:authorities="${applicationId}.prefs" />
     </queries>
 
     <application
@@ -355,14 +355,14 @@
             android:value="I am thanos!" />
         <meta-data
             android:name="xposedminversion"
-            android:value="53" />
+            android:value="82" />
         <meta-data
             android:name="xposedscope"
             android:resource="@array/scope" />
 
         <provider
             android:name="androidx.core.content.FileProvider"
-            android:authorities="${applicationId}.provider"
+            android:authorities="${applicationId}.provider;${applicationId}.fileprovider"
             android:exported="false"
             android:grantUriPermissions="true">
             <meta-data
