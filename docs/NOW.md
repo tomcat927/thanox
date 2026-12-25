@@ -43,7 +43,8 @@ Last updated: 2026-12-25（release minify 入口修复 + 设置页开关接线 +
 ## 下一步（按顺序）
 1. ~~合并回 main~~ 已完成（`f1217b4`，CI success）。可选后续：①清理根 `:app` 旧壳（保留与否待定——它仍可编译，作为回滚参考成本低）；②`build.yml` 是否需要触发条件/产物调整（当前每次 push main 都构建根 :app）。
 2. 每步：只 add 本任务路径 → `git diff --cached --check` → commit → push → CI → 真机证据 → 文档。
-3. 真机取证踩坑（2026-12-24）：`input` 无反应先 `screencap` 看是否全黑=屏幕已灭（约 30s 超时），`input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard` 后再操作；偶发横屏时 `input` 坐标按 `cur=2400x1080` 取（勿用竖屏 y 值，滑动起点越界会静默失效）；隧道 `device offline` 先 `adb disconnect/connect 127.0.0.1:15569` 重连，本机 visitor 进程死了要 `stcp-tunnel.ps1 start` 重启；讯飞输入法会吞 `input text`（字符进候选栏不 commit），需临时 `ime set com.android.inputmethod.latin/.LatinIME`，测完还原；`AioAppListActivity` 未 exported 不能 `am start` 直达；对话框「确定」按钮可能被键盘遮挡，先 BACK 收键盘再点；AppPicker 多选行点击后图标变红勾、确认 FAB 在右下角「完成」。
+3. **规则导入（待做）**：官方 `rules/db/rule.db` 情景 DSL 尚未实现，`OfficialImport.kt` 会忽略该文件；`RuleRecord` 24 条/已启用 8 条的 schema、样例与约束见 `docs/rule-import.md`。
+4. 真机取证踩坑（2026-12-24）：`input` 无反应先 `screencap` 看是否全黑=屏幕已灭（约 30s 超时），`input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard` 后再操作；偶发横屏时 `input` 坐标按 `cur=2400x1080` 取（勿用竖屏 y 值，滑动起点越界会静默失效）；隧道 `device offline` 先 `adb disconnect/connect 127.0.0.1:15569` 重连，本机 visitor 进程死了要 `stcp-tunnel.ps1 start` 重启；讯飞输入法会吞 `input text`（字符进候选栏不 commit），需临时 `ime set com.android.inputmethod.latin/.LatinIME`，测完还原；`AioAppListActivity` 未 exported 不能 `am start` 直达；对话框「确定」按钮可能被键盘遮挡，先 BACK 收键盘再点；AppPicker 多选行点击后图标变红勾、确认 FAB 在右下角「完成」。
 
 ## 关键决策 / 约定
 - 只做真功能；做不到的标「需 Xposed/不支持」并禁用，不做假开关；有损映射如实标注。
