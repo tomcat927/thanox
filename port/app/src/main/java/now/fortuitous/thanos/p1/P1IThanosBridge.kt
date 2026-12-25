@@ -66,6 +66,7 @@ import github.tornaco.android.thanos.core.secure.ops.IAppOpsService
 import github.tornaco.android.thanos.core.wm.IWindowManager
 import com.tomcat927.thanox.pro.core.AppSet
 import com.tomcat927.thanox.pro.core.AppSets
+import com.tomcat927.thanox.pro.core.Prefs
 
 /** 主用户 id（个人版设备单用户；P1 不做多用户区分）。 */
 private const val CURRENT_USER_ID = 0
@@ -663,6 +664,18 @@ class OurActivityManager(private val b: P1IThanosBridge) : IActivityManager.Defa
 
 /** IPkgManager 适配：应用集下拉 + 应用信息。 */
 class OurPkgManager(private val b: P1IThanosBridge) : IPkgManager.Default() {
+
+    // ------------- 全局白名单开关（危险设置项，默认开） -------------
+    // 2026-12-25 真机（OnePlus Ace 3 Pro）发现：设置页「全局白名单」实际是开的
+    // （thanox_prefs.global_whitelist_enabled=true，AppOps.canDisable 据此默认保护系统应用），
+    // 但设置页读的是这条 AIDL 通道，后端未接线 → Default 桩恒返回 false，页面显示「关闭」，
+    // 且开关点了无效（setter 也是空桩）。这里直接读写同进程引擎 Prefs，与判定同源。
+    override fun isProtectedWhitelistEnabled(): Boolean =
+        EnginePrefs.getBool(b.context(), Prefs.KEY_GLOBAL_WHITELIST, true)
+
+    override fun setProtectedWhitelistEnabled(enable: Boolean) {
+        EnginePrefs.putBool(b.context(), Prefs.KEY_GLOBAL_WHITELIST, enable)
+    }
 
     override fun getAllPackageSets(withPackages: Boolean): MutableList<PackageSet> {
         val list = ArrayList<PackageSet>()
