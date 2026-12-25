@@ -192,6 +192,12 @@
 
 # XposedEntry（单 APK 合并后仅走 legacy Xposed API：assets/xposed_init → com.tomcat927.thanox.pro.xposed.HookEntry；
 # 不再保留 META-INF/xposed/java_init.list，否则 LSPosed 会优先当新 API 模块加载一个不存在的旧类）
+# 2026-12-25 真机踩坑：release minify 构建把引擎 HookEntry 混淆掉，OnePlus 装载报
+#   ClassNotFoundException: com.tomcat927.thanox.pro.xposed.HookEntry
+#   （此前 port-base-build 一直 -PnoMinify 未暴露）。引擎全部 xposed 入口/被反射引用的类必须 keep。
+-keep class com.tomcat927.thanox.pro.xposed.** {*;}
+-keep class com.tomcat927.thanox.pro.core.** {*;}
+-keep class com.tomcat927.thanox.pro.LockActivity {*;}
 -keep class github.tornaco.android.thanos.services.xposed.XposedHookEntry
 -keep class github.tornaco.android.thanos.core** {*;}
 -keep class github.tornaco.android.thanos.services** {*;}
