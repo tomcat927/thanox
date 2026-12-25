@@ -1,7 +1,12 @@
 name: release
 
-# 打 tag（v*）或手动触发时：构建 release APK + 生成 latest.json（version_code 与 APK 一致）+ 发布 GitHub Release。
-# 日常 push 到 main 只走 build.yml 产出 artifact，不刷 Release。
+# 打 tag（v*）或手动触发时：构建合并包 release APK（port 单 APK，官方 UI + 引擎一体）
+# + 生成 latest.json（version_code 与 APK 一致）+ 发布 GitHub Release。
+# 日常 push 到 main 只走 build.yml 出 artifact，不刷新 Release。
+#
+# 2026-12-25：从根引擎 :app 切换到 port 合并包（feat/single-apk 全量回归通过后）。
+# 构建环境对齐 port-base-build.yml：JDK 21 + Gradle 8.11.1 + android-35 + build-tools 30.0.3（aidl）
+# + 上游预编译 android_sdk（framework.aidl/thanos.aidl/android-30.jar）。
 on:
   push:
     tags:
@@ -9,7 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       version_name:
-        description: 'versionName（如 2026.12.21）。留空则用 tag 去掉 v 或 UTC 日期'
+        description: 'versionName，如 2026.12.21；留空则用 tag 去 v 或 UTC 日期'
         required: false
         default: ''
 
@@ -25,16 +30,42 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Set up JDK 17
+      - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: '21'
 
-      - name: Set up Gradle
+      - name: Install Android SDK components (use runner-preinstalled SDK)
+        run: |
+          set -e
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "SDK=$SDK"
+          export ANDROID_HOME="$SDK"
+          export ANDROID_SDK_ROOT="$SDK"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          SDKMANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          yes | "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" "build-tools;30.0.3" "platform-tools" >/dev/null
+          test -x "$SDK/build-tools/30.0.3/aidl" && echo "aidl(30.0.3) OK"
+          test -f "$SDK/platforms/android-35/android.jar" && echo "android-35 platform OK"
+
+      - name: Fetch prebuilt android_sdk jars/aidl from upstream public repo
+        run: |
+          set -e
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/Tornaco/Thanox.git /tmp/th
+          cd /tmp/th
+          git sparse-checkout set android/android_sdk
+          mkdir -p "$GITHUB_WORKSPACE/port/android_sdk"
+          cp -a android/android_sdk/. "$GITHUB_WORKSPACE/port/android_sdk/"
+          test -f "$GITHUB_WORKSPACE/port/android_sdk/framework.aidl" && echo "framework.aidl OK"
+          test -f "$GITHUB_WORKSPACE/port/android_sdk/thanos.aidl" && echo "thanos.aidl OK"
+
+      - name: Set up Gradle 8.11.1
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "8.9"
+          gradle-version: '8.11.1'
 
       - name: Compute version
         id: ver
@@ -66,23 +97,26 @@ jobs:
             echo "THANOX_KEYSTORE_TYPE=PKCS12" >> "$GITHUB_ENV"
             echo "keystore materialized (stable signing)"
           else
-            echo "::warning::未配置 THANOX_KEYSTORE_B64，将退回 debug 签名；不同构建签名不一致，普通真机覆盖安装会 INSTALL_FAILED_UPDATE_INCOMPATIBLE"
+            echo "::warning::未配置 THANOX_KEYSTORE_B64，将退回临时 debug 签名（与现网签名不一致，覆盖安装会 INSTALL_FAILED_UPDATE_INCOMPATIBLE）"
           fi
 
-      - name: Build release APK
+      - name: Build merged APK (:app:assembleRowRelease)
+        working-directory: port
         env:
           THANOX_VERSION_CODE: ${{ steps.ver.outputs.vc }}
           THANOX_VERSION_NAME: ${{ steps.ver.outputs.vn }}
           THANOX_KEYSTORE_PASSWORD: ${{ secrets.THANOX_KEYSTORE_PASSWORD }}
           THANOX_KEY_ALIAS: ${{ secrets.THANOX_KEY_ALIAS }}
           THANOX_KEY_PASSWORD: ${{ secrets.THANOX_KEY_PASSWORD }}
-        run: gradle :app:assembleRelease --no-daemon --stacktrace
+        run: gradle :app:assembleRowRelease --no-daemon --stacktrace
 
       - name: Locate + hash APK
         id: apk
         run: |
-          APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
-          echo "apk=$APK" >> "$GITHUB_OUTPUT"
+          APK=$(find port/out -name '*.apk' | head -1)
+          test -n "$APK" || { echo "::error::no APK under port/out"; exit 1; }
+          cp "$APK" "$RUNNER_TEMP/app-release.apk"
+          echo "apk=$RUNNER_TEMP/app-release.apk" >> "$GITHUB_OUTPUT"
           echo "sha=$(sha256sum "$APK" | awk '{print $1}')" >> "$GITHUB_OUTPUT"
           ls -l "$APK"
 
@@ -119,8 +153,8 @@ jobs:
           TAG: ${{ steps.ver.outputs.tag }}
         run: |
           gh release create "$TAG" \
-            "app/build/outputs/apk/release/app-release.apk#app-release.apk" \
+            "${{ steps.apk.outputs.apk }}#app-release.apk" \
             "latest.json#latest.json" \
             --title "$TAG" \
-            --notes "Thanox $TAG" \
+            --notes "Thanox $TAG（port 合并包：官方 UI + 引擎单 APK）" \
             --latest

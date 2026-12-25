@@ -334,6 +334,14 @@ object NotifWakeHook {
  * 纯反射 + try/catch，不改变任何行为，零崩溃风险。
  */
 object ProcStartObserver {
+    /**
+     * 引擎自身包名：永不参与任何进程启动拦截。
+     * 原因：port 壳经 ContentProvider 跨进程读写引擎 prefs（core/PrefsProvider），引擎进程在未存活时
+     * 需按 "content provider" 来源被系统**冷启动**。若无条件走 bg-restrict/autostart 拦截，会把
+     * 自己的 Provider 拉起判定为后台启动而拦掉（logcat: "Unable to launch app ... provider ... process is bad"），
+     * 导致跨进程 prefs 桥整体失效；且引擎自拦截也会危及引擎自身运行。
+     */
+    private const val SELF_PKG = "com.tomcat927.thanox.pro"
     private val seen = java.util.concurrent.atomic.AtomicInteger(0)
     private val dbg = java.util.concurrent.atomic.AtomicInteger(0)
     @Volatile private var lastRead = 0L
@@ -453,6 +461,8 @@ object ProcStartObserver {
                     if (autoSet.isEmpty() && lockSet.isEmpty() && bgSet.isEmpty()) return
                     val (pkg, type) = dataOf(param)
                     if (pkg == null) return
+                    // 自豁免：引擎自身（含其 ContentProvider 冷启动）永不被本 hook 拦截
+                    if (pkg == SELF_PKG) return
                     val isBg = type == "broadcast" || type == "service" || type == "content provider" || type == "contentprovider"
                     // 豁免：全局白名单/后台保护名单，或该应用当前在前台（对齐官方：只拦真正后台启动）
                     val exempt = exemptSet.contains(pkg) || pkg == fgPkg

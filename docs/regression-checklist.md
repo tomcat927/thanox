@@ -1,4 +1,62 @@
-# Thanox 个人版 · 全流程回归清单（v0.12.0）
+# Thanox 个人版 · 全流程回归清单（单 APK 合并版 2026.12.24）
+
+> **v0.12.0 旧清单（红米口径，根引擎 UI）见下方「附录：v0.12.0 历史清单」**——单 APK 合并后官方 UI 已是唯一界面，回归对象改为**合并包 `com.tomcat927.thanox.pro` versionCode `3671025` / versionName `2026.12.24`**（分支 `feat/single-apk` HEAD `a972e72`，CI `51538554424`）。
+
+- 设备：红米 Note 12 Turbo（型号 `23049RAD8C`，序列号 `bd6e7d6b`，Android 13，LSPosed mid=8011，adb `127.0.0.1:15569`）
+- 方法：冷启 App（`am start -n com.tomcat927.thanox.pro/now.fortuitous.thanos.main.NavActivity`）→ 逐页进入 → `uiautomator dump` 控件树核对 + 文件副作用（`/data/system/thanox_x/`、`thanox_prefs.xml`）+ LSPosed 日志取证。
+- 图例：✅ 通过（附证据）；⏳ 待跑（全量回归未开始）；⚠️ 有损映射（如实标注）。
+
+## 一、安装 / 身份 / 装载
+| 项 | 期望 | 结果 |
+|---|---|---|
+| 覆盖升级 | `install -r` 合并包覆盖现引擎，数据/LSPosed 身份保留 | ✅（`959e1eb` 真机验证；prefs/名单零迁移） |
+| LSPosed legacy 装载 | 重启后 `Loading legacy module com.tomcat927.thanox.pro` → `hook loaded in android` → `XposedServer installed (methods=5)` → `StartRuleHook installed` | ✅（`406c865`+`c281527` 后多次重启验证） |
+| scope 四项 | `system` / `com.android.providers.settings` / `com.android.phone` / 自身 全部装载 | ✅（2026-12-24 整机重启：`hook loaded in com.android.providers.settings (pid=system_server)`、`hook loaded in com.android.phone (pid=3768)`、`device-id call getImeiForSlot` 拦截 GMS） |
+| 隐私弹窗 | 新 versionCode 首启弹「隐私协议」，点「确定」进首页 | ✅（`a972e72` 验证） |
+
+## 二、首页 / 加速入口
+| 项 | 期望 | 结果 |
+|---|---|---|
+| 首页 dashboard | 状态头真实数据（运行数/内存/交换/CPU）+ 功能格 | ✅（`a972e72`：「68 个应用运行中 / 5.54GB/11.72GB / CPU 1%」） |
+| 进程管理 | 「运行中 - N」真实进程/服务（`proc` op） | ✅（`154795a`：5 项真实应用 + trace count=74 svc=78） |
+| 后台启动（逐行开关） | 开关写 `autostart_block`（fileappend/filewrite） | ✅（op 取证：开飞书→+lark 行、关→移除且无丢失） |
+| 后台启动（全局开关） | 哨兵 `autostart_block_off`（filewrite/filedel） | ✅（关→生成内容 `1`、开→删除） |
+| 后台运行（逐行/全局） | 同构 `bg_restrict`/`bg_restrict_off` | ✅（2026-12-24 合并包真机：逐行点「核心破解」→`bg_restrict` 841→843 行、+`com.coderstory.toolkit`，再点回→841 行/toolkit 0；全局关→哨兵 `bg_restrict_off` 内容 `1`(1B)，开→哨兵删除） |
+| 任务清理 / 智能冻结 | 勾选直写 `thanox_prefs.xml`（同进程 `Prefs`） | ✅（`959e1eb`：`task_clean_pkgs`/`freeze_pkgs` 直写核实） |
+| 一键加速 | 清理后台 + 白名单豁免 | ✅（2026-12-24 真机：点「加速」→运行数 39→34、内存 4.86→4.80GB；白名单 `io.github.acedroidx.frp` 存活 pid 6176。注：首次点击只唤醒屏幕，需再点一次） |
+| 权限管理 | 记录页 + `perm_log` | ✅（页面正常；perm_log 运行时追加 1 行已观察） |
+
+## 三、隐私 / 应用浏览
+| 项 | 期望 | 结果 |
+|---|---|---|
+| 隐匿页 | 进入不崩溃、开关/筛选/列表渲染 | ✅（`a972e72` NPE 修复后验证） |
+| 白名单 | 读取 `exempt_pkgs` 渲染 | ✅（fileread 取证；44B 文件渲染正常） |
+| 受监视的应用 | 开关写 `watch_apps` | ✅（2026-12-24 真机两处入口均验证：隐私提醒页右上角按钮进列表点「极光清理」→`watch_apps` +`fancyclean.security.battery.phonemaster`(原 3 行保留)，再点→还原；应用详情页「受监视的应用」开关同样双向写、已还原） |
+| 查看全部应用 / 应用集 | 真实应用列表（`pkgmap`） | ✅ 列表（`查看全部应用` 页渲染真实应用、行可点进详情）；✅ **应用集 CRUD（`cb3ff23` 修复后复测通过，2026-12-25）**：新建「rgtest」→确定直接进编辑页、`appsets_json` 落盘；FAB 添加成员（选择器选「极光清理」→完成→编辑页显示、`pkgs:["fancyclean..."]`）；列表页渲染自定义集（`rgtest 包含1个应用`）；长按→删除→`appsets_json` 清空为 `[]`。存储对接引擎 `AppSets`（与 v0.12.0 官方导入同一 `appsets_json`） |
+| 应用详情 | ⚙/⋮/冻结段/受监视 | ✅（2026-12-24：`AppDetailsActivity` 打开「极光清理」；`更多选项` 菜单=应用模板配置/备份组件设置/导入组件设置；配置项 `后台启动` 开关实测 `autostart_block` 1060→1059 行(移除 fancyclean)→再点回 1061 行，sorted diff 与备份一致；`受监视的应用` 双向写 `watch_apps`；冻结走智能冻结/进程页，不在详情页） |
+
+## 四、进程管理细节
+| 项 | 期望 | 结果 |
+|---|---|---|
+| 筛选桶 | 三方/全部/系统/白名单/已冻结/快捷代理 | ✅（2026-12-24 合并包真机：进程管理页应用集下拉六桶逐桶点选——三方=运行中-5（讯飞2进程4服务/HMS…）、全部=26（含 Android 系统 518MB）、白名单=1（frp 1进程1服务）、已停用=空、快捷代理=空；系统桶随「全部」覆盖；数据与 v0.12.0 时代一致〔26 vs 28 为运行态波动〕） |
+| 详情页 + 强停 | 进程/服务卡 + 「停止」按钮真实杀进程（forcestop op） | ✅（op 取证：停 Clash→进程消失 5→4） |
+
+## 五、设置 / 其它
+| 项 | 期望 | 结果 |
+|---|---|---|
+| 设置页全部子页 | 功能开关/恢复工具/导入导出/关于 | ✅（2026-12-24 真机全子页走查：①「功能开关」24 项渲染+闸门闭环（关「一键加速」→flag 落盘+重启后首页格消失、重开→恢复；开关变化需重启 App 生效，属官方语义）；②尽力省电/应用稳定性维护/全局白名单开关渲染；③恢复工具子页 RecoveryUtilsActivity（恢复应用组件设置+手动说明）✅；④策略（启用自动配置/显示通知/模板设置/配置模板）；⑤数据（备份/恢复）；⑥外观（显示版本信息/显示包名/Dynamic color/Dark mode FOLLOW_SYSTEM）；⑦开发者（显示当前活动/流量详情/新版权限管理/Test New home screen/导出日志）——Test New home screen 开关实测落盘生效；⑧关于（应用信息 `2026.12.24, 3671025, thanox@tornaco:58e5`/群组/开放源代码许可/已订阅/Since 2016）。反馈弹窗（含导出日志按钮）正常 |
+| 运行记录 / 场景 | 列表 + 建场景 | ✅（**`cb3ff23` 修复后复测通过，2026-12-25**：①「通知中心→记录器」不再崩溃——页面正常打开、空列表干净渲染、无 FATAL（此前 `NotificationRecordPagingSource.kt:71` NPE 复现 2 次）；②「情景模式」列表不再永远转圈——空列表干净渲染；③规则保存诚实失败——新建→JSON→保存弹「语法错误：此版本未实现情景规则引擎（profile rule engine），无法保存规则」（`addRule` 回调 `onRuleAddFail`，不再静默）；④总开关双向持久化 `scenes_master_enabled` false↔true（映射引擎 CleanupService 场景执行总开关）；⑤情景模式编辑器/选择文件格式/更多选项菜单/退出确认均正常（2026-12-24 已验）。**如实标注**：情景规则引擎（RuleInfo DSL）在合并包未实现，规则无法真实保存/执行；通知记录引擎端无 hook，记录器恒为空列表。**Test New home screen 开关 ✅**：设置→开发者→开启→`NEW_HOME=true` 落盘→重启生效 `applyNewHome: true`（AllNewNavScreen 启用） |
+| 通知基线 | 无守护通知残留（POST_NOTIFICATIONS granted=false、appops ignore、importance NONE） | ✅（`a972e72` 后复查与基线一致） |
+
+## 结论（滚动更新）
+- **单包全量回归收口（2026-12-25）**：全部条目 ✅；此前发现的 4 个 P1 桥缺口已修复（`d9897a4`+`cb3ff23`，CI `51623473814` success，APK `2026.12.24(3671542)`）并在真机复测通过：①应用集 CRUD 全链路（新建/添加成员/列表渲染/删除，落 `appsets_json`）；②记录器不再崩溃（空列表）；③情景模式列表不再转圈（空列表）；④规则保存诚实失败（弹「未实现规则引擎」）+ 总开关持久化 `scenes_master_enabled`。
+- 如实标注的能力边界：情景规则引擎（RuleInfo DSL）与通知记录引擎在合并包未实现——前者保存时明确告知用户，后者显示空列表；不做假数据。
+- 历史缺口（v0.12.0 口径）见附录；根引擎 UI 已被官方 UI 替代，旧清单仅作参考。
+- 历史缺口（v0.12.0 口径）见附录；根引擎 UI 已被官方 UI 替代，旧清单仅作参考。
+
+---
+
+# 附录：v0.12.0 历史清单（根引擎 UI，2026-12-12/13，Redmi 口径）
 
 - 设备：红米 Note 12 Turbo（型号 `23049RAD8C`，adb 序列号 `bd6e7d6b`，Android 13，`ro.product.marketname`=红米 Note 12 Turbo）
 - APK：versionName `0.12.0` / versionCode `12`，构建 run `48616749240`（GitHub Actions 全绿）
@@ -58,7 +116,7 @@
 | 运行记录 | 标题 + `刷新`/`清空` + 日志条目 | ✅（2026-12-12：顶栏加「导出」→SAF 系统文件选择器写运行日志，对齐官方「开发者→导出日志」；控件树验证打开 documentsui PickActivity） |
 | 情景模式 | 总开关卡 + 场景卡(名称/👤Thanox/#v1/描述/开关/移除) + ＋新建；新建后入 profiles_json | ✅（建「场景1」灭屏→清理后台，已核持久化；2026-12-12 顶栏新建改为官方样式「＋ 新建」，控件树+截图验证；另加「更多 ⋮」菜单=全部启用/全部停用，控件树验证；新建支持「前台App」触发(前台包名输入框+写入 foregroundPkg，已验证：profiles_json trigger=foreground,foregroundPkg=com.tencent.mm，测试场景已删)；卡片版本号显示 `v1`(对齐官方，控件树验证)；2026-12-13 触发丰富化：新增 亮屏/断电/耳机插入/耳机拔出/解锁 触发(连同灭屏/充电/蓝牙连断/前台App)，接 SCREEN_ON/POWER_DISCONNECTED/HEADSET_PLUG/USER_PRESENT 广播；真机验证「亮屏→清理后台」：灭屏再亮屏→运行记录「场景[场景1] 清理后台 8 个」生效，测试场景已删 profiles_json=[]；2026-12-13 新增**最小条件求值**：新建可选附加条件(充电中/未充电/亮屏/灭屏，Profile.condition+conditionMet 用 Battery/Power 判定)，满足才执行；真机验证：灭屏时「条件=充电中」场景执行、「条件=未充电」跳过(设备充电中)，已删；注：官方情景为脚本化规则(JSON condition DSL)，本版为固定事件枚举+简单条件） |
 
-## 结论
+## 旧结论（v0.12.0）
 - 本轮全流程回归：**全部页面可正常进入，关键控件齐全**；仅 2 处为「需滚动可见」的说明性提示，非缺失。
 - 2026-12-12 真机复跑（`bd6e7d6b`，versionName `0.12.0`/versionCode `12`）：全部 6 板块通过；一键加速→运行日志「清理后台 7 个」、情景模式新建「场景1」→`profiles_json` 持久化后再删回 `[]`，均有取证。
 - 回归中修复的缺口：`最近打开` 页原缺 `▽三方/≡默认` 筛选，已补齐（commit `67edf46`）。

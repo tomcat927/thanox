@@ -1,0 +1,108 @@
+name: port-base-build
+
+# P0.1：验证官方公开客户端 SDK `:android_framework:base` 能在 CI 编译
+# （JDK21 + AGP8.10 + Kotlin2.1.20 + Gradle8.11.1 + AIDL 生成 + lombok + buildSrc 插件）。
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'port/**'
+    paths:
+      - 'port/**'
+      - '.github/workflows/port-base-build.yml'
+
+jobs:
+  build-base:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install Android SDK components (use runner-preinstalled SDK)
+        run: |
+          set -e
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "SDK=$SDK"
+          export ANDROID_HOME="$SDK"
+          export ANDROID_SDK_ROOT="$SDK"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          SDKMANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          echo "sdkmanager: $SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          yes | "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" "build-tools;30.0.3" "platform-tools" >/dev/null
+          echo "--- installed build-tools ---"
+          ls "$SDK/build-tools" || true
+          test -x "$SDK/build-tools/30.0.3/aidl" && echo "aidl(30.0.3) OK"
+          test -f "$SDK/platforms/android-35/android.jar" && echo "android-35 platform OK"
+
+      - name: Fetch prebuilt android_sdk jars/aidl from upstream public repo
+        run: |
+          set -e
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/Tornaco/Thanox.git /tmp/th
+          cd /tmp/th
+          git sparse-checkout set android/android_sdk
+          mkdir -p "$GITHUB_WORKSPACE/port/android_sdk"
+          cp -a android/android_sdk/. "$GITHUB_WORKSPACE/port/android_sdk/"
+          echo "--- android_sdk content sample ---"
+          ls "$GITHUB_WORKSPACE/port/android_sdk" | head -30
+          test -f "$GITHUB_WORKSPACE/port/android_sdk/30/android-30.jar" && echo "android-30.jar OK"
+          test -f "$GITHUB_WORKSPACE/port/android_sdk/framework.aidl" && echo "framework.aidl OK"
+          test -f "$GITHUB_WORKSPACE/port/android_sdk/thanos.aidl" && echo "thanos.aidl OK"
+
+      - name: Set up Gradle 8.11.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      # 单 APK 合并（Phase 4.4、R9）：与根 build.yml / release.yml 同口径，优先用稳定 release keystore
+      # （secrets.THANOX_KEYSTORE_B64，产物签名与现网 com.tomcat927.thanox.pro 一致、可覆盖升级）；
+      # 未配置 secret 时退回临时 debug keystore（-PkeyAlias/-PkeyPassword 仅在回退路径生效）。
+      - name: Materialize keystore (stable signing if secret configured)
+        env:
+          KS_B64: ${{ secrets.THANOX_KEYSTORE_B64 }}
+        run: |
+          set -e
+          mkdir -p "$GITHUB_WORKSPACE/port/environment/keys"
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/thanox.p12"
+            echo "THANOX_KEYSTORE=$RUNNER_TEMP/thanox.p12" >> "$GITHUB_ENV"
+            echo "THANOX_KEYSTORE_TYPE=PKCS12" >> "$GITHUB_ENV"
+            echo "keystore materialized (stable signing)"
+          else
+            echo "::warning::未配置 THANOX_KEYSTORE_B64，回退临时 debug 签名（无法覆盖升级现网引擎）"
+            keytool -genkeypair -v \
+              -keystore "$GITHUB_WORKSPACE/port/environment/keys/android.jks" \
+              -storepass android -keypass android \
+              -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+            test -f "$GITHUB_WORKSPACE/port/environment/keys/android.jks" && echo "throwaway keystore OK"
+          fi
+
+      - name: Build :app:assembleRowRelease (single APK)
+        working-directory: port
+        env:
+          THANOX_KEYSTORE_PASSWORD: ${{ secrets.THANOX_KEYSTORE_PASSWORD }}
+          THANOX_KEY_ALIAS: ${{ secrets.THANOX_KEY_ALIAS }}
+          THANOX_KEY_PASSWORD: ${{ secrets.THANOX_KEY_PASSWORD }}
+        run: gradle :app:assembleRowRelease -PnoMinify=true -PkeyAlias=androiddebugkey -PkeyPassword=android --no-daemon --stacktrace
+
+      - name: Show produced APKs
+        run: |
+          set -e
+          find "$GITHUB_WORKSPACE/port/out" -name '*.apk' -print || true
+
+      - name: Upload P0 shell APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: thanox-port-p0-apk
+          path: port/out/app/**/*.apk
+          if-no-files-found: error

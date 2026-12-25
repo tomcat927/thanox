@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <root-path
+            name="root"
+            path="." />
+
+    <external-cache-path
+            name="ext_c"
+            path="." />
+
+    <!-- 单 APK 合并（Phase 4.3）：引擎 UpdateManager 通过 .fileprovider 共享更新 APK -->
+    <files-path
+            name="apk_updates"
+            path="apk_updates/" />
+</paths>
