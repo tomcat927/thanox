@@ -19,6 +19,9 @@ import android.widget.Toast
 class OneKeyClearReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != ACTION_RUNNING_PROCESS_CLEAR) return
+        // 去重：清单接收器与 Application 动态注册的接收器可能在同一进程内对同一次广播都触发，
+        // 用 1 秒窗口避免重复清理 + 重复 Toast。
+        if (!acquire()) return
         val app = context.applicationContext
         val pending = goAsync()
         Thread {
@@ -41,5 +44,15 @@ class OneKeyClearReceiver : BroadcastReceiver() {
     companion object {
         // 与 T.Actions.ACTION_RUNNING_PROCESS_CLEAR 保持一致。
         const val ACTION_RUNNING_PROCESS_CLEAR = "thanox.a.running_process.clear"
+
+        private var lastRunAt = 0L
+
+        @Synchronized
+        private fun acquire(): Boolean {
+            val now = System.currentTimeMillis()
+            if (now - lastRunAt in 0 until 1000L) return false
+            lastRunAt = now
+            return true
+        }
     }
 }
