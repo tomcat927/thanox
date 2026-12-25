@@ -6,7 +6,7 @@
 
 # NOW — Thanox 当前任务状态（会话先读这个，结束前更新它）
 
-Last updated: 2026-12-25（release minify 入口修复 + 设置页开关接线 + 一键加速接收器修复；记录应用稳定性维护假开关待定）
+Last updated: 2026-12-25（release minify 入口修复 + 设置页开关接线 + 一键加速接收器修复 + 官方备份导入导出接线；记录应用稳定性维护假开关待定）
 
 ## 目标与状态
 逐项复刻官方 Thanox Pro（包名 `com.tomcat927.thanox.pro`），以官方 UI 为唯一界面。官方源码固定参考副本：`C:\data\vscode\android\Thanox-upstream`（Tornaco/Thanox tag v8.4，commit `51e9419`）。
@@ -33,7 +33,8 @@ Last updated: 2026-12-25（release minify 入口修复 + 设置页开关接线 +
 - **一键加速 UI 隐式广播修复 `cf337e5`（release `v2026.12.25-3672451`）**：Redmi Note12 Turbo（`bd6e7d6b`，A13）真机实测 UI 点「一键加速」仍无反应，logcat：`W BroadcastQueue: Background execution not allowed: receiving Intent { act=thanox.a.running_process.clear flg=0x10 } to ...OneKeyClearReceiver`——官方 UI 发的是隐式广播，Android 8+ 拦截投给清单接收器。修法：`ThanosApp.onCreate` 用 `ContextCompat.registerReceiver(..., RECEIVER_NOT_EXPORTED)` 动态注册（动态接收器不受限），接收器加 1 秒去重；清单声明保留兼容显式广播。**已验证**：Redmi 真实 UI 点击 → `Force stopping`=5（com.huawei.hwid/org.autojs.autojs6/com.camel.corp.universalcopy/com.github.metacubex.clash.meta/zn.qhrzxfrz.hbdf.o），证明链路通。（`am broadcast` 从 shell uid 2000 发会被 `not exported` 拒绝，测试应走 UI 或 root/同 uid。）
 - **一键加速会误杀 frp 隧道（已修）**：`Rules.cleanBackground()` forceStop 所有非白名单第三方后台应用；`Prefs.allow()` 默认空 → 点一键加速把 `io.github.acedroidx.frp` 杀掉，forceStop 后 app 进 stopped 不自动重启，adb 隧道永久断。修法：`thanox_prefs.xml` 加 `allow_pkgs` 含 `io.github.acedroidx.frp`（`exempt_pkgs` 本就有 frp，hook 层不拦）；实测清理 5 个其它应用后 frp pid 14840 存活、`Force stopping frp`=0。凡要靠 frp/常驻后台的 App 都应加白名单。
 - **首页"变成另一个样子"非改 UI**：`NavActivity.kt:97` `if (applyNewHome) AllNewNavScreen() else NavScreen()`，`applyNewHome=isFeatureNoticeAccepted("NEW_HOME")`（设置页 `Test New home screen` 开关，官方代码，默认 false）。`NavScreen.kt`/`AllNewNavScreen.kt`/`NavActivity.kt` 与官方 `Thanox-upstream` 逐字节相同（0 差异）。Redmi 上 `NEW_HOME` 被开成 true → 显示官方新版首页；改回 false 后恢复经典首页（截图确认）。
-- **`autostart_block`/`bg_restrict` 巨名单已收敛**：清理前 1061/842 条（仅 216 个第三方已装，命中的 188/191，即 88% 第三方被拦），800+ 是未安装的旧导入残留；来源非当前场景/自动配置（prefs 无 profiles、auto_config 默认 false、`/data/local/tmp/thanox/autostart_block` 空）。已备份（设备 `/sdcard/thanox_bak_autostart_block.txt`/`thanox_bak_bg_restrict.txt` + PC `%TEMP%\codex\rel7\bak\`）后清空为官方默认空名单；hook `refresh()` 3 秒重读，无需重启。
+- **`autostart_block`/`bg_restrict` 巨名单已收敛**：清理前 1061/842 条（仅 216 个第三方已装，命中的 188/191，即 88% 第三方被拦）；**来源已确认**：与该机官方 Thanox 备份 `Thanox-Backup-20261217191542.zip` 的 `start_blocking_pkgs`(1061)/`bg_restrict_pkgs`(842) 过滤后条数一致（不是模板/场景/自动配置生成）。已备份（设备 `/sdcard/thanox_bak_autostart_block.txt`/`thanox_bak_bg_restrict.txt` + PC `%TEMP%\codex\rel7\bak\`）后清空为官方默认空名单；hook `refresh()` 3 秒重读，无需重启。
+- **设置「数据→备份/恢复」已接真实现 `1ffeadd`（release `v2026.12.25-3672611`）**：此前走 `IBackupAgent.Default()` 空桩（弹成功但不落盘）；现「备份」=`Backup.exportOfficialZip()`（8 名单 XML+`thanos.xml` 开关子集），「恢复」ZIP=`OfficialImport.importFile`（兼容旧 JSON），「恢复默认」=`Recovery.restoreAll()`，Snackbar 显示导入摘要。**Redmi `bd6e7d6b` 真机 UI**：导出 9157B 官方格式 ZIP；恢复该机官方备份（1.5MB）→「后台限制 823；任务清理 1041；自启拦截 1055；唤醒锁 4；权限提醒 642」，`/data/system/thanox_x` 写入生效。**兼容边界**：仅名单类+`thanos.xml` 部分开关，`rules/db`(情景 DSL)/模板/跨应用启动/传感器/智能待机/常驻/组件禁用/`op_settings`/`priv_*` 不导入；测试后已清空名单并回滚开关（frp 白名单保留），详见 `regression-checklist.md`「数据备份/恢复」行。
 - **设备隧道走 frp（按需）**：任何清理/自动配置/一键加速都会影响隧道 App，测试前先确认它在 `allow_pkgs` 白名单。
 
 ## 已知缺口 / 待定（勿造假开关）
