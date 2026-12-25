@@ -2,7 +2,6 @@ package now.fortuitous.thanos.settings.v2
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.os.ParcelFileDescriptor
 import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.viewModelScope
 import com.anggrayudi.storage.file.fullName
@@ -10,6 +9,9 @@ import com.anggrayudi.storage.file.openInputStream
 import com.anggrayudi.storage.file.openOutputStream
 import com.elvishew.xlog.XLog
 import com.google.common.io.Files
+import com.tomcat927.thanox.pro.core.Backup
+import com.tomcat927.thanox.pro.core.OfficialImport
+import com.tomcat927.thanox.pro.core.Recovery
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import github.tornaco.android.thanos.common.CommonPreferences
@@ -58,7 +60,7 @@ sealed interface BackupResult {
 }
 
 sealed interface RestoreResult {
-    data object Success : RestoreResult
+    data class Success(val message: String) : RestoreResult
     data object ResetComplete : RestoreResult
     data class Failed(val error: String) : RestoreResult
 }
@@ -135,12 +137,10 @@ class SettingsViewModel @Inject constructor(@ApplicationContext context: Context
             XLog.d("backup create tmp backup file: $tmpBackupFile")
             require(tmpBackupFile.createNewFile()) { "backup, create new file failed. $tmpBackupFile" }
             XLog.d("backup createNewFile success")
-            val pfd = ParcelFileDescriptor.open(
-                tmpBackupFile,
-                ParcelFileDescriptor.MODE_READ_WRITE
-            )
-            XLog.d("backup pfd: $pfd")
-            thanos.backupAgent.performBackup(pfd)
+            // 导出官方 Thanox 备份格式 ZIP（名单 XML + thanos.xml 开关子集），官方 App 也可恢复
+            val bytes = Backup.exportOfficialZip()
+            tmpBackupFile.writeBytes(bytes)
+            XLog.d("backup export %d bytes".format(bytes.size))
             // Move it to dest.
             copyFileToOutputStream(tmpBackupFile, pickedFileOS)
             XLog.d("backup complete.")
@@ -217,15 +217,30 @@ class SettingsViewModel @Inject constructor(@ApplicationContext context: Context
                 return
             }
 
-            val buffer = ByteArray(inputStream.available())
-            inputStream.read(buffer)
-            Files.write(buffer, tmpZipFile)
+            inputStream.use { ins ->
+                tmpZipFile.outputStream().use { out -> ins.copyTo(out) }
+            }
 
-            val pfd = ParcelFileDescriptor.open(tmpZipFile, ParcelFileDescriptor.MODE_READ_ONLY)
-            thanos.backupAgent.performRestore(pfd)
-            XLog.d("restore complete.")
-            viewModelScope.launch {
-                _restorePerformed.emit(RestoreResult.Success)
+            val head = ByteArray(2)
+            val n = tmpZipFile.inputStream().use { it.read(head) }
+            val isZip = n == 2 && head[0] == 'P'.code.toByte() && head[1] == 'K'.code.toByte()
+            val msg = if (isZip) {
+                // 官方 Thanox 备份 ZIP：解析 *_pkgs.xml / thanos.xml / pkg_sets_2.xml
+                OfficialImport.importFile(context, tmpZipFile)
+            } else {
+                // 兼容本工程旧版 JSON 备份
+                val text = tmpZipFile.readText(Charsets.UTF_8)
+                if (Backup.import(text)) "JSON 配置导入成功" else "解析失败：不是有效的 Thanox 备份文件"
+            }
+            if (msg.startsWith("解析失败") || msg.startsWith("未发现可导入名单")) {
+                viewModelScope.launch {
+                    _restorePerformed.emit(RestoreResult.Failed(msg))
+                }
+            } else {
+                XLog.d("restore complete: $msg")
+                viewModelScope.launch {
+                    _restorePerformed.emit(RestoreResult.Success(msg))
+                }
             }
         } catch (e: Exception) {
             XLog.e(e, "restore fail")
@@ -239,7 +254,8 @@ class SettingsViewModel @Inject constructor(@ApplicationContext context: Context
 
     fun restoreDefault() {
         context.withThanos {
-            backupAgent.restoreDefault()
+            val n = Recovery.restoreAll()
+            XLog.d("restoreDefault: restored $n")
             viewModelScope.launch {
                 _restorePerformed.emit(RestoreResult.ResetComplete)
             }

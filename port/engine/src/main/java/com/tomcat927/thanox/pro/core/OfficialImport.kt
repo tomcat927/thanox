@@ -3,6 +3,8 @@ package com.tomcat927.thanox.pro.core
 import android.content.Context
 import android.net.Uri
 import org.json.JSONObject
+import java.io.File
+import java.io.InputStream
 import java.util.zip.ZipInputStream
 
 /**
@@ -10,11 +12,18 @@ import java.util.zip.ZipInputStream
  * 官方「设置→数据→备份」导出的 zip 内含 *_pkgs.xml 等，可直接解析为包名集合。
  * 映射：bg_restrict→后台运行限制；clean_up_on_task_removed→任务清理；start_blocking→后台启动/自启拦截；
  *       blocked_wakelocks→唤醒锁（取 pkg 前缀）；op_reminding→权限提醒；screen_on_notification→通知亮屏；
- *       smart_freeze→智能冻结；app_lock→应用锁。
- * 不导入：情景规则(rules DB/DSL)、应用集(pkg_sets，格式另处理)、跨应用启动控制明细。
+ *       smart_freeze→智能冻结；app_lock→应用锁；thanos.xml→部分功能开关；pkg_sets_2→自定义应用集。
+ * 不导入：情景规则(rules DB/DSL)、配置模板、跨应用启动控制、传感器禁用、智能待机、常驻、隐私伪装等。
  */
 object OfficialImport {
     private val pkgRe = Regex("^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z0-9_]+)+$")
+
+    /** 官方备份中本解析器认识的名单/配置文件，任一存在才视为官方备份。 */
+    private val knownEntries = setOf(
+        "bg_restrict_pkgs.xml", "clean_up_on_task_removed_pkgs.xml", "start_blocking_pkgs.xml",
+        "blocked_wakelocks.xml", "op_reminding_pkgs.xml", "screen_on_notification_pkgs.xml",
+        "smart_freeze_pkgs.xml", "app_lock_pkgs.xml", "thanos.xml", "pkg_sets_2.xml"
+    )
 
     private fun unescape(s: String): String = s
         .replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
@@ -31,61 +40,95 @@ object OfficialImport {
         values.filter { pkgRe.matches(it) && !it.startsWith("thanox.") && !it.contains(":") }.toSet()
 
     fun import(ctx: Context, uri: Uri): String {
+        val ins = try {
+            ctx.contentResolver.openInputStream(uri)
+        } catch (t: Throwable) {
+            return "解析失败：${t.message}"
+        } ?: return "解析失败：无法打开选中文件"
+        return ins.use { importStream(ctx, it) }
+    }
+
+    /** 从本地临时 zip 文件导入（设置页「数据→恢复」走这里）。 */
+    fun importFile(ctx: Context, file: File): String = try {
+        file.inputStream().use { importStream(ctx, it) }
+    } catch (t: Throwable) {
+        "解析失败：${t.message}"
+    }
+
+    fun importStream(ctx: Context, ins: InputStream): String {
         val entries = HashMap<String, String>()
         try {
-            ctx.contentResolver.openInputStream(uri)?.use { ins ->
-                ZipInputStream(ins).use { zis ->
-                    var e = zis.nextEntry
-                    while (e != null) {
-                        val name = e.name.substringAfterLast('/')
-                        if (name.endsWith(".xml")) entries[name] = String(zis.readBytes(), Charsets.UTF_8)
-                        e = zis.nextEntry
-                    }
+            ZipInputStream(ins).use { zis ->
+                var e = zis.nextEntry
+                while (e != null) {
+                    val name = e.name.substringAfterLast('/')
+                    if (!e.isDirectory && name.endsWith(".xml")) entries[name] = String(zis.readBytes(), Charsets.UTF_8)
+                    e = zis.nextEntry
                 }
             }
         } catch (t: Throwable) {
             return "解析失败：${t.message}"
         }
 
+        if (entries.keys.none { it in knownEntries }) {
+            return "解析失败：不是有效的官方 Thanox 备份（未发现可导入名单）"
+        }
+
         val sb = StringBuilder()
         val prot = try { AppOps.systemProtected(ctx) } catch (_: Throwable) { setOf(ctx.packageName) }
-        fun file(name: String): List<String> = entries[name]?.let { setValues(it) } ?: emptyList()
 
-        val bg = pkgs(file("bg_restrict_pkgs.xml")) - prot
-        if (bg.isNotEmpty()) { Rules.setFileList("/data/system/thanox_x/bg_restrict", bg); sb.append("后台限制 ${bg.size}；") }
+        // 名单类：备份中存在对应文件就按内容覆盖（空名单也覆盖，保证恢复语义一致）
+        if (entries.containsKey("bg_restrict_pkgs.xml")) {
+            val bg = pkgs(setValues(entries["bg_restrict_pkgs.xml"]!!)) - prot
+            Rules.setFileList("/data/system/thanox_x/bg_restrict", bg)
+            sb.append("后台限制 ${bg.size}；")
+        }
 
-        val tclean = pkgs(file("clean_up_on_task_removed_pkgs.xml")) - prot
-        if (tclean.isNotEmpty()) { Prefs.setTaskClean(tclean); sb.append("任务清理 ${tclean.size}；") }
+        if (entries.containsKey("clean_up_on_task_removed_pkgs.xml")) {
+            val tclean = pkgs(setValues(entries["clean_up_on_task_removed_pkgs.xml"]!!)) - prot
+            Prefs.setTaskClean(tclean)
+            sb.append("任务清理 ${tclean.size}；")
+        }
 
-        val start = pkgs(file("start_blocking_pkgs.xml")) - prot
-        if (start.isNotEmpty()) { Rules.setBootBlocked(start); sb.append("自启拦截 ${start.size}；") }
+        if (entries.containsKey("start_blocking_pkgs.xml")) {
+            val start = pkgs(setValues(entries["start_blocking_pkgs.xml"]!!)) - prot
+            Rules.setBootBlocked(start)
+            sb.append("自启拦截 ${start.size}；")
+        }
 
         // 官方「blocked_wakelocks」条目形如 `pkg-tag`（含 tag）或 `pkg`；保留 tag 细粒度
-        val wl = file("blocked_wakelocks.xml").mapNotNull {
-            val p = it.substringBefore("-")
-            if (!pkgRe.matches(p)) return@mapNotNull null
-            if (it.contains("-")) "$p#${it.substringAfter("-")}" else p
-        }.toSet() - prot
-        if (wl.isNotEmpty()) {
+        if (entries.containsKey("blocked_wakelocks.xml")) {
+            val wl = setValues(entries["blocked_wakelocks.xml"]!!).mapNotNull {
+                val p = it.substringBefore("-")
+                if (!pkgRe.matches(p)) return@mapNotNull null
+                if (it.contains("-")) "$p#${it.substringAfter("-")}" else p
+            }.toSet() - prot
             Rules.setFileList("/data/system/thanox_x/wakelock_block", wl)
             sb.append("唤醒锁 ${wl.size}；")
         }
 
-        val perm = pkgs(file("op_reminding_pkgs.xml")) - prot
-        if (perm.isNotEmpty()) { Rules.setFileList("/data/system/thanox_x/perm_notify", perm); sb.append("权限提醒 ${perm.size}；") }
-
-        val nw = pkgs(file("screen_on_notification_pkgs.xml")) - prot
-        if (nw.isNotEmpty()) { Rules.setFileList("/data/system/thanox_x/notif_wake_apps", nw); sb.append("通知亮屏 ${nw.size}；") }
-
-        val fz = pkgs(file("smart_freeze_pkgs.xml")) - prot
-        if (fz.isNotEmpty()) {
-            for (p in fz) AppOps.suspendApp(p)
-            val f = Prefs.freeze(); f.addAll(fz); Prefs.setFreeze(f); sb.append("冻结 ${fz.size}；")
+        if (entries.containsKey("op_reminding_pkgs.xml")) {
+            val perm = pkgs(setValues(entries["op_reminding_pkgs.xml"]!!)) - prot
+            Rules.setFileList("/data/system/thanox_x/perm_notify", perm)
+            sb.append("权限提醒 ${perm.size}；")
         }
 
-        val lock = pkgs(file("app_lock_pkgs.xml")) - prot
-        if (lock.isNotEmpty()) {
-            val l = Prefs.applockLocal(); l.addAll(lock); Prefs.setApplockLocal(l)
+        if (entries.containsKey("screen_on_notification_pkgs.xml")) {
+            val nw = pkgs(setValues(entries["screen_on_notification_pkgs.xml"]!!)) - prot
+            Rules.setFileList("/data/system/thanox_x/notif_wake_apps", nw)
+            sb.append("通知亮屏 ${nw.size}；")
+        }
+
+        if (entries.containsKey("smart_freeze_pkgs.xml")) {
+            val fz = pkgs(setValues(entries["smart_freeze_pkgs.xml"]!!)) - prot
+            for (p in fz) AppOps.suspendApp(p)
+            Prefs.setFreeze(fz)
+            sb.append("冻结 ${fz.size}；")
+        }
+
+        if (entries.containsKey("app_lock_pkgs.xml")) {
+            val lock = pkgs(setValues(entries["app_lock_pkgs.xml"]!!)) - prot
+            Prefs.setApplockLocal(lock)
             Rules.setFileList("/data/system/thanox_x/applock_block", lock)
             sb.append("应用锁 ${lock.size}；")
         }

@@ -66,6 +66,31 @@ object Backup {
             }.toList()
     } catch (_: Throwable) { emptyList() }
 
+    /** 当前功能开关导出为官方 thanos.xml 子集（官方恢复可读；字段名与官方一致）。 */
+    private fun settingsXml(): String {
+        val sb = StringBuilder("<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>\n<settings version=\"-1\">\n")
+        var id = 1
+        fun add(name: String, value: String) {
+            sb.append("  <setting id=\"").append(id++).append("\" name=\"").append(name)
+                .append("\" value=\"").append(value.replace("&", "&amp;").replace("\"", "&quot;"))
+                .append("\" package=\"android\" defaultValue=\"").append(value.equals("true", true)).append("\" defaultSysSet=\"true\" tag=\"tornaco\" />\n")
+        }
+        add("PREF_CLEAN_UP_ON_TASK_REMOVED", Prefs.getBool(Prefs.KEY_SWIPE_ENABLED, false).toString())
+        add("PREF_BG_TASK_CLEAN_UP_SKIP_FOREGROUND", Prefs.getBool(Prefs.KEY_RUN_KEEP_FG, true).toString())
+        add("PREF_BG_TASK_CLEAN_UP_SKIP_NOTIFICATION", Prefs.getBool(Prefs.KEY_RUN_KEEP_NOTIF, false).toString())
+        add("PREF_BG_TASK_CLEAN_UP_SKIP_WHEN_HAS_RECENT_TASK", Prefs.getBool(Prefs.KEY_RUN_KEEP_RECENT, false).toString())
+        add("PREF_BG_TASK_CLEAN_UP_SKIP_AUDIO_FOCUSED", Prefs.getBool(Prefs.KEY_RUN_KEEP_AUDIO, false).toString())
+        add("PREF_PROTECTED_WHITE_LIST_ENABLED", Prefs.getBool(Prefs.KEY_GLOBAL_WHITELIST, true).toString())
+        add("PREF_AUTO_CONFIG_NEW_INSTALLED_APPS_ENABLED", Prefs.getBool(Prefs.KEY_AUTO_CONFIG, false).toString())
+        add("PREF_SHOW_BG_RESTRICT_APPS_NOTIFICATION_ENABLED", Prefs.getBool(Prefs.KEY_RUN_SHOW_NOTIF, false).toString())
+        add("PREF_BG_TASK_CLEAN_UP_DELAY_MILLS", (Prefs.getInt(Prefs.KEY_LOCK_DELAY, 5) * 60000L).toString())
+        add("PREF_START_BLOCKER_ENABLED", Features.isEnabled("后台启动").toString())
+        add("PREF_BG_RESTRICT_ENABLED", Features.isEnabled("后台运行限制").toString())
+        add("PREF_WAKELOCK_BLOCKER_ENABLED", WakeLocks.isEnabled().toString())
+        sb.append("</settings>\n")
+        return sb.toString()
+    }
+
     fun exportOfficialZip(): ByteArray {
         val bos = ByteArrayOutputStream()
         ZipOutputStream(bos).use { z ->
@@ -80,6 +105,7 @@ object Backup {
             add("screen_on_notification_pkgs.xml", setXml(filePkgs("/data/system/thanox_x/notif_wake_apps")))
             add("smart_freeze_pkgs.xml", setXml(Prefs.freeze()))
             add("app_lock_pkgs.xml", setXml(Prefs.applockLocal()))
+            add("thanos.xml", settingsXml())
         }
         return bos.toByteArray()
     }

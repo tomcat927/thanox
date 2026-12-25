@@ -176,7 +176,15 @@ fun SettingsScreen() {
         LaunchedEffect(vm) {
             vm.restorePerformed.collectLatest {
                 when (it) {
-                    is RestoreResult.Success, RestoreResult.ResetComplete -> {
+                    is RestoreResult.Success -> {
+                        scope.launch {
+                            snackbarHostState.showSnackbar(
+                                message = "$restoreSuccessMsg ${it.message}",
+                            )
+                        }
+                    }
+
+                    RestoreResult.ResetComplete -> {
                         scope.launch {
                             snackbarHostState.showSnackbar(
                                 message = restoreSuccessMsg,
