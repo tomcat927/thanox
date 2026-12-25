@@ -6,7 +6,7 @@
 
 # NOW — Thanox 当前任务状态（会话先读这个，结束前更新它）
 
-Last updated: 2026-12-24（Phase 4.4 op/scope 取证收尾）
+Last updated: 2026-12-25（release minify 入口修复 + 设置页开关接线；记录应用稳定性维护假开关待定）
 
 ## 目标与状态
 逐项复刻官方 Thanox Pro（包名 `com.tomcat927.thanox.pro`），以官方 UI 为唯一界面。官方源码固定参考副本：`C:\data\vscode\android\Thanox-upstream`（Tornaco/Thanox tag v8.4，commit `51e9419`）。
@@ -23,6 +23,9 @@ Last updated: 2026-12-24（Phase 4.4 op/scope 取证收尾）
 - **scope 补全（2026-12-24 下午）**：`modules_config.db` mid=8011 增 `com.android.phone`、`com.android.providers.settings`（备份 `backup-44/modules_config.db.bak`）；**注意 lspd daemon 内存缓存 scope，改 db 必须整机重启生效**（system_server 软重启只对 system 域生效）。重启后证据：`hook loaded in com.android.providers.settings (pid=1825)`、`hook loaded in com.android.phone (pid=3768)`、`device-id call ... getImeiForSlot`（telephony 隐私伪装实际拦截 GMS）。
 - **XposedClient op 全量取证（2026-12-24 下午）**：port 实际调用 7 种 op 全部有真机证据——`proc`（进程页+trace count=74 svc=78）、`pkgmap`（应用列表）、`fileread`（先读后写前提）、`fileappend`（开飞书开关→autostart_block 增 lark 行）、`filewrite`×2 路径（关飞书开关全量重写〔末行无换行=joinToString 特征〕；全局开关→哨兵 `autostart_block_off` 内容 `1`）、`filedel`（重开全局开关→哨兵删除）、`forcestop`（进程页停止 Clash→ps 无进程、5→4）。`ping/dumpsys/appopsget/standbyget/launch/pkgstate` port 无调用点（引擎保留能力，如实记录）。证据归档 `%TEMP%\codex\apk44\run_a972e72\`（op-evidence.md + oplogs/）。
 - **现场已还原**：飞书开关关、全局开关开、Clash VPN 已恢复运行、`autostart_block`/`bg_restrict` 与备份一致（仅 perm_log/start_log 运行时日志差异，按 hook 运行时追加接受）；/sdcard 与 /data/local/tmp 本会话临时文件已清理（backup-44 保留）。
+
+## 已知缺口 / 待定（勿造假开关）
+- **「设置 → 通用 → 应用稳定性维护」开关 = 假开关（待定）**：合并包官方 UI（`SettingsScreen.kt` generalSettings）把它渲染成可点击开关（实测 `checkable=true checked=false clickable=true`），但引擎**无对应实现**——`IActivityManager.isAppStabilityUpKeepEnabled` 走 `AIDL Default` 桩（读恒 false、setter 空操作），引擎里没有该功能键、也没有任何消费点，点开关不产生任何效果。这与本文件「不做假开关」约定冲突。**待定（用户 2026-12-25 指定记录）**：①隐藏该开关（从官方 UI 列表移除），或②后续实现引擎支持。决定前保持现状，但如实标注为「未实现」。
 
 ## 下一步（按顺序）
 1. ~~合并回 main~~ 已完成（`f1217b4`，CI success）。可选后续：①清理根 `:app` 旧壳（保留与否待定——它仍可编译，作为回滚参考成本低）；②`build.yml` 是否需要触发条件/产物调整（当前每次 push main 都构建根 :app）。
