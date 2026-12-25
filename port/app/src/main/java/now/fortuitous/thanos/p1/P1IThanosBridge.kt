@@ -939,8 +939,8 @@ class OurProfileManager : IProfileManager.Default() {
     }
 
     override fun getAllRules(): Array<RuleInfo> = EngineProfileRules.load()
-        .sortedWith(compareByDescending { it.enabled }.thenBy { it.name })
         .map { it.toRuleInfo() }
+        .sortedWith(compareByDescending<RuleInfo> { it.enabled }.thenBy { it.name })
         .toTypedArray()
 
     override fun getEnabledRules(): Array<RuleInfo> =
@@ -1022,7 +1022,10 @@ class OurProfileManager : IProfileManager.Default() {
         if (format == 0) { // RULE_FORMAT_JSON
             try {
                 val rule = EngineProfileRules.parseRuleOrNull(json)
-                    ?: return callback?.onInvalid(4, "rawJson 缺少规则对象")
+                if (rule == null) {
+                    callback?.onInvalid(4, "rawJson 缺少规则对象")
+                    return
+                }
                 val reason = EngineProfileRules.unsupportedReason(json, EngineProfileRules.varNames())
                 if (reason != null) {
                     callback?.onInvalid(5, "此版本未支持该规则子集：$reason")
