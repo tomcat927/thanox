@@ -339,7 +339,7 @@ class CleanupService : Service() {
                         }
                         lastFg = fg
                         if (Prefs.logger().contains(fg)) Stats.log("记录器：$fg 前台")
-                        runProfilesForeground(fg)
+                        runProfilesForeground(fg, lastFg)
                         maybeLock(fg)
                     }
                 } catch (_: Throwable) {
@@ -391,9 +391,9 @@ class CleanupService : Service() {
         scope?.launch { for (p in list) execProfile(p) }
     }
 
-    private fun runProfilesForeground(fg: String) {
+    private fun runProfilesForeground(fg: String, previousFg: String) {
         if (!Prefs.getBool(Prefs.KEY_SCENES_MASTER, true)) return
-        runProfiles("front_pkg", mapOf("frontPkgChanged" to true, "from" to lastFg, "to" to fg))
+        runProfiles("front_pkg", mapOf("frontPkgChanged" to true, "from" to previousFg, "to" to fg))
         val list = Profiles.load().filter { it.trigger == "foreground" && it.foregroundPkg == fg && it.enabled && conditionMet(it.condition) }
         if (list.isEmpty()) return
         scope?.launch { for (p in list) execProfile(p) }
