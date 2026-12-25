@@ -6,7 +6,7 @@
 
 # NOW — Thanox 当前任务状态（会话先读这个，结束前更新它）
 
-Last updated: 2026-12-25（release minify 入口修复 + 设置页开关接线 + 一键加速接收器修复 + 官方备份导入导出接线；记录应用稳定性维护假开关待定）
+Last updated: 2026-12-25（官方 rule.db 情景规则可执行子集导入已实现并真机验证；一加耗电/云盘音乐清理已诊断）
 
 ## 目标与状态
 逐项复刻官方 Thanox Pro（包名 `com.tomcat927.thanox.pro`），以官方 UI 为唯一界面。官方源码固定参考副本：`C:\data\vscode\android\Thanox-upstream`（Tornaco/Thanox tag v8.4，commit `51e9419`）。
@@ -36,6 +36,8 @@ Last updated: 2026-12-25（release minify 入口修复 + 设置页开关接线 +
 - **`autostart_block`/`bg_restrict` 巨名单已收敛**：清理前 1061/842 条（仅 216 个第三方已装，命中的 188/191，即 88% 第三方被拦）；**来源已确认**：与该机官方 Thanox 备份 `Thanox-Backup-20261217191542.zip` 的 `start_blocking_pkgs`(1061)/`bg_restrict_pkgs`(842) 过滤后条数一致（不是模板/场景/自动配置生成）。已备份（设备 `/sdcard/thanox_bak_autostart_block.txt`/`thanox_bak_bg_restrict.txt` + PC `%TEMP%\codex\rel7\bak\`）后清空为官方默认空名单；hook `refresh()` 3 秒重读，无需重启。
 - **设置「数据→备份/恢复」已接真实现 `1ffeadd`（release `v2026.12.25-3672611`）**：此前走 `IBackupAgent.Default()` 空桩（弹成功但不落盘）；现「备份」=`Backup.exportOfficialZip()`（8 名单 XML+`thanos.xml` 开关子集），「恢复」ZIP=`OfficialImport.importFile`（兼容旧 JSON），「恢复默认」=`Recovery.restoreAll()`，Snackbar 显示导入摘要。**Redmi `bd6e7d6b` 真机 UI**：导出 9157B 官方格式 ZIP；恢复该机官方备份（1.5MB）→「后台限制 823；任务清理 1041；自启拦截 1055；唤醒锁 4；权限提醒 642」，`/data/system/thanox_x` 写入生效。**兼容边界**：仅名单类+`thanos.xml` 部分开关，`rules/db`(情景 DSL)/模板/跨应用启动/传感器/智能待机/常驻/组件禁用/`op_settings`/`priv_*` 不导入；测试后已清空名单并回滚开关（frp 白名单保留），详见 `regression-checklist.md`「数据备份/恢复」行。
 - **设备隧道走 frp（按需）**：任何清理/自动配置/一键加速都会影响隧道 App，测试前先确认它在 `allow_pkgs` 白名单。
+- **官方 `rules/db/rule.db` 情景规则可执行子集导入 `34a9aa7`/`c4fa8ae`/`2a1685a`/`b9c5c9f`**：`OfficialImport` 解析 `rules/db/rule.db` 的 `RuleRecord.rawJson` 与 `rules/global_rule_vars.xml`，映射到 `ProfileRules`/`SceneJson`；支持简单事实、前台切换、包名被杀、括号条件、`globalVarOf$*.contains`、toast/killer/launch/sh/su/ringer 子集和官方 Thanox 包名映射。单条失败不拖垮导入，摘要按原因计数。CI `51789605986` 产物 `thanox_2026.12.25(3672786).apk` 装红米实测：修复 shared_prefs 属主后导入样本摘要为「规则变量 11；规则 导入 8 / 跳过 16（9 if/循环方言未实现；7 未支持 API/高风险动作）」，`profile_rules_json`/`profile_rule_vars_json` 落盘，规则 UI 显示 8 条；样本中启用 8 条导入 5 条（id 1/2/3/16/26），19/22/25 属 if/循环或未支持 API 被跳过；16 条禁用样本中导入 id 9/23/24 禁用态，其余跳过。测试后已恢复基线，frp 白名单保留，详见 `docs/rule-import.md`。
+- **一加下午耗电/云盘音乐划卡清理诊断（只读）**：Thanox 正常生效；疑似云盘音乐是 `com.ncmcloud.player`，划卡清理不生效是因为它同时在 `allow_pkgs` 与 `exempt_pkgs`。下午耗电主因是屏幕约 6h59m（2106mAh）和相机约 1h03m（632mAh），不是清理失效。`com.netease.cloudmusic` 已在 `restricted_pkgs` 与 `task_clean_pkgs`。
 
 ## 已知缺口 / 待定（勿造假开关）
 - **「设置 → 通用 → 应用稳定性维护」开关 = 假开关（待定）**：合并包官方 UI（`SettingsScreen.kt` generalSettings）把它渲染成可点击开关（实测 `checkable=true checked=false clickable=true`），但引擎**无对应实现**——`IActivityManager.isAppStabilityUpKeepEnabled` 走 `AIDL Default` 桩（读恒 false、setter 空操作），引擎里没有该功能键、也没有任何消费点，点开关不产生任何效果。这与本文件「不做假开关」约定冲突。**待定（用户 2026-12-25 指定记录）**：①隐藏该开关（从官方 UI 列表移除），或②后续实现引擎支持。决定前保持现状，但如实标注为「未实现」。
@@ -43,7 +45,7 @@ Last updated: 2026-12-25（release minify 入口修复 + 设置页开关接线 +
 ## 下一步（按顺序）
 1. ~~合并回 main~~ 已完成（`f1217b4`，CI success）。可选后续：①清理根 `:app` 旧壳（保留与否待定——它仍可编译，作为回滚参考成本低）；②`build.yml` 是否需要触发条件/产物调整（当前每次 push main 都构建根 :app）。
 2. 每步：只 add 本任务路径 → `git diff --cached --check` → commit → push → CI → 真机证据 → 文档。
-3. **规则导入（待做）**：官方 `rules/db/rule.db` 情景 DSL 尚未实现，`OfficialImport.kt` 会忽略该文件；`RuleRecord` 24 条/已启用 8 条的 schema、样例与约束见 `docs/rule-import.md`。
+3. **规则导入后续**：已导入可执行子集；如需继续扩展 `if/else if`、循环、WiFi/蓝牙/data/io/thanos API 与自定义事实，先按 `docs/rule-import.md` 的样本与安全边界设计，不引入假成功。
 4. 真机取证踩坑（2026-12-24）：`input` 无反应先 `screencap` 看是否全黑=屏幕已灭（约 30s 超时），`input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard` 后再操作；偶发横屏时 `input` 坐标按 `cur=2400x1080` 取（勿用竖屏 y 值，滑动起点越界会静默失效）；隧道 `device offline` 先 `adb disconnect/connect 127.0.0.1:15569` 重连，本机 visitor 进程死了要 `stcp-tunnel.ps1 start` 重启；讯飞输入法会吞 `input text`（字符进候选栏不 commit），需临时 `ime set com.android.inputmethod.latin/.LatinIME`，测完还原；`AioAppListActivity` 未 exported 不能 `am start` 直达；对话框「确定」按钮可能被键盘遮挡，先 BACK 收键盘再点；AppPicker 多选行点击后图标变红勾、确认 FAB 在右下角「完成」。
 
 ## 关键决策 / 约定

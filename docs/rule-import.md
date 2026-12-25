@@ -1,6 +1,6 @@
 # 官方备份 `rules/db/rule.db` 情景规则 DSL 导入
 
-> 状态：**未实现**。`OfficialImport.kt` 目前只解析名单类 XML、`thanos.xml` 部分开关和 `appsets_json`，官方 ZIP 里的 `rules/db/rule.db` 会被忽略；本文件记录已取证的事实、约束和可落地路线，供下一个会话直接接手。
+> 状态：**可执行子集已实现并真机验证**。`OfficialImport.kt` 现在解析 `rules/db/rule.db` + `rules/global_rule_vars.xml`，映射到 `ProfileRules`/`SceneJson`；未支持的 if/循环方言、API、事实和高风险动作按原因跳过。历史取证与设计约束见下文。
 > 样本：`C:\Users\Administrator\AppData\Local\Temp\codex\thanox-backup-import\Thanox-Backup.zip`（Redmi 官方 Thanox 备份，1.5 MB）；解出的 `rules/db/rule.db` 与完整展开 `ruledb_dump.txt`（24 条规则，UTF-8，323 行）在同目录。
 
 ## 1. 目标
@@ -85,3 +85,19 @@ id 4–11、15、17、18、20、21、23、24、27。涉及：
 - 24 条完整展开：`C:\Users\Administrator\AppData\Local\Temp\codex\thanox-backup-import\ruledb_dump.txt`
 - 上游参考副本：`C:\data\vscode\android\Thanox-upstream`
 - 最近 release 包：`C:\Users\Administrator\AppData\Local\Temp\codex\rel8\app-release.apk`（`v2026.12.25-3672611`，sha256 `a5ca46dd3a27a6b0af0f1f85173df8493d4d05bc4f678d07a9f5633fd15c4466`）
+
+## 7. 已实现范围与真机验证（2026-12-25）
+
+- **提交链**：`34a9aa7` 导入 `rule.db`/全局变量、`c4fa8ae` 显式传递前台切换的上一包名、`2a1685a` 修复 bridge 编译、`b9c5c9f` 支持括号条件并避免官方 Thanox 包名被误判成 `thanos.*` API。CI run `51789605986`，安装产物 `thanox_2026.12.25(3672786).apk`。
+- **映射**：`RuleRecord.rawJson` 的 JSON 数组只取第一个对象；`enabled`/`description`/`priority`/`format`/`versionCode`/`author`/`lastUpdateTime` 都写入 `profile_rules_json`；`delay` 由 `SceneJson.run` 处理；全局变量写入 `profile_rule_vars_json`。
+- **可执行条件**：简单 fact、`frontPkgChanged`/`pkgKilled`、`from`/`to`/`pkgName` 比较、括号条件、`globalVarOf$<name>.contains(...)`。可执行动作：`ui.showShortToast`、`killer.killPackage`、`activity.launchProcessForPackage`、`sh.exe`、`su.exe`（root 才执行）、`audio.setRingerMode`。官方包名 `github.tornaco.android.thanos(.pro)` 映射为当前 `ctx.packageName`。
+- **导入器仍按原因跳过**：缺全局变量；`if/else if`/`for`/`foreach` 方言；条件内 `return`；`hw.*`、`pkg.*`、`task.*`、`data.*`、`io.*`、`thanos.*`、`System/Long/Thread` 等未支持或高风险 API；`new String[]`、写 `/sys/devices/system/cpu/...`、`settings put secure`、`shortcutValue`、`args[]`；单条解析失败不拖垮导入。
+
+### 样本导入结果
+
+- 摘要：`规则变量 11；规则 导入 8 / 跳过 16（9 if/循环方言未实现；7 未支持 API/高风险动作）`。
+- 样本已启用 8 条逐条映射：id 1（Thanox保活）、2/3（Doze 进/出）、16（QQ进程优化）、26（Enable V2rayNG）导入并保持启用；id 19/22/25 因 `if/else if` 方言与 `data.*`/`thanos.profileManager.*`/快捷指令事实未支持被跳过。
+- 样本禁用 16 条中，id 9/23/24 只使用已支持条件/动作，按 `enabled=false` 导入；其余 id 4/5/6/7/8/10/11/15/17/18/20/21/27 使用缺全局变量、if/循环、未支持 API、高风险 sysfs/settings 写入或自定义事实，按原因跳过。
+- 落盘核对：Redmi `thanox_prefs.xml` 有 `profile_rules_json`（8 条）和 `profile_rule_vars_json`（11 个变量）；`RuleListActivity` UI 完整滚动显示 8 张卡，启用卡为 1/2/3/16/26，禁用卡为 9/23/24。logcat 期间无崩溃。
+- 导入前踩坑：`shared_prefs/` 与 `thanox_prefs.xml` 为 root 属主导致 `Couldn't rename ... to .bak`、重复导入不持久；`chown -R u0_a551:u0_a551 /data/data/com.tomcat927.thanox.pro/shared_prefs` 后恢复。
+- 测试收尾：已强停 app 后恢复 `thanox_prefs.xml` 基线，删除导入产生的 `perm_notify`/`notif_wake_apps`/`wakelock_block` 并还原名单文件；`exempt_pkgs` 仍含 `io.github.acedroidx.frp`。
