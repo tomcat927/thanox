@@ -110,7 +110,7 @@ class P1IThanosBridge private constructor(context: Context) : IThanos.Default() 
     private val profileManager = OurProfileManager()
     private val backupAgent = IBackupAgent.Default()
     private val windowManager = IWindowManager.Default()
-    private val powerManager = IPowerManager.Default()
+    private val powerManager = OurPowerManager()
     private val inputManager = IInputManager.Default()
     private val pluginLogger = IPluginLogger.Default()
     private val infiniteZ = InfiniteZ.Default()
@@ -887,14 +887,47 @@ class OurNotificationManager : INotificationManager.Default() {
 }
 
 /**
+ * IPowerManager 适配（2026-12-25 设置页接线）：「尽力省电」开关此前走 Default 桩
+ * 恒返回 false、点了无效。引擎侧 Stats 按 Prefs.KEY_ECO_SAVER 决定是否暂停运行/启动/
+ * 权限记录（默认关），这里直接映射同进程引擎 Prefs。
+ */
+class OurPowerManager : IPowerManager.Default() {
+
+    override fun isPowerSaveModeEnabled(): Boolean =
+        Prefs.getBool(Prefs.KEY_ECO_SAVER, false)
+
+    override fun setPowerSaveModeEnabled(enable: Boolean) {
+        Prefs.putBool(Prefs.KEY_ECO_SAVER, enable)
+    }
+}
+
+/**
  * IProfileManager 适配（2026-12-24 回归修复）：
  *  - `getAllRules`/`getEnabledRules`：Default 桩返回 null 导致情景模式列表 NPE 被吞、永远转圈；
  *    官方 RuleInfo 规则引擎在合并包未实现，如实返回空数组（列表页显示为空，不再转圈）。
  *  - `isProfileEnabled`/`setProfileEnabled`：映射引擎 KEY_SCENES_MASTER（CleanupService 场景执行总开关）。
  *  - `addRule`：合并包无规则引擎，回调 onRuleAddFail 诚实告知（编辑器保存时弹出错误对话框）。
  *  - `checkRule`：JSON 基础校验（数组可解析即 valid），YAML 不支持时回调 fail。
+ *  - `isAutoApplyForNewInstalledAppsEnabled`/`isAutoConfigTemplateNotificationEnabled`：策略页两个
+ *    自动配置开关此前走 Default 桩恒 false、点了无效，现映射引擎 KEY_AUTO_CONFIG / KEY_TEMPLATE_NOTIFY。
  */
 class OurProfileManager : IProfileManager.Default() {
+
+    // 策略：启用自动配置（新装 App 套用模板）↔ KEY_AUTO_CONFIG（BootReceiver 消费，默认关）
+    override fun isAutoApplyForNewInstalledAppsEnabled(): Boolean =
+        Prefs.getBool(Prefs.KEY_AUTO_CONFIG, false)
+
+    override fun setAutoApplyForNewInstalledAppsEnabled(enable: Boolean) {
+        Prefs.putBool(Prefs.KEY_AUTO_CONFIG, enable)
+    }
+
+    // 策略：自动配置模板后显示通知 ↔ KEY_TEMPLATE_NOTIFY（默认开，与 BootReceiver 判定一致）
+    override fun isAutoConfigTemplateNotificationEnabled(): Boolean =
+        Prefs.getBool(Prefs.KEY_TEMPLATE_NOTIFY, true)
+
+    override fun setAutoConfigTemplateNotificationEnabled(enable: Boolean) {
+        Prefs.putBool(Prefs.KEY_TEMPLATE_NOTIFY, enable)
+    }
 
     override fun getAllRules(): Array<RuleInfo> = arrayOf()
     override fun getEnabledRules(): Array<RuleInfo> = arrayOf()
