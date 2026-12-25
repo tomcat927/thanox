@@ -464,6 +464,15 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/smart_freeze_widget_info" />
         </receiver>
+
+        <!-- 一键加速/清理：官方 UI 只发广播，复刻引擎在此接收并执行清理 + 提示 -->
+        <receiver
+            android:name="now.fortuitous.thanos.main.OneKeyClearReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="thanox.a.running_process.clear" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>
