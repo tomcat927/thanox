@@ -6,7 +6,7 @@
 
 # NOW — Thanox 当前任务状态（会话先读这个，结束前更新它）
 
-Last updated: 2026-12-25（release minify 入口修复 + 设置页开关接线；记录应用稳定性维护假开关待定）
+Last updated: 2026-12-25（release minify 入口修复 + 设置页开关接线 + 一键加速接收器修复；记录应用稳定性维护假开关待定）
 
 ## 目标与状态
 逐项复刻官方 Thanox Pro（包名 `com.tomcat927.thanox.pro`），以官方 UI 为唯一界面。官方源码固定参考副本：`C:\data\vscode\android\Thanox-upstream`（Tornaco/Thanox tag v8.4，commit `51e9419`）。
@@ -28,6 +28,9 @@ Last updated: 2026-12-25（release minify 入口修复 + 设置页开关接线�
 - **minify 装载崩溃 `db7e3d1`**：release minify 把引擎入口 `com.tomcat927.thanox.pro.xposed.HookEntry` 混淆 → OnePlus 报 `ClassNotFoundException`（port-base-build 一直 `-PnoMinify` 未暴露）。proguard 补 keep `com.tomcat927.thanox.pro.xposed.**`/`core.**`/`LockActivity`。最新 release `v2026.12.25-3672250` 一加装载链全绿（`modules_*.log`：`Loading legacy module com.tomcat927.thanox.pro` → `Loading class ...HookEntry` → `[Thanox] hook loaded in android (pid=2851)` + 9 hook + `XposedServer installed (methods=5)`）。
 - **设置页开关接线 `bc019f0` + `607918c`**：全局白名单/尽力省电/启用自动配置/自动配置模板通知 四个开关此前走 AIDL `Default` 桩（读恒 false、写空操作，UI 显示与实际背道而驰且点了无效），现映射引擎 `Prefs`（`KEY_GLOBAL_WHITELIST`/`KEY_ECO_SAVER`/`KEY_AUTO_CONFIG`/`KEY_TEMPLATE_NOTIFY`）。`v2026.12.25-3672250` 一加真机实测：四开关 UI 显示与 pref 一致，逐个 tap 均双向落盘（eco false↔true、auto_config true↔false、template_notify true↔false、global true↔false），已还原原值。
 - **一加 frp 是「按需模式、不开机自启」**：重启后 adb `15566` 会断（offline），需在手机 frp App 手动启动 `adb-stcp-oneplus-ace3-pro-500814` 配置才能恢复隧道。经验：设置类修复属 App 进程、装包即生效，验证时**不必重启**，尽量别再触发重启以免断隧道。
+- **一键加速无提示修复 `23437aa` + `9a07ff3`（release `v2026.12.25-3672419`）**：官方 UI 首页「一键加速」/进程页清理/快捷方式/QS 磁贴都**只发广播** `thanox.a.running_process.clear`，接收端原本在私有 ThanosService(system_server)，合并单包缺失 → 点击无任何反应。`23437aa` 新增 `OneKeyClearReceiver`（接收→`Rules.cleanBackground()`→Toast「已经清理部分后台任务（n 个）」）。但 `3672395` 实测仍 `ClassNotFoundException`：该类放 app 包 `now.fortuitous.thanos.main` 被 release `-repackageclasses <随机包名>` 改名/删（APK dex 无其描述符，而同 APK `com.tomcat927.thanox.pro.core.BootReceiver/UpdateDownloadReceiver/CleanupService` 描述符都在）。`9a07ff3` 把接收器移到引擎 core 包 `com.tomcat927.thanox.pro.core`（命中 `-keep class com.tomcat927.thanox.pro.core.** {*;}`），Manifest 指向新类。
+- **`v2026.12.25-3672419` 已验证**：APK dex 含 `Lcom/tomcat927/thanox/pro/core/OneKeyClearReceiver;`（旧 app 包描述符已消失）；`dumpsys package` 显示 `com.tomcat927.thanox.pro/.core.OneKeyClearReceiver` 注册该 action；root 显式广播 → `Force stopping`=5（lark/Alipay/clash/universalcopy/idlefish）+ Toast「已经清理部分后台任务（5 个）」（截图）。system_server 旧 hook 未重启仍活（lspd 日志 `[Thanox] blocked autostart ... pid 2851` 持续到装包后），清理走 `Xposed.request("forcestop")` 正常。
+- **一键加速待补**：UI 磁贴点击的 Toast 现场截图未取得——测试时一加前台被 `com.ctg.itrdc.clouddesk`（云电脑横屏）占用/抢焦点，点到了云电脑而非 Thanox 首页；设备已被用户收回使用。代码侧 `sendBroadcast(Intent(T.Actions.ACTION_RUNNING_PROCESS_CLEAR))` 常量与 Manifest filter 完全一致，且有「后台启动」磁贴可正常打开的旁证，待设备方便时补一次整屏点击截图闭环。
 
 ## 已知缺口 / 待定（勿造假开关）
 - **「设置 → 通用 → 应用稳定性维护」开关 = 假开关（待定）**：合并包官方 UI（`SettingsScreen.kt` generalSettings）把它渲染成可点击开关（实测 `checkable=true checked=false clickable=true`），但引擎**无对应实现**——`IActivityManager.isAppStabilityUpKeepEnabled` 走 `AIDL Default` 桩（读恒 false、setter 空操作），引擎里没有该功能键、也没有任何消费点，点开关不产生任何效果。这与本文件「不做假开关」约定冲突。**待定（用户 2026-12-25 指定记录）**：①隐藏该开关（从官方 UI 列表移除），或②后续实现引擎支持。决定前保持现状，但如实标注为「未实现」。
