@@ -465,9 +465,12 @@
                 android:resource="@xml/smart_freeze_widget_info" />
         </receiver>
 
-        <!-- 一键加速/清理：官方 UI 只发广播，复刻引擎在此接收并执行清理 + 提示 -->
+        <!-- 一键加速/清理：官方 UI 只发广播，复刻引擎在此接收并执行清理 + 提示。
+             注意：接收器类放在引擎 core 包（com.tomcat927.thanox.pro.core），
+             该包被 release 的 proguard `-keep com.tomcat927.thanox.pro.core.** {*;}` 强制保名；
+             若放在 app 的 now.fortuitous.thanos.main 包会被 -repackageclasses 改名，运行时 ClassNotFoundException。 -->
         <receiver
-            android:name="now.fortuitous.thanos.main.OneKeyClearReceiver"
+            android:name="com.tomcat927.thanox.pro.core.OneKeyClearReceiver"
             android:exported="false">
             <intent-filter>
                 <action android:name="thanox.a.running_process.clear" />
