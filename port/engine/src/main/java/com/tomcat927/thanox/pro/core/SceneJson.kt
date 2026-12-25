@@ -91,15 +91,16 @@ object SceneJson {
     }
 
     private fun evalTerm(ctx: Context, term: String, vars: Map<String, Any?>): Boolean {
-        val contains = Regex("""^globalVarOf\$([^.\s]+)\.contains\((.*)\)$""").find(term)
+        val t0 = term.trim().removePrefix("(").removeSuffix(")").trim()
+        val contains = Regex("""^globalVarOf\$([^.\s]+)\.contains\((.*)\)$""").find(t0)
         if (contains != null) {
             val list = vars["globalVarOf$" + contains.groupValues[1]] as? List<*> ?: return false
             val needle = argValue(contains.groupValues[2].trim(), vars)
             return needle != null && list.any { it?.toString() == needle }
         }
-        if (!term.contains("==")) return SceneFacts.fact(ctx, term)
-        val left = term.substringBefore("==").trim()
-        val right = term.substringAfter("==").trim().trim('"')
+        if (!t0.contains("==")) return SceneFacts.fact(ctx, t0)
+        val left = t0.substringBefore("==").trim()
+        val right = t0.substringAfter("==").trim().trim('"')
         val lv: String? = when (left) {
             "frontPkgChanged" -> "true"
             "pkgKilled" -> "true"

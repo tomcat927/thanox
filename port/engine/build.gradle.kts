@@ -17,6 +17,8 @@ android {
 }
 
 dependencies {
+    testImplementation(libs.junit)
+
     // Xposed 模块 API（与官方同源：xposed-api-82.jar，仅编译期；CI 从上游 android_sdk 拉取）。
     compileOnly(files(project.rootProject.file("android_sdk/xposed-api-82.jar")))
 

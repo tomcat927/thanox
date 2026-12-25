@@ -216,13 +216,21 @@ object ProfileRules {
         if (Regex("""\b(if|for|foreach)\s*\(""").containsMatchIn(condition)) return "if/循环方言未实现"
         if (condition.contains("return")) return "条件内 return 未实现"
 
-        val unsupported = Regex("""(?:^|[^A-Za-z0-9_$])(hw|pkg|task|data|io|thanos|System|Long|Thread)\.""")
-        if (unsupported.containsMatchIn(raw) || raw.contains("new String[]") ||
+        // 包名本身可能包含 ".thanos."；API 检测只排除点/词字符前缀，避免误伤官方包名。
+        if (hasUnsupportedApi(raw)) {
+            return "未支持 API/高风险动作"
+        }
+        if (raw.contains("new String[]") ||
             raw.contains("/sys/devices/system/cpu/") || raw.contains("settings put secure")) {
             return "未支持 API/高风险动作"
         }
         if (raw.contains("shortcutValue") || raw.contains("args[")) return "快捷指令事实未实现"
         return null
+    }
+
+    internal fun hasUnsupportedApi(raw: String): Boolean {
+        val unsupported = Regex("""(?:^|[^\w.])(hw|pkg|task|data|io|thanos|System|Long|Thread)\.""")
+        return unsupported.containsMatchIn(raw)
     }
 
     /** 执行当前触发器命中的启用规则；返回日志行，供 Stats/logcat 取证。 */
