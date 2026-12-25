@@ -27,6 +27,8 @@ object Prefs {
     const val KEY_STATS = "stats_json"
     const val KEY_ECO_SAVER = "eco_saver_enabled"   // 尽力省电：暂停运行记录
     const val KEY_APPSETS = "appsets_json"           // 应用集（分组）
+    const val KEY_RULES = "profile_rules_json"       // 官方情景规则（RuleRecord.rawJson）
+    const val KEY_RULE_VARS = "profile_rule_vars_json" // 官方规则全局变量
     const val KEY_APPLOCK_PIN = "applock_pin"        // 应用锁 PIN（默认 1234）
     const val KEY_APPLOCK_LOCAL = "applock_local"    // 应用锁本地名单（供前台服务判断）
     const val KEY_APPLOCK_RELOCK_SCREEN = "applock_relock_screen"   // 锁屏后重新验证（默认开）

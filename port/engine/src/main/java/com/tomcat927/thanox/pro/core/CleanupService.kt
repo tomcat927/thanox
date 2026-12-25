@@ -79,11 +79,19 @@ class CleanupService : Service() {
         }
     }
 
-    // 运行时接收 PACKAGE_ADDED（manifest 接收器在 O+ 收不到该隐式广播）：新装 App 自动套模板
+    // 运行时接收 PACKAGE_ADDED/RESTARTED（manifest 接收器在 O+ 收不到该隐式广播）：新装 App 自动套模板；进程被杀触发规则
     private val pkgAddedReceiver = object : BroadcastReceiver() {
         override fun onReceive(ctx: Context, intent: Intent) {
-            if (intent.action == Intent.ACTION_PACKAGE_ADDED) {
-                intent.data?.schemeSpecificPart?.let { applyAutoConfig(ctx, it) }
+            when (intent.action) {
+                Intent.ACTION_PACKAGE_ADDED -> {
+                    intent.data?.schemeSpecificPart?.let { applyAutoConfig(ctx, it) }
+                }
+                Intent.ACTION_PACKAGE_RESTARTED -> {
+                    val pkg = intent.data?.schemeSpecificPart
+                    if (!pkg.isNullOrBlank()) {
+                        runProfiles("pkg_killed", mapOf("pkgKilled" to true, "pkgName" to pkg))
+                    }
+                }
             }
         }
     }
@@ -104,7 +112,10 @@ class CleanupService : Service() {
             addAction(android.bluetooth.BluetoothDevice.ACTION_ACL_DISCONNECTED)
         }
         ContextCompat.registerReceiver(this, sysReceiver, f, ContextCompat.RECEIVER_NOT_EXPORTED)
-        val pf = IntentFilter(Intent.ACTION_PACKAGE_ADDED).apply { addDataScheme("package") }
+        val pf = IntentFilter(Intent.ACTION_PACKAGE_ADDED).apply {
+            addDataScheme("package")
+            addAction(Intent.ACTION_PACKAGE_RESTARTED)
+        }
         ContextCompat.registerReceiver(this, pkgAddedReceiver, pf, ContextCompat.RECEIVER_NOT_EXPORTED)
         scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
         startPolling()
@@ -372,8 +383,9 @@ class CleanupService : Service() {
     /** 条件表达式求值（DSL 子集，委托 SceneFacts）：空=无条件。 */
     private fun conditionMet(c: String): Boolean = SceneFacts.eval(this, c)
 
-    private fun runProfiles(trigger: String) {
+    private fun runProfiles(trigger: String, eventVars: Map<String, Any?> = emptyMap()) {
         if (!Prefs.getBool(Prefs.KEY_SCENES_MASTER, true)) return
+        runProfileRules(trigger, eventVars)
         val list = Profiles.load().filter { it.trigger == trigger && it.enabled && conditionMet(it.condition) }
         if (list.isEmpty()) return
         scope?.launch { for (p in list) execProfile(p) }
@@ -381,9 +393,21 @@ class CleanupService : Service() {
 
     private fun runProfilesForeground(fg: String) {
         if (!Prefs.getBool(Prefs.KEY_SCENES_MASTER, true)) return
+        runProfiles("front_pkg", mapOf("frontPkgChanged" to true, "from" to lastFg, "to" to fg))
         val list = Profiles.load().filter { it.trigger == "foreground" && it.foregroundPkg == fg && it.enabled && conditionMet(it.condition) }
         if (list.isEmpty()) return
         scope?.launch { for (p in list) execProfile(p) }
+    }
+
+    private fun runProfileRules(trigger: String, eventVars: Map<String, Any?> = emptyMap()) {
+        scope?.launch {
+            val lines = try {
+                ProfileRules.run(this@CleanupService, trigger, eventVars)
+            } catch (t: Throwable) {
+                listOf("规则执行失败: ${t.message ?: "?"}")
+            }
+            if (lines.isNotEmpty()) Stats.log("规则[$trigger] ${lines.joinToString(" | ")}")
+        }
     }
 
     private fun execProfile(p: Profile) {

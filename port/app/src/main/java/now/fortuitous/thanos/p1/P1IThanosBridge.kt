@@ -56,6 +56,7 @@ import github.tornaco.android.thanos.core.os.IServiceManager
 import github.tornaco.android.thanos.core.power.IPowerManager
 import github.tornaco.android.thanos.core.pref.IPrefManager
 import github.tornaco.android.thanos.core.profile.IProfileManager
+import github.tornaco.android.thanos.core.profile.GlobalVar
 import github.tornaco.android.thanos.core.profile.IRuleAddCallback
 import github.tornaco.android.thanos.core.profile.IRuleCheckCallback
 import github.tornaco.android.thanos.core.profile.RuleInfo
@@ -67,6 +68,7 @@ import github.tornaco.android.thanos.core.wm.IWindowManager
 import com.tomcat927.thanox.pro.core.AppSet
 import com.tomcat927.thanox.pro.core.AppSets
 import com.tomcat927.thanox.pro.core.Prefs
+import com.tomcat927.thanox.pro.core.ProfileRules as EngineProfileRules
 
 /** 主用户 id（个人版设备单用户；P1 不做多用户区分）。 */
 private const val CURRENT_USER_ID = 0
@@ -902,16 +904,23 @@ class OurPowerManager : IPowerManager.Default() {
 }
 
 /**
- * IProfileManager 适配（2026-12-24 回归修复）：
- *  - `getAllRules`/`getEnabledRules`：Default 桩返回 null 导致情景模式列表 NPE 被吞、永远转圈；
- *    官方 RuleInfo 规则引擎在合并包未实现，如实返回空数组（列表页显示为空，不再转圈）。
- *  - `isProfileEnabled`/`setProfileEnabled`：映射引擎 KEY_SCENES_MASTER（CleanupService 场景执行总开关）。
- *  - `addRule`：合并包无规则引擎，回调 onRuleAddFail 诚实告知（编辑器保存时弹出错误对话框）。
- *  - `checkRule`：JSON 基础校验（数组可解析即 valid），YAML 不支持时回调 fail。
- *  - `isAutoApplyForNewInstalledAppsEnabled`/`isAutoConfigTemplateNotificationEnabled`：策略页两个
- *    自动配置开关此前走 Default 桩恒 false、点了无效，现映射引擎 KEY_AUTO_CONFIG / KEY_TEMPLATE_NOTIFY。
+ * IProfileManager 适配：情景规则列表/开关/编辑器和全局变量映射到 ProfileRules；
+ * 执行只支持 SceneJson 的官方 JSON 方言子集，不支持项会在 check/add 阶段诚实失败。
  */
 class OurProfileManager : IProfileManager.Default() {
+
+    private fun com.tomcat927.thanox.pro.core.ProfileRule.toRuleInfo(): RuleInfo = RuleInfo(
+        id = id,
+        name = name,
+        description = description,
+        ruleString = ruleString,
+        author = author,
+        updateTimeMills = updateTimeMills,
+        enabled = enabled,
+        format = format,
+        versionCode = versionCode,
+        priority = priority,
+    )
 
     // 策略：启用自动配置（新装 App 套用模板）↔ KEY_AUTO_CONFIG（BootReceiver 消费，默认关）
     override fun isAutoApplyForNewInstalledAppsEnabled(): Boolean =
@@ -929,8 +938,13 @@ class OurProfileManager : IProfileManager.Default() {
         Prefs.putBool(Prefs.KEY_TEMPLATE_NOTIFY, enable)
     }
 
-    override fun getAllRules(): Array<RuleInfo> = arrayOf()
-    override fun getEnabledRules(): Array<RuleInfo> = arrayOf()
+    override fun getAllRules(): Array<RuleInfo> = EngineProfileRules.load()
+        .sortedWith(compareByDescending { it.enabled }.thenBy { it.name })
+        .map { it.toRuleInfo() }
+        .toTypedArray()
+
+    override fun getEnabledRules(): Array<RuleInfo> =
+        EngineProfileRules.load().filter { it.enabled }.map { it.toRuleInfo() }.toTypedArray()
 
     override fun isProfileEnabled(): Boolean =
         com.tomcat927.thanox.pro.core.Prefs.getBool(
@@ -950,18 +964,70 @@ class OurProfileManager : IProfileManager.Default() {
         callback: IRuleAddCallback?,
         format: Int
     ) {
-        // 合并包无规则引擎（RuleInfo DSL），诚实失败而非静默。
-        callback?.onRuleAddFail(
-            1,
-            "此版本未实现情景规则引擎（profile rule engine），无法保存规则"
-        )
+        addRuleInternal(author, versionCode, ruleJson, callback, format, null)
+    }
+
+    override fun addRuleIfNotExists(
+        author: String?,
+        versionCode: Int,
+        ruleJson: String?,
+        callback: IRuleAddCallback?,
+        format: Int
+    ) {
+        val name = EngineProfileRules.parseRuleOrNull(ruleJson)?.name
+        if (name != null && EngineProfileRules.getRuleByName(name) != null) {
+            callback?.onRuleAddSuccess()
+        } else {
+            addRuleInternal(author, versionCode, ruleJson, callback, format, null)
+        }
+    }
+
+    override fun updateRule(
+        ruleId: Int,
+        ruleJson: String?,
+        callback: IRuleAddCallback?,
+        format: Int
+    ) {
+        addRuleInternal(null, 1, ruleJson, callback, format, ruleId)
+    }
+
+    override fun deleteRule(ruleId: Int) {
+        EngineProfileRules.remove(ruleId)
+    }
+
+    override fun enableRule(ruleId: Int): Boolean = EngineProfileRules.setEnabled(ruleId, true)
+    override fun disableRule(ruleId: Int): Boolean = EngineProfileRules.setEnabled(ruleId, false)
+    override fun isRuleEnabled(ruleId: Int): Boolean =
+        EngineProfileRules.getRuleById(ruleId)?.enabled ?: false
+    override fun isRuleExists(ruleId: Int): Boolean = EngineProfileRules.getRuleById(ruleId) != null
+
+    override fun getRuleById(ruleId: Int): RuleInfo? = EngineProfileRules.getRuleById(ruleId)?.toRuleInfo()
+    override fun getRuleByName(ruleName: String?): RuleInfo? = EngineProfileRules.getRuleByName(ruleName)?.toRuleInfo()
+    override fun enableRuleByName(ruleName: String?): Boolean {
+        val r = EngineProfileRules.getRuleByName(ruleName) ?: return false
+        return EngineProfileRules.setEnabled(r.id, true)
+    }
+    override fun disableRuleByName(ruleName: String?): Boolean {
+        val r = EngineProfileRules.getRuleByName(ruleName) ?: return false
+        return EngineProfileRules.setEnabled(r.id, false)
+    }
+
+    override fun parseRuleOrNull(ruleString: String?, format: Int): RuleInfo? {
+        if (format != 0) return null
+        return EngineProfileRules.parseRuleOrNull(ruleString)?.toRuleInfo()
     }
 
     override fun checkRule(ruleJson: String?, callback: IRuleCheckCallback?, format: Int) {
         val json = ruleJson ?: ""
         if (format == 0) { // RULE_FORMAT_JSON
             try {
-                org.json.JSONArray(json)
+                val rule = EngineProfileRules.parseRuleOrNull(json)
+                    ?: return callback?.onInvalid(4, "rawJson 缺少规则对象")
+                val reason = EngineProfileRules.unsupportedReason(json, EngineProfileRules.varNames())
+                if (reason != null) {
+                    callback?.onInvalid(5, "此版本未支持该规则子集：$reason")
+                    return
+                }
                 val probe = RuleInfo(0, "", "", json, "", 0L, false, format, 1, 1)
                 callback?.onValid(probe)
             } catch (e: Throwable) {
@@ -970,6 +1036,70 @@ class OurProfileManager : IProfileManager.Default() {
         } else {
             callback?.onInvalid(3, "此版本仅支持 JSON 格式")
         }
+    }
+
+    private fun addRuleInternal(
+        author: String?,
+        versionCode: Int,
+        ruleJson: String?,
+        callback: IRuleAddCallback?,
+        format: Int,
+        ruleId: Int?,
+    ) {
+        if (format != 0) {
+            callback?.onRuleAddFail(3, "此版本仅支持 JSON 格式")
+            return
+        }
+        val rule = EngineProfileRules.parseRuleOrNull(ruleJson)
+        if (rule == null) {
+            callback?.onRuleAddFail(4, "rawJson 语法错误")
+            return
+        }
+        val reason = EngineProfileRules.unsupportedRuleReason(ruleJson, rule)
+        if (reason != null) {
+            callback?.onRuleAddFail(5, "此版本未支持该规则子集：$reason")
+            return
+        }
+        val result = if (ruleId == null) {
+            EngineProfileRules.addRule(author ?: "Thanox", versionCode, ruleJson, rule)
+        } else {
+            EngineProfileRules.updateRule(ruleId, ruleJson, rule)
+        }
+        if (result) callback?.onRuleAddSuccess() else callback?.onRuleAddFail(6, "保存规则失败")
+    }
+
+    override fun addGlobalRuleVar(varName: String?, varArray: Array<out String>?): Boolean {
+        val name = varName?.trim().takeUnless { it.isNullOrEmpty() } ?: return false
+        EngineProfileRules.setVar(name, varArray?.mapNotNull { it } ?: emptyList())
+        return true
+    }
+
+    override fun appendGlobalRuleVar(varName: String?, varArray: Array<out String>?): Boolean {
+        val name = varName?.trim().takeUnless { it.isNullOrEmpty() } ?: return false
+        EngineProfileRules.appendVar(name, varArray?.mapNotNull { it } ?: emptyList())
+        return true
+    }
+
+    override fun removeGlobalRuleVar(varName: String?): Boolean {
+        val name = varName?.trim().takeUnless { it.isNullOrEmpty() } ?: return false
+        EngineProfileRules.removeVar(name)
+        return true
+    }
+
+    override fun getAllGlobalRuleVarNames(): Array<String> =
+        EngineProfileRules.vars().map { it.name }.toTypedArray()
+
+    override fun getGlobalRuleVarByName(varName: String?): Array<String> =
+        EngineProfileRules.vars().firstOrNull { it.name == varName }?.values?.toTypedArray() ?: arrayOf()
+
+    override fun getAllGlobalRuleVar(): Array<GlobalVar> =
+        EngineProfileRules.vars().map { GlobalVar(it.name, it.values) }.toTypedArray()
+
+    override fun isGlobalRuleVarByNameExists(varName: String?): Boolean =
+        EngineProfileRules.varNames().contains(varName)
+
+    override fun publishStringFact(source: Int, factValue: String?, delayMills: Long, args: Array<out String>?) {
+        // 当前导入子集不消费 custom fact；蓝牙延时关闭这类规则已在导入阶段跳过。
     }
 }
 

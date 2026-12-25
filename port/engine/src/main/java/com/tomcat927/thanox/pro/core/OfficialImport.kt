@@ -2,9 +2,12 @@ package com.tomcat927.thanox.pro.core
 
 import android.content.Context
 import android.net.Uri
+import android.database.sqlite.SQLiteDatabase
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.InputStream
+import java.io.FileOutputStream
 import java.util.zip.ZipInputStream
 
 /**
@@ -13,7 +16,8 @@ import java.util.zip.ZipInputStream
  * 映射：bg_restrict→后台运行限制；clean_up_on_task_removed→任务清理；start_blocking→后台启动/自启拦截；
  *       blocked_wakelocks→唤醒锁（取 pkg 前缀）；op_reminding→权限提醒；screen_on_notification→通知亮屏；
  *       smart_freeze→智能冻结；app_lock→应用锁；thanos.xml→部分功能开关；pkg_sets_2→自定义应用集。
- * 不导入：情景规则(rules DB/DSL)、配置模板、跨应用启动控制、传感器禁用、智能待机、常驻、隐私伪装等。
+ * 情景规则只导入可执行子集：rules/db/rule.db + rules/global_rule_vars.xml；
+ * 不导入：配置模板、跨应用启动控制、传感器禁用、智能待机、常驻、隐私伪装等。
  */
 object OfficialImport {
     private val pkgRe = Regex("^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z0-9_]+)+$")
@@ -22,7 +26,8 @@ object OfficialImport {
     private val knownEntries = setOf(
         "bg_restrict_pkgs.xml", "clean_up_on_task_removed_pkgs.xml", "start_blocking_pkgs.xml",
         "blocked_wakelocks.xml", "op_reminding_pkgs.xml", "screen_on_notification_pkgs.xml",
-        "smart_freeze_pkgs.xml", "app_lock_pkgs.xml", "thanos.xml", "pkg_sets_2.xml"
+        "smart_freeze_pkgs.xml", "app_lock_pkgs.xml", "thanos.xml", "pkg_sets_2.xml",
+        "rule.db", "global_rule_vars.xml"
     )
 
     private fun unescape(s: String): String = s
@@ -57,25 +62,66 @@ object OfficialImport {
 
     fun importStream(ctx: Context, ins: InputStream): String {
         val entries = HashMap<String, String>()
+        var ruleDbFile: File? = null
         try {
             ZipInputStream(ins).use { zis ->
                 var e = zis.nextEntry
                 while (e != null) {
-                    val name = e.name.substringAfterLast('/')
-                    if (!e.isDirectory && name.endsWith(".xml")) entries[name] = String(zis.readBytes(), Charsets.UTF_8)
+                    val name = e.name.trimStart('/').replace('\\', '/')
+                    val base = name.substringAfterLast('/')
+                    if (!e.isDirectory && base == "rule.db") {
+                        val target = ruleDbFile ?: newTempRuleDb(ctx).also { ruleDbFile = it }
+                        FileOutputStream(target).use { zis.copyTo(it) }
+                    } else if (!e.isDirectory && name == "rules/db/rule.db-wal") {
+                        val target = ruleDbFile ?: newTempRuleDb(ctx).also { ruleDbFile = it }
+                        FileOutputStream(target.absolutePath + "-wal").use { zis.copyTo(it) }
+                    } else if (!e.isDirectory && name == "rules/db/rule.db-shm") {
+                        val target = ruleDbFile ?: newTempRuleDb(ctx).also { ruleDbFile = it }
+                        FileOutputStream(target.absolutePath + "-shm").use { zis.copyTo(it) }
+                    } else if (!e.isDirectory && base.endsWith(".xml")) {
+                        entries[name] = String(zis.readBytes(), Charsets.UTF_8)
+                    }
                     e = zis.nextEntry
                 }
             }
         } catch (t: Throwable) {
+            ruleDbFile?.delete()
             return "解析失败：${t.message}"
         }
 
-        if (entries.keys.none { it in knownEntries }) {
+        if (entries.keys.none { it.substringAfterLast('/') in knownEntries || it in knownEntries } && ruleDbFile == null) {
             return "解析失败：不是有效的官方 Thanox 备份（未发现可导入名单）"
         }
 
         val sb = StringBuilder()
         val prot = try { AppOps.systemProtected(ctx) } catch (_: Throwable) { setOf(ctx.packageName) }
+
+        // 官方全局规则变量（name → JSON string list），必须先导入，导入器用它判定缺变量。
+        val varsXml = entries["rules/global_rule_vars.xml"] ?: entries["global_rule_vars.xml"]
+        if (varsXml != null) {
+            val re = Regex("""<string\s+name="([^"]+)">(.*?)</string>""", RegexOption.DOT_MATCHES_ALL)
+            for (m in re.findAll(varsXml)) {
+                val values = try { JSONArray(unescape(m.groupValues[2])) } catch (_: Throwable) { null }
+                if (values != null) {
+                    val list = ArrayList<String>()
+                    for (i in 0 until values.length()) list.add(values.optString(i))
+                    ProfileRules.setVar(m.groupValues[1], list)
+                }
+            }
+            sb.append("规则变量 ${ProfileRules.vars().size}；")
+        }
+
+        ruleDbFile?.let { file ->
+            try {
+                importRuleDb(ctx, file, ProfileRules.varNames(), sb)
+            } catch (t: Throwable) {
+                sb.append("规则导入失败 ${t.message ?: "?"}；")
+            } finally {
+                file.delete()
+                File(file.absolutePath + "-wal").delete()
+                File(file.absolutePath + "-shm").delete()
+            }
+        }
 
         // 名单类：备份中存在对应文件就按内容覆盖（空名单也覆盖，保证恢复语义一致）
         if (entries.containsKey("bg_restrict_pkgs.xml")) {
@@ -182,5 +228,83 @@ object OfficialImport {
         val msg = sb.toString().ifBlank { "未发现可导入名单（备份为空或不含对应文件）" }
         Stats.log("导入官方备份：$msg")
         return msg
+    }
+
+    private fun newTempRuleDb(ctx: Context): File {
+        ctx.cacheDir.mkdirs()
+        val f = File(ctx.cacheDir, "official_rule_${System.nanoTime()}.db")
+        f.deleteOnExit()
+        return f
+    }
+
+    /** WAL 读出前已把 db/wal/shm 落到同目录同名文件，否则 SQLite 可能读到旧 checkpoint 数据。 */
+    private fun importRuleDb(ctx: Context, dbFile: File, availableVars: Set<String>, sb: StringBuilder) {
+        val db = SQLiteDatabase.openDatabase(dbFile.absolutePath, null, SQLiteDatabase.OPEN_READONLY)
+        var imported = 0
+        var skipped = 0
+        val reasons = LinkedHashMap<String, Int>()
+        try {
+            db.rawQuery(
+                "SELECT id, enabled, creationTime, lastUpdateTime, format, rawJson, author, versionCode " +
+                    "FROM RuleRecord ORDER BY id", null
+            ).use { c ->
+                while (c.moveToNext()) {
+                    val id = c.getInt(0)
+                    val enabled = c.getInt(1) != 0
+                    val updateTime = c.getLong(3)
+                    val format = c.getInt(4)
+                    val rawJson = c.getString(5) ?: ""
+                    val author = c.getString(6) ?: "Thanox"
+                    val versionCode = c.getInt(7)
+                    try {
+                        val parsed = SceneJson.parse(rawJson).firstOrNull()
+                        if (parsed == null) {
+                            skipped++
+                            addReason(reasons, "rawJson 解析失败")
+                            continue
+                        }
+                        val reason = ProfileRules.unsupportedReason(rawJson, availableVars)
+                        if (reason != null) {
+                            skipped++
+                            addReason(reasons, reason)
+                            continue
+                        }
+                        val saved = ProfileRules.upsert(
+                            ProfileRule(
+                                id = id,
+                                name = parsed.name,
+                                description = parsed.description,
+                                ruleString = rawJson,
+                                author = author,
+                                updateTimeMills = updateTime,
+                                enabled = enabled,
+                                format = format,
+                                versionCode = versionCode,
+                                priority = parsed.priority,
+                            )
+                        )
+                        if (saved != ProfileRules.UpsertResult.UNCHANGED) imported++
+                        else {
+                            skipped++
+                            addReason(reasons, "已存在相同规则")
+                        }
+                    } catch (_: Throwable) {
+                        skipped++
+                        addReason(reasons, "单条解析失败")
+                    }
+                }
+            }
+        } finally {
+            db.close()
+        }
+        if (imported > 0 || skipped > 0) {
+            sb.append("规则 导入 $imported / 跳过 $skipped")
+            if (reasons.isNotEmpty()) sb.append("（${reasons.entries.joinToString("；") { "${it.value} ${it.key}" }}）")
+            sb.append("；")
+        }
+    }
+
+    private fun addReason(reasons: MutableMap<String, Int>, reason: String) {
+        reasons[reason] = (reasons[reason] ?: 0) + 1
     }
 }
