@@ -88,6 +88,8 @@ object Rules {
     fun cleanBackground(): Int {
         val allow = try { Prefs.allow() } catch (_: Throwable) { mutableSetOf<String>() }
         val protect = try { Prefs.protect() } catch (_: Throwable) { mutableSetOf<String>() }
+        // 「后台运行」页勾选=未进 bg_restrict。官方文案承诺这些应用在锁屏清理和一键加速时保留。
+        val bgRestricted = try { XposedFiles.lines("bg_restrict") } catch (_: Throwable) { emptySet<String>() }
         val keepFg = Prefs.getBool(Prefs.KEY_RUN_KEEP_FG, true)
         val keepNotif = Prefs.getBool(Prefs.KEY_RUN_KEEP_NOTIF, false)
         val keepRecent = Prefs.getBool(Prefs.KEY_RUN_KEEP_RECENT, false)
@@ -118,7 +120,7 @@ object Rules {
         val sysProt = AppOps.protectedSystemPkgs()
         var n = 0
         for (p in running.intersect(third)) {
-            if (p == "com.tomcat927.thanox.pro" || allow.contains(p) || protect.contains(p)) continue
+            if (p == "com.tomcat927.thanox.pro" || allow.contains(p) || protect.contains(p) || p !in bgRestricted) continue
             if (p in sysProt) continue                       // 当前输入法/桌面：清理绝不杀
             if (keepFg && p == fg) continue
             if (keepNotif && p in notifSet) continue
