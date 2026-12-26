@@ -6,7 +6,7 @@
 
 # NOW — Thanox 当前任务状态（会话先读这个，结束前更新它）
 
-Last updated: 2026-12-26（一键加速已遵守后台运行开关；MicroG RE 保留待用户主动验证）
+Last updated: 2026-12-26（后台运行语义已对齐官方：仅清理，不拦启动）
 
 ## 目标与状态
 逐项复刻官方 Thanox Pro（包名 `com.tomcat927.thanox.pro`），以官方 UI 为唯一界面。官方源码固定参考副本：`C:\data\vscode\android\Thanox-upstream`（Tornaco/Thanox tag v8.4，commit `51e9419`）。
@@ -47,6 +47,7 @@ Last updated: 2026-12-26（一键加速已遵守后台运行开关；MicroG RE �
 - **一加重启后 MicroG RE 只读核对（2026-12-26 11:04）**：`app.revanced.android.gms` 无 pid、无服务、`stopped=true`；`allow_pkgs`/`exempt_pkgs` 均为指定 6 项且无 MicroG RE。UI「后台运行」列表显示的开关状态不是当前进程状态，且 MicroG RE 未加 `bg_restrict` 是为允许 YouTube/Morphe 关联启动。APK 为 `2026.12.26(3673617)`，`CleanupService` 前台运行；stats 曾记录 11:00:35 `[手动] 已清理 2 个`。若 UI 点击仍无 Toast，需抓取点击时刻 logcat/stats 进一步定位。
 - **一加桌面入口丢失修复（2026-12-26）**：根因是 `build.yml` 仍构建旧根 `:app`（无 UI launcher 的引擎壳），push main 后误装 `2026.12.26(3673617)`；包/数据仍在，但 PM 无 LAUNCHER activity。已切 build.yml 到 port 合并包 `:app:assembleRowRelease`（JDK21/Gradle8.11.1/android_sdk，artifact 路径 `port/out/app/**/*.apk`）。首次构建又暴露 Java 调用 Kotlin companion 方法缺 `@JvmStatic`（快捷方式/QS 磁贴），`115b29a` 补上后 CI `51890320397` 绿；一加覆盖安装 `2026.12.26(3673648)`，`cmd package resolve-activity` 已解析 `com.tomcat927.thanox.pro/now.fortuitous.thanos.main.NavActivity` + LAUNCHER，进程存活。后续从 `thanox-release-apk` 安装入口产物。
 - **一键加速遵守后台运行开关（2026-12-26）**：用户指出 MicroG RE 在「后台运行」显示打开但仍会被一键加速清理。根因是 `Rules.cleanBackground()` 只保留 `allow_pkgs`/`protect_pkgs`，未读 `bg_restrict`；而该页开关状态映射为“未进名单=打开”。修复 `1b58835` 后循环保留条件包含 `p !in bgRestricted`，与官方 tips（锁屏清理和一键加速均保留勾选项）一致。CI `51894138720` 绿；一加覆盖安装 `2026.12.26(3673684)`。只读核对：`bg_restrict` 无 `app.revanced.android.gms`，MicroG RE 当前 pid `28664`；是否被实际保留待用户点一键加速后核对 stats/logcat。
+- **后台运行语义收敛（2026-12-26）**：官方 `feature_desc_bg_restrict` 只承诺锁屏清理/一键加速保留，未承诺拦截 service/broadcast/provider 启动；官方 profile `kill-bg-app.json` 对“后台运行禁止列表”的行为是前台切换离开 6 秒后强停。原 `ProcStartObserver` 把 `bg_restrict` 当作后台进程启动黑名单，会导致关闭 MicroG RE 后无法被 YouTube/Morphe 关联启动。`0ea9071` 移除该误用，`autostart_block` 继续负责启动拦截。CI `51896086497` 绿，一加已装 `2026.12.26(3673702)`。尝试 root 直写 `bg_restrict` 关闭 MicroG RE 被设备 SELinux/权限拒绝（`magisk:s0` 读/写 `system_data_file` 名单失败），改由用户在 Thanox UI 手动关闭后核对。
 
 ## 已知缺口 / 待定（勿造假开关）
 - **「设置 → 通用 → 应用稳定性维护」开关 = 假开关（待定）**：合并包官方 UI（`SettingsScreen.kt` generalSettings）把它渲染成可点击开关（实测 `checkable=true checked=false clickable=true`），但引擎**无对应实现**——`IActivityManager.isAppStabilityUpKeepEnabled` 走 `AIDL Default` 桩（读恒 false、setter 空操作），引擎里没有该功能键、也没有任何消费点，点开关不产生任何效果。这与本文件「不做假开关」约定冲突。**待定（用户 2026-12-25 指定记录）**：①隐藏该开关（从官方 UI 列表移除），或②后续实现引擎支持。决定前保持现状，但如实标注为「未实现」。

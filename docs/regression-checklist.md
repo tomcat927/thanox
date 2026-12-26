@@ -22,7 +22,7 @@
 | 进程管理 | 「运行中 - N」真实进程/服务（`proc` op） | ✅（`154795a`：5 项真实应用 + trace count=74 svc=78） |
 | 后台启动（逐行开关） | 开关写 `autostart_block`（fileappend/filewrite） | ✅（op 取证：开飞书→+lark 行、关→移除且无丢失） |
 | 后台启动（全局开关） | 哨兵 `autostart_block_off`（filewrite/filedel） | ✅（关→生成内容 `1`、开→删除） |
-| 后台运行（逐行/全局） | 同构 `bg_restrict`/`bg_restrict_off`；行开关打开=不在 `bg_restrict` | ✅（2026-12-24 合并包真机：逐行点「核心破解」→`bg_restrict` 841→843 行、+`com.coderstory.toolkit`，再点回→841 行/toolkit 0；全局关→哨兵 `bg_restrict_off` 内容 `1`(1B)，开→哨兵删除） |
+| 后台运行（逐行/全局） | 同构 `bg_restrict`/`bg_restrict_off`；行开关打开=不在 `bg_restrict`；名单只影响锁屏/一键加速清理，不拦截后台启动 | ✅（2026-12-24 合并包真机：逐行点「核心破解」→`bg_restrict` 841→843 行、+`com.coderstory.toolkit`，再点回→841 行/toolkit 0；全局关→哨兵 `bg_restrict_off` 内容 `1`(1B)，开→哨兵删除。2026-12-26 `0ea9071` 对齐官方语义：`ProcStartObserver` 不再用 `bg_restrict` 拦启动） |
 | 任务清理 / 智能冻结 | 勾选直写 `thanox_prefs.xml`（同进程 `Prefs`） | ✅（`959e1eb`：`task_clean_pkgs`/`freeze_pkgs` 直写核实） |
 | 一键加速 | 清理后台 + Toast「已经清理部分后台任务」，保留 `allow/protect` 和后台运行开关打开的应用 | ✅（2026-12-24 真机：点「加速」→运行数 39→34、内存 4.86→4.80GB；白名单 `io.github.acedroidx.frp` 存活 pid 6176。注：首次点击只唤醒屏幕，需再点一次。2026-12-26 修复 `1b58835`：`Rules.cleanBackground()` 补读 `bg_restrict`，勾选“后台运行”的应用在一键加速时保留） |
 | 权限管理 | 记录页 + `perm_log` | ✅（页面正常；perm_log 运行时追加 1 行已观察） |
