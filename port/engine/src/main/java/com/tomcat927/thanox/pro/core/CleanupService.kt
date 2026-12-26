@@ -39,6 +39,7 @@ class CleanupService : Service() {
         const val NOTIF_ID = 1001
         const val ACTION_CLEANUP_NOW = "com.tomcat927.thanox.pro.CLEANUP_NOW"
 
+        @JvmStatic
         fun cleanupIntent(context: Context): Intent =
             Intent(context, CleanupService::class.java)
                 .setAction(ACTION_CLEANUP_NOW)
