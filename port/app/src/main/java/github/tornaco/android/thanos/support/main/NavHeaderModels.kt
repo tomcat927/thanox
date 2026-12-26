@@ -133,7 +133,7 @@ private fun UsageRing(label: String, percent: Int, detail: String) {
                 progress = percent.coerceIn(0, 100).toFloat(),
                 progressBarColor = MaterialTheme.colorScheme.primary,
                 progressBarWidth = 6.dp,
-                backgroundProgressBarColor = MaterialTheme.colorScheme.surfaceVariant,
+                backgroundProgressBarColor = MaterialTheme.colorScheme.outlineVariant,
                 backgroundProgressBarWidth = 6.dp,
                 roundBorder = true,
             ) {
