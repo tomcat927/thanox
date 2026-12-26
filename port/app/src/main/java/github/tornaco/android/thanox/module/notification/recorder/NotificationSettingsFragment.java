@@ -33,7 +33,7 @@ public class NotificationSettingsFragment extends BasePreferenceFragmentCompat {
         if (thanos.isServiceInstalled()) {
             Objects.requireNonNull(nrt).setChecked(false);
             nrt.setEnabled(false);
-            nrt.setSummary(getString(R.string.module_notification_recorder_unimplemented_summary));
+            nrt.setSummary(getString(github.tornaco.android.thanos.res.R.string.module_notification_recorder_unimplemented_summary));
         }
 
         SwitchPreferenceCompat nrn = findPreference(getString(R.string.key_enable_nr_n));
@@ -51,14 +51,14 @@ public class NotificationSettingsFragment extends BasePreferenceFragmentCompat {
             Objects.requireNonNull(nrClip).setVisible(true);
             Objects.requireNonNull(nrClip).setChecked(false);
             nrClip.setEnabled(false);
-            nrClip.setSummary(getString(R.string.module_notification_recorder_unimplemented_summary));
+            nrClip.setSummary(getString(github.tornaco.android.thanos.res.R.string.module_notification_recorder_unimplemented_summary));
         }
 
         SwitchPreferenceCompat toastInfo = findPreference(getString(R.string.key_enable_toast_info));
         if (thanos.isServiceInstalled()) {
             Objects.requireNonNull(toastInfo).setChecked(false);
             toastInfo.setEnabled(false);
-            toastInfo.setSummary(getString(R.string.module_notification_recorder_unimplemented_summary));
+            toastInfo.setSummary(getString(github.tornaco.android.thanos.res.R.string.module_notification_recorder_unimplemented_summary));
         }
 
         Preference nrAppsPref = findPreference(getString(R.string.key_nr_apps));
