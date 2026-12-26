@@ -48,7 +48,7 @@ Last updated: 2026-12-26（后台运行语义已对齐官方：仅清理，不�
 - **一加桌面入口丢失修复（2026-12-26）**：根因是 `build.yml` 仍构建旧根 `:app`（无 UI launcher 的引擎壳），push main 后误装 `2026.12.26(3673617)`；包/数据仍在，但 PM 无 LAUNCHER activity。已切 build.yml 到 port 合并包 `:app:assembleRowRelease`（JDK21/Gradle8.11.1/android_sdk，artifact 路径 `port/out/app/**/*.apk`）。首次构建又暴露 Java 调用 Kotlin companion 方法缺 `@JvmStatic`（快捷方式/QS 磁贴），`115b29a` 补上后 CI `51890320397` 绿；一加覆盖安装 `2026.12.26(3673648)`，`cmd package resolve-activity` 已解析 `com.tomcat927.thanox.pro/now.fortuitous.thanos.main.NavActivity` + LAUNCHER，进程存活。后续从 `thanox-release-apk` 安装入口产物。
 - **一键加速遵守后台运行开关（2026-12-26）**：用户指出 MicroG RE 在「后台运行」显示打开但仍会被一键加速清理。根因是 `Rules.cleanBackground()` 只保留 `allow_pkgs`/`protect_pkgs`，未读 `bg_restrict`；而该页开关状态映射为“未进名单=打开”。修复 `1b58835` 后循环保留条件包含 `p !in bgRestricted`，与官方 tips（锁屏清理和一键加速均保留勾选项）一致。CI `51894138720` 绿；一加覆盖安装 `2026.12.26(3673684)`。只读核对：`bg_restrict` 无 `app.revanced.android.gms`，MicroG RE 当前 pid `28664`；是否被实际保留待用户点一键加速后核对 stats/logcat。
 - **后台运行语义收敛（2026-12-26）**：官方 `feature_desc_bg_restrict` 只承诺锁屏清理/一键加速保留，未承诺拦截 service/broadcast/provider 启动；官方 profile `kill-bg-app.json` 对“后台运行禁止列表”的行为是前台切换离开 6 秒后强停。原 `ProcStartObserver` 把 `bg_restrict` 当作后台进程启动黑名单，会导致关闭 MicroG RE 后无法被 YouTube/Morphe 关联启动。`0ea9071` 移除该误用，`autostart_block` 继续负责启动拦截。CI `51896086497` 绿，一加已装 `2026.12.26(3673702)`。尝试 root 直写 `bg_restrict` 关闭 MicroG RE 被设备 SELinux/权限拒绝（`magisk:s0` 读/写 `system_data_file` 名单失败），改由用户在 Thanox UI 手动关闭后核对。
-- **优先级 1–4 收尾（2026-12-26）**：应用稳定性维护假开关已移除；导入器补 `resident_pkgs` 与 `start_rules` DENY 子集；规则 DSL 支持顶层 if/else-if 安全分支，样本 id 22 预期可导入（摘要应为 9/15）。官方通知记录器接入 `NotifWakeHook` 的 NMS hook，记录文件为 `/data/system/thanox_x/notif_record_*`；开关、全部应用/每应用名单、分页/关键词/日期查询、统计和清空经 P1 bridge 映射；Toast/Clipboard 继续禁用并标注未实现。待 CI 与 Redmi 真机回归后补 run ID 和版本号。
+- **优先级 1–4 收尾（2026-12-26）**：应用稳定性维护假开关已移除；导入器补 `resident_pkgs` 与 `start_rules` DENY 子集；规则 DSL 支持顶层 if/else-if 安全分支。官方通知记录器接入 `NotifWakeHook` 的 NMS hook，记录文件为 `/data/system/thanox_x/notif_record_*`；开关、全部应用/每应用名单、分页/关键词/日期查询、统计和清空经 P1 bridge 映射；Toast/Clipboard 继续禁用并标注未实现。main HEAD `7b7ded5`，CI run `51923990354` success；Redmi 安装 `2026.12.26(3673969)` 后完整样本 UI 导入实测摘要为「规则变量 11；规则 导入 9 / 跳过 15（8 if/循环方言未实现；7 未支持 API/高风险动作）」，prefs 有 9 条规则和 11 个变量，规则 UI 显示启用 1/2/3/16/22/26、禁用 9/23/24。
 
 ## 已知缺口 / 待定（勿造假开关）
 - **「设置 → 通用 → 应用稳定性维护」开关已移除**：引擎仍无对应实现，`IActivityManager.isAppStabilityUpKeepEnabled` 保留兼容层但不再被设置页消费；UI/SettingsState 已删除该字段与开关，避免假开关。
@@ -56,7 +56,7 @@ Last updated: 2026-12-26（后台运行语义已对齐官方：仅清理，不�
 ## 下一步（按顺序）
 1. ~~合并回 main~~ 已完成（`f1217b4`，CI success）。可选后续：①清理根 `:app` 旧壳（保留与否待定——它仍可编译，作为回滚参考成本低）；②`build.yml` 是否需要触发条件/产物调整（当前每次 push main 都构建根 :app）。
 2. 每步：只 add 本任务路径 → `git diff --cached --check` → commit → push → CI → 真机证据 → 文档。
-3. **规则导入后续**：已导入可执行子集；如需继续扩展 `if/else if`、循环、WiFi/蓝牙/data/io/thanos API 与自定义事实，先按 `docs/rule-import.md` 的样本与安全边界设计，不引入假成功。
+3. **规则导入后续**：已导入可执行子集；如需继续扩展循环、WiFi/蓝牙/data/io/thanos API 与自定义事实，先按 `docs/rule-import.md` 的样本与安全边界设计，不引入假成功。
 4. 真机取证踩坑（2026-12-24）：`input` 无反应先 `screencap` 看是否全黑=屏幕已灭（约 30s 超时），`input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard` 后再操作；偶发横屏时 `input` 坐标按 `cur=2400x1080` 取（勿用竖屏 y 值，滑动起点越界会静默失效）；隧道 `device offline` 先 `adb disconnect/connect 127.0.0.1:15569` 重连，本机 visitor 进程死了要 `stcp-tunnel.ps1 start` 重启；讯飞输入法会吞 `input text`（字符进候选栏不 commit），需临时 `ime set com.android.inputmethod.latin/.LatinIME`，测完还原；`AioAppListActivity` 未 exported 不能 `am start` 直达；对话框「确定」按钮可能被键盘遮挡，先 BACK 收键盘再点；AppPicker 多选行点击后图标变红勾、确认 FAB 在右下角「完成」。
 
 ## 关键决策 / 约定
