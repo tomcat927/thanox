@@ -34,6 +34,7 @@ object SceneJson {
     data class Branch(val condition: String, val actions: List<String>)
 
     private const val OFFICIAL_PKG = "github.tornaco.android.thanos"
+    private const val SCANNER_STEP_LIMIT = 100_000
 
     fun parse(json: String): List<Rule> {
         val arr = try { JSONArray(json) } catch (_: Throwable) { return emptyList() }
@@ -99,7 +100,9 @@ object SceneJson {
         var depth = 0
         var quote: Char? = null
         var i = start
+        var steps = 0
         while (i < s.length) {
+            if (++steps > SCANNER_STEP_LIMIT) return null
             val c = s[i]
             if (quote != null) {
                 if (c == '\\') i += 2
@@ -125,7 +128,9 @@ object SceneJson {
         var quote: Char? = null
         var start = 0
         var i = 0
+        var steps = 0
         while (i < body.length) {
+            if (++steps > SCANNER_STEP_LIMIT) return null
             val c = body[i]
             if (quote != null) {
                 if (c == '\\') i += 2
@@ -162,7 +167,9 @@ object SceneJson {
     private fun hasTopLevelPlus(action: String): Boolean {
         var quote: Char? = null
         var i = 0
+        var steps = 0
         while (i < action.length) {
+            if (++steps > SCANNER_STEP_LIMIT) return true
             val c = action[i]
             if (quote != null) {
                 if (c == '\\') i += 2
