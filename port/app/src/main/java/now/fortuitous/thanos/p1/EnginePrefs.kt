@@ -31,6 +31,8 @@ object EnginePrefs {
             "applockLocal" -> Prefs.applockLocal().toSet()
             "recentExclude" -> Prefs.recentExcludes().toSet()
             "ask" -> Prefs.ask().toSet()
+            "smartStandby" -> Prefs.smartStandby().toSet()
+            "recentBlur" -> Prefs.recentBlur().toSet()
             else -> emptySet()
         }
     }
@@ -87,6 +89,16 @@ object EnginePrefs {
                 val s = Prefs.ask()
                 if (present) s.add(pkg) else s.remove(pkg)
                 Prefs.setAsk(s)
+            }
+            "smartStandby" -> {
+                val s = Prefs.smartStandby()
+                if (present) s.add(pkg) else s.remove(pkg)
+                Prefs.setSmartStandby(s)
+            }
+            "recentBlur" -> {
+                val s = Prefs.recentBlur()
+                if (present) s.add(pkg) else s.remove(pkg)
+                Prefs.setRecentBlur(s)
             }
         }
     }

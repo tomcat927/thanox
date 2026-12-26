@@ -624,6 +624,108 @@ class OurActivityManager(private val b: P1IThanosBridge) : IActivityManager.Defa
         EnginePrefs.putInt(b.context(), Prefs.KEY_LOCK_DELAY, minutes)
     }
 
+    // ------------- 乖巧模式（SmartStandbySettingsFragment 消费） -------------
+    // 设置 + 按应用名单全部经引擎 Prefs 持久化；引擎侧后续消费（stop service / standby restricted）。
+
+    @Volatile private var smartStandbyCache: Pair<Long, Set<String>>? = null
+
+    override fun isSmartStandByEnabled(): Boolean =
+        EnginePrefs.getBool(b.context(), Prefs.KEY_SMART_STANDBY_ENABLED, false)
+
+    override fun setSmartStandByEnabled(enable: Boolean) {
+        EnginePrefs.putBool(b.context(), Prefs.KEY_SMART_STANDBY_ENABLED, enable)
+    }
+
+    override fun isPkgSmartStandByEnabled(pkg: Pkg?): Boolean {
+        val name = pkg?.pkgName ?: return false
+        val now = System.currentTimeMillis()
+        val c = smartStandbyCache
+        val s = if (c != null && now - c.first < 3000L) c.second
+        else EnginePrefs.getList(b.context(), "smartStandby").also { smartStandbyCache = now to it }
+        return s.contains(name)
+    }
+
+    override fun setPkgSmartStandByEnabled(pkg: Pkg?, enable: Boolean) {
+        val name = pkg?.pkgName ?: return
+        EnginePrefs.setMembership(b.context(), "smartStandby", name, enable)
+        smartStandbyCache = null
+    }
+
+    override fun isSmartStandByStopServiceEnabled(): Boolean =
+        EnginePrefs.getBool(b.context(), Prefs.KEY_SMART_STANDBY_STOP_SERVICE, true)
+
+    override fun setSmartStandByStopServiceEnabled(enable: Boolean) {
+        EnginePrefs.putBool(b.context(), Prefs.KEY_SMART_STANDBY_STOP_SERVICE, enable)
+    }
+
+    override fun isSmartStandByUnbindServiceEnabled(): Boolean =
+        EnginePrefs.getBool(b.context(), Prefs.KEY_SMART_STANDBY_UNBIND_SERVICE, false)
+
+    override fun setSmartStandByUnbindServiceEnabled(enable: Boolean) {
+        EnginePrefs.putBool(b.context(), Prefs.KEY_SMART_STANDBY_UNBIND_SERVICE, enable)
+    }
+
+    override fun isSmartStandByInactiveEnabled(): Boolean =
+        EnginePrefs.getBool(b.context(), Prefs.KEY_SMART_STANDBY_INACTIVE, true)
+
+    override fun setSmartStandByInactiveEnabled(enable: Boolean) {
+        EnginePrefs.putBool(b.context(), Prefs.KEY_SMART_STANDBY_INACTIVE, enable)
+    }
+
+    override fun isSmartStandByBlockBgServiceStartEnabled(): Boolean =
+        EnginePrefs.getBool(b.context(), Prefs.KEY_SMART_STANDBY_BLOCK_BG_START, false)
+
+    override fun setSmartStandByBlockBgServiceStartEnabled(enable: Boolean) {
+        EnginePrefs.putBool(b.context(), Prefs.KEY_SMART_STANDBY_BLOCK_BG_START, enable)
+    }
+
+    override fun isSmartStandByByPassIfHasNotificationEnabled(): Boolean =
+        EnginePrefs.getBool(b.context(), Prefs.KEY_SMART_STANDBY_BYPASS_NOTIF, true)
+
+    override fun setSmartStandByByPassIfHasNotificationEnabled(enable: Boolean) {
+        EnginePrefs.putBool(b.context(), Prefs.KEY_SMART_STANDBY_BYPASS_NOTIF, enable)
+    }
+
+    override fun isSmartStandByByPassIfHasVisibleWindows(): Boolean =
+        EnginePrefs.getBool(b.context(), Prefs.KEY_SMART_STANDBY_BYPASS_WINDOW, true)
+
+    override fun setSmartStandByByPassIfHasVisibleWindowsEnabled(enable: Boolean) {
+        EnginePrefs.putBool(b.context(), Prefs.KEY_SMART_STANDBY_BYPASS_WINDOW, enable)
+    }
+
+    // ------------- 任务模糊（RecentTaskBlurSettingsFragment + AioAppListActivity 消费） -------------
+
+    @Volatile private var recentBlurCache: Pair<Long, Set<String>>? = null
+
+    override fun isRecentTaskBlurEnabled(): Boolean =
+        EnginePrefs.getBool(b.context(), Prefs.KEY_RECENT_BLUR_ENABLED, false)
+
+    override fun setRecentTaskBlurEnabled(enable: Boolean) {
+        EnginePrefs.putBool(b.context(), Prefs.KEY_RECENT_BLUR_ENABLED, enable)
+    }
+
+    override fun isPkgRecentTaskBlurEnabled(pkg: Pkg?): Boolean {
+        val name = pkg?.pkgName ?: return false
+        val now = System.currentTimeMillis()
+        val c = recentBlurCache
+        val s = if (c != null && now - c.first < 3000L) c.second
+        else EnginePrefs.getList(b.context(), "recentBlur").also { recentBlurCache = now to it }
+        return s.contains(name)
+    }
+
+    override fun setPkgRecentTaskBlurEnabled(pkg: Pkg?, enable: Boolean) {
+        val name = pkg?.pkgName ?: return
+        EnginePrefs.setMembership(b.context(), "recentBlur", name, enable)
+        recentBlurCache = null
+    }
+
+    override fun getPkgRecentTaskBlurMode(pkg: Pkg?): Int =
+        EnginePrefs.getInt(b.context(), Prefs.KEY_RECENT_BLUR_MODE, 1)
+
+    override fun setPkgRecentTaskBlurMode(pkg: Pkg?, mode: Int) {
+        EnginePrefs.putInt(b.context(), Prefs.KEY_RECENT_BLUR_MODE, mode)
+    }
+
     override fun isCleanUpOnTaskRemovalEnabled(): Boolean =
         EnginePrefs.getBool(b.context(), "swipe_kill_enabled", false)
 

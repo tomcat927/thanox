@@ -59,6 +59,17 @@ object Prefs {
     const val KEY_LOCK_KILL_ENABLED = "lock_kill_enabled" // 锁屏后停止指定名单开关
     const val KEY_LOCK_KILL_DELAY_SEC = "lock_kill_delay_sec" // 锁屏后停止延时(秒)
     const val KEY_OPENAPP_ASK = "openapp_ask"          // 打开其他应用：询问名单（跨应用启动控制，默认允许）
+    const val KEY_SMART_STANDBY_ENABLED = "smart_standby_enabled"           // 乖巧模式总开关
+    const val KEY_SMART_STANDBY_PKGS = "smart_standby_pkgs"                 // 乖巧模式名单
+    const val KEY_SMART_STANDBY_STOP_SERVICE = "smart_standby_stop_service" // 乖巧模式：停止服务
+    const val KEY_SMART_STANDBY_UNBIND_SERVICE = "smart_standby_unbind_service" // 乖巧模式：解绑服务
+    const val KEY_SMART_STANDBY_INACTIVE = "smart_standby_inactive"         // 乖巧模式：休眠应用（standby restricted）
+    const val KEY_SMART_STANDBY_BLOCK_BG_START = "smart_standby_block_bg_service_start" // 乖巧模式：阻止后台服务重启
+    const val KEY_SMART_STANDBY_BYPASS_NOTIF = "smart_standby_bypass_notification"      // 乖巧模式：跳过有通知的
+    const val KEY_SMART_STANDBY_BYPASS_WINDOW = "smart_standby_bypass_visible_windows"  // 乖巧模式：跳过有可见窗口的
+    const val KEY_RECENT_BLUR_ENABLED = "recent_task_blur_enabled"           // 任务模糊总开关
+    const val KEY_RECENT_BLUR_PKGS = "recent_task_blur_pkgs"                 // 任务模糊名单
+    const val KEY_RECENT_BLUR_MODE = "recent_task_blur_mode"                 // 任务模糊模式：1=BLUR 2=MASK
     const val KEY_AUTO_CONFIG = "auto_config_enabled"        // 策略：启用自动配置（新装 App 套用模板）
     const val KEY_TEMPLATE_NOTIFY = "template_notify_enabled" // 策略：自动配置模板后显示通知
     const val KEY_TEMPLATE = "template_policy"                // 策略：模板策略(逗号分隔 allow_bg/task_clean/freeze/bgrestrict)
@@ -115,6 +126,22 @@ object Prefs {
         getStr(KEY_TEMPLATE, "").split(",").map { it.trim() }.filter { it.isNotBlank() }.toSet()
 
     fun setTemplateFlags(s: Set<String>) { putStr(KEY_TEMPLATE, s.joinToString(",")) }
+
+    /** 乖巧模式名单。 */
+    fun smartStandby(): MutableSet<String> =
+        (sp.getStringSet(KEY_SMART_STANDBY_PKGS, emptySet()) ?: emptySet()).toMutableSet()
+
+    fun setSmartStandby(s: Set<String>) {
+        sp.edit().putStringSet(KEY_SMART_STANDBY_PKGS, s.toHashSet()).apply()
+    }
+
+    /** 任务模糊名单。 */
+    fun recentBlur(): MutableSet<String> =
+        (sp.getStringSet(KEY_RECENT_BLUR_PKGS, emptySet()) ?: emptySet()).toMutableSet()
+
+    fun setRecentBlur(s: Set<String>) {
+        sp.edit().putStringSet(KEY_RECENT_BLUR_PKGS, s.toHashSet()).apply()
+    }
 
     /** 后台启动允许名单（可变副本）：仅记录，设备未暴露自启 op。 */
     fun bootAllow(): MutableSet<String> =
