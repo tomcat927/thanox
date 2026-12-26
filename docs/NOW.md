@@ -50,7 +50,7 @@ Last updated: 2026-12-26（后台运行语义已对齐官方：仅清理，不�
 - **后台运行语义收敛（2026-12-26）**：官方 `feature_desc_bg_restrict` 只承诺锁屏清理/一键加速保留，未承诺拦截 service/broadcast/provider 启动；官方 profile `kill-bg-app.json` 对“后台运行禁止列表”的行为是前台切换离开 6 秒后强停。原 `ProcStartObserver` 把 `bg_restrict` 当作后台进程启动黑名单，会导致关闭 MicroG RE 后无法被 YouTube/Morphe 关联启动。`0ea9071` 移除该误用，`autostart_block` 继续负责启动拦截。CI `51896086497` 绿，一加已装 `2026.12.26(3673702)`。尝试 root 直写 `bg_restrict` 关闭 MicroG RE 被设备 SELinux/权限拒绝（`magisk:s0` 读/写 `system_data_file` 名单失败），改由用户在 Thanox UI 手动关闭后核对。
 
 ## 已知缺口 / 待定（勿造假开关）
-- **「设置 → 通用 → 应用稳定性维护」开关 = 假开关（待定）**：合并包官方 UI（`SettingsScreen.kt` generalSettings）把它渲染成可点击开关（实测 `checkable=true checked=false clickable=true`），但引擎**无对应实现**——`IActivityManager.isAppStabilityUpKeepEnabled` 走 `AIDL Default` 桩（读恒 false、setter 空操作），引擎里没有该功能键、也没有任何消费点，点开关不产生任何效果。这与本文件「不做假开关」约定冲突。**待定（用户 2026-12-25 指定记录）**：①隐藏该开关（从官方 UI 列表移除），或②后续实现引擎支持。决定前保持现状，但如实标注为「未实现」。
+- **「设置 → 通用 → 应用稳定性维护」开关已移除**：引擎仍无对应实现，`IActivityManager.isAppStabilityUpKeepEnabled` 保留兼容层但不再被设置页消费；UI/SettingsState 已删除该字段与开关，避免假开关。
 
 ## 下一步（按顺序）
 1. ~~合并回 main~~ 已完成（`f1217b4`，CI success）。可选后续：①清理根 `:app` 旧壳（保留与否待定——它仍可编译，作为回滚参考成本低）；②`build.yml` 是否需要触发条件/产物调整（当前每次 push main 都构建根 :app）。

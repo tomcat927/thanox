@@ -355,17 +355,6 @@ private fun generalSettings(
                 }
             ),
             Preference.SwitchPreference(
-                icon = github.tornaco.android.thanos.icon.remix.R.drawable.ic_remix_shield_cross_fill,
-                title = stringResource(R.string.pref_title_app_stability_upkeep),
-                summary = stringResource(R.string.pref_summary_app_stability_upkeep),
-                hasLongSummary = false,
-                value = state.isAppStabilityUpKeepEnabled,
-                onCheckChanged = { enable ->
-                    activityManager.isAppStabilityUpKeepEnabled = enable
-                    vm.loadState()
-                }
-            ),
-            Preference.SwitchPreference(
                 icon = github.tornaco.android.thanos.icon.remix.R.drawable.ic_remix_file_list_3_fill,
                 title = stringResource(R.string.pref_title_enable_global_white_list),
                 summary = stringResource(R.string.pref_summary_enable_global_white_list),

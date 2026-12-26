@@ -36,7 +36,6 @@ data class SettingsState(
     val coreFP: String = "N/A",
     val hasFatalError: Boolean = false,
 
-    val isAppStabilityUpKeepEnabled: Boolean = false,
     val isPowerSaveModeEnabled: Boolean = false,
     val isProtectedWhitelistEnabled: Boolean = false,
 
@@ -89,7 +88,6 @@ class SettingsViewModel @Inject constructor(@ApplicationContext context: Context
     fun loadState() {
         updateState {
             copy(
-                isAppStabilityUpKeepEnabled = thanos.activityManager.isAppStabilityUpKeepEnabled,
                 isPowerSaveModeEnabled = thanos.powerManager.isPowerSaveModeEnabled,
                 isProtectedWhitelistEnabled = thanos.pkgManager.isProtectedWhitelistEnabled,
                 isAutoApplyForNewInstalledAppsEnabled = thanos.profileManager.isAutoApplyForNewInstalledAppsEnabled,
