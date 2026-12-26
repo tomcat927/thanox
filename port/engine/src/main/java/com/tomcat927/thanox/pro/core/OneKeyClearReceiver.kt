@@ -45,6 +45,10 @@ class OneKeyClearReceiver : BroadcastReceiver() {
         // 与 T.Actions.ACTION_RUNNING_PROCESS_CLEAR 保持一致。
         const val ACTION_RUNNING_PROCESS_CLEAR = "thanox.a.running_process.clear"
 
+        fun intent(context: Context): Intent =
+            Intent(context, OneKeyClearReceiver::class.java)
+                .setAction(ACTION_RUNNING_PROCESS_CLEAR)
+
         private var lastRunAt = 0L
 
         @Synchronized

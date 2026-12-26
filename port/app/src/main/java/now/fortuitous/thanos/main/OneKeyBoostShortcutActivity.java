@@ -25,6 +25,8 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.os.Bundle;
 
+import com.tomcat927.thanox.pro.core.OneKeyClearReceiver;
+
 import androidx.annotation.Nullable;
 import androidx.core.content.pm.ShortcutInfoCompat;
 import androidx.core.content.pm.ShortcutManagerCompat;
@@ -33,7 +35,6 @@ import androidx.core.graphics.drawable.IconCompat;
 import java.util.Objects;
 
 import github.tornaco.android.thanos.R;
-import github.tornaco.android.thanos.core.T;
 import github.tornaco.android.thanos.util.ShortcutReceiver;
 
 public class OneKeyBoostShortcutActivity extends Activity {
@@ -48,7 +49,7 @@ public class OneKeyBoostShortcutActivity extends Activity {
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         try {
-            sendBroadcast(new Intent(T.Actions.ACTION_RUNNING_PROCESS_CLEAR));
+            sendBroadcast(OneKeyClearReceiver.intent(this));
         } finally {
             finishAffinity();
             ActivityManager am = (ActivityManager) getSystemService(ACTIVITY_SERVICE);

@@ -17,9 +17,7 @@
 
 package now.fortuitous.thanos.qs;
 
-import android.content.Intent;
-
-import github.tornaco.android.thanos.core.T;
+import com.tomcat927.thanox.pro.core.OneKeyClearReceiver;
 
 public class OnyKeyClearTile extends FeatureOnOffTile {
 
@@ -30,6 +28,6 @@ public class OnyKeyClearTile extends FeatureOnOffTile {
 
     @Override
     void setOn(boolean on) {
-        getApplicationContext().sendBroadcast(new Intent(T.Actions.ACTION_RUNNING_PROCESS_CLEAR));
+        getApplicationContext().sendBroadcast(OneKeyClearReceiver.intent(getApplicationContext()));
     }
 }

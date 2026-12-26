@@ -20,17 +20,16 @@ package now.fortuitous.thanos.process.v2
 import android.annotation.SuppressLint
 import android.app.ActivityManager
 import android.content.Context
-import android.content.Intent
 import android.content.res.Resources
 import android.os.SystemClock
 import android.text.format.Formatter
 import androidx.lifecycle.viewModelScope
 import com.elvishew.xlog.XLog
+import com.tomcat927.thanox.pro.core.OneKeyClearReceiver
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import github.tornaco.android.thanos.BuildProp
 import github.tornaco.android.thanos.common.AppLabelSearchFilter
-import github.tornaco.android.thanos.core.T
 import github.tornaco.android.thanos.core.net.TrafficStatsState
 import github.tornaco.android.thanos.core.pm.AppInfo
 import github.tornaco.android.thanos.core.pm.PREBUILT_PACKAGE_SET_ID_3RD
@@ -308,7 +307,7 @@ class ProcessManageViewModel @Inject constructor(@ApplicationContext private val
 
     fun clearBgTasks() {
         viewModelScope.launch {
-            context.sendBroadcast(Intent(T.Actions.ACTION_RUNNING_PROCESS_CLEAR))
+            context.sendBroadcast(OneKeyClearReceiver.intent(context))
             updateLoadingState(true)
             delay(1000)
             refresh()
