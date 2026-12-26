@@ -100,4 +100,14 @@ object EnginePrefs {
         ensure(ctx)
         Prefs.putBool(key, v)
     }
+
+    fun getInt(ctx: Context, key: String, def: Int = 0): Int {
+        ensure(ctx)
+        return Prefs.getInt(key, def)
+    }
+
+    fun putInt(ctx: Context, key: String, v: Int) {
+        ensure(ctx)
+        Prefs.putInt(key, v)
+    }
 }

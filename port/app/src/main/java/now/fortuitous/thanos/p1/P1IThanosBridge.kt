@@ -557,7 +557,7 @@ class OurActivityManager(private val b: P1IThanosBridge) : IActivityManager.Defa
     // ------------- prefs 名单（同进程直连引擎 Prefs） -------------
     // 这些名单存引擎 Prefs（SharedPreferences `thanox_prefs`）、由 CleanupService 消费；
     // Phase 4.4 去掉 PrefsProvider 后面板同进程直接调用 EnginePrefs → Prefs。映射：
-    // resident ↔ protect；cleanTask ↔ taskClean 名单 + swipe_kill_enabled（划卡清理总开关）。
+    // resident ↔ allow；cleanTask ↔ taskClean 名单 + swipe_kill_enabled（划卡清理总开关）。
     // 读均带 3s 缓存，减少列表逐应用调用 isPkg* 时的反复读取。
     @Volatile private var residentCache: Pair<Long, Set<String>>? = null
     @Volatile private var taskCleanCache: Pair<Long, Set<String>>? = null
@@ -567,14 +567,61 @@ class OurActivityManager(private val b: P1IThanosBridge) : IActivityManager.Defa
         val now = System.currentTimeMillis()
         val c = residentCache
         val s = if (c != null && now - c.first < 3000L) c.second
-        else EnginePrefs.getList(b.context(), "protect").also { residentCache = now to it }
+        else EnginePrefs.getList(b.context(), "allow").also { residentCache = now to it }
         return s.contains(name)
     }
 
     override fun setPkgResident(pkg: Pkg?, resident: Boolean) {
         val name = pkg?.pkgName ?: return
-        EnginePrefs.setMembership(b.context(), "protect", name, resident)
+        EnginePrefs.setMembership(b.context(), "allow", name, resident)
         residentCache = null
+    }
+
+    // ------------- 后台运行设置（BgRestrictSettingsFragment 消费的 AIDL 方法） -------------
+    // 官方 UI 设置页经 AIDL 读写引擎 Prefs；此前未接线（Default 桩），开关点了不保存。
+    // 与 CleanupService/Rules 判定同源：直接读写引擎 Prefs 键。
+
+    override fun isBgTaskCleanUpSkipForegroundEnabled(): Boolean =
+        EnginePrefs.getBool(b.context(), Prefs.KEY_RUN_KEEP_FG, true)
+
+    override fun setBgTaskCleanUpSkipForegroundEnabled(enable: Boolean) {
+        EnginePrefs.putBool(b.context(), Prefs.KEY_RUN_KEEP_FG, enable)
+    }
+
+    override fun isBgTaskCleanUpSkipAudioFocusedAppEnabled(): Boolean =
+        EnginePrefs.getBool(b.context(), Prefs.KEY_RUN_KEEP_AUDIO, false)
+
+    override fun setBgTaskCleanUpSkipAudioFocusedAppEnabled(enable: Boolean) {
+        EnginePrefs.putBool(b.context(), Prefs.KEY_RUN_KEEP_AUDIO, enable)
+    }
+
+    override fun isBgTaskCleanUpSkipWhichHasNotificationEnabled(): Boolean =
+        EnginePrefs.getBool(b.context(), Prefs.KEY_RUN_KEEP_NOTIF, false)
+
+    override fun setBgTaskCleanUpSkipWhichHasNotificationEnabled(enable: Boolean) {
+        EnginePrefs.putBool(b.context(), Prefs.KEY_RUN_KEEP_NOTIF, enable)
+    }
+
+    override fun isBgTaskCleanUpSkipWhenHasRecentTaskEnabled(): Boolean =
+        EnginePrefs.getBool(b.context(), Prefs.KEY_RUN_KEEP_RECENT, false)
+
+    override fun setBgTaskCleanUpSkipWhenHasRecentTaskEnabled(enable: Boolean) {
+        EnginePrefs.putBool(b.context(), Prefs.KEY_RUN_KEEP_RECENT, enable)
+    }
+
+    override fun isBgRestrictNotificationEnabled(): Boolean =
+        EnginePrefs.getBool(b.context(), Prefs.KEY_RUN_SHOW_NOTIF, false)
+
+    override fun setBgRestrictNotificationEnabled(enable: Boolean) {
+        EnginePrefs.putBool(b.context(), Prefs.KEY_RUN_SHOW_NOTIF, enable)
+    }
+
+    override fun getBgTaskCleanUpDelayTimeMills(): Long =
+        EnginePrefs.getInt(b.context(), Prefs.KEY_LOCK_DELAY, 5) * 60000L
+
+    override fun setBgTaskCleanUpDelayTimeMills(delayMills: Long) {
+        val minutes = (delayMills / 60000L).toInt().coerceIn(1, 120)
+        EnginePrefs.putInt(b.context(), Prefs.KEY_LOCK_DELAY, minutes)
     }
 
     override fun isCleanUpOnTaskRemovalEnabled(): Boolean =
