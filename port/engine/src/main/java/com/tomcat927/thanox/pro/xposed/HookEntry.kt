@@ -371,7 +371,7 @@ object NotifWakeHook {
     }
 
     private fun userId(param: XC_MethodHook.MethodHookParam): Int {
-        val types = param.method.parameterTypes
+        val types = (param.method as? java.lang.reflect.Executable)?.parameterTypes ?: return 0
         val notificationIndex = types.indexOf(android.app.Notification::class.java)
         if (notificationIndex < 0) return 0
         val trailingIntIndex = types.drop(notificationIndex + 1)
@@ -383,7 +383,7 @@ object NotifWakeHook {
     }
 
     private fun notificationId(param: XC_MethodHook.MethodHookParam): Int {
-        val types = param.method.parameterTypes
+        val types = (param.method as? java.lang.reflect.Executable)?.parameterTypes ?: return 0
         val notificationIndex = types.indexOf(android.app.Notification::class.java)
         if (notificationIndex < 0) return 0
         for (i in notificationIndex - 1 downTo 0) {
