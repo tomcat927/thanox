@@ -17,7 +17,8 @@ import java.util.zip.ZipInputStream
  *       blocked_wakelocks→唤醒锁（取 pkg 前缀）；op_reminding→权限提醒；screen_on_notification→通知亮屏；
  *       smart_freeze→智能冻结；app_lock→应用锁；thanos.xml→部分功能开关；pkg_sets_2→自定义应用集。
  * 情景规则只导入可执行子集：rules/db/rule.db + rules/global_rule_vars.xml；
- * 不导入：配置模板、跨应用启动控制、传感器禁用、智能待机、常驻、隐私伪装等。
+ * 跨应用启动只导入单应用设置的非默认模式；启动规则只导入 DENY（当前引擎无官方 ALLOW 语义）。
+ * 常驻名单映射为本地后台保护。不导入：配置模板、传感器禁用、智能待机、隐私伪装等。
  */
 object OfficialImport {
     private val pkgRe = Regex("^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z0-9_]+)+$")
@@ -27,6 +28,7 @@ object OfficialImport {
         "bg_restrict_pkgs.xml", "clean_up_on_task_removed_pkgs.xml", "start_blocking_pkgs.xml",
         "blocked_wakelocks.xml", "op_reminding_pkgs.xml", "screen_on_notification_pkgs.xml",
         "smart_freeze_pkgs.xml", "app_lock_pkgs.xml", "thanos.xml", "pkg_sets_2.xml",
+        "resident_pkgs.xml", "start_rules.xml", "launch_other_app_pkg_settings.xml",
         "rule.db", "global_rule_vars.xml"
     )
 
@@ -177,6 +179,53 @@ object OfficialImport {
             Prefs.setApplockLocal(lock)
             Rules.setFileList("/data/system/thanox_x/applock_block", lock)
             sb.append("应用锁 ${lock.size}；")
+        }
+
+        // 官方「常驻」：当前模型没有独立常驻通道，映射为后台保护，真实参与清理豁免。
+        if (entries.containsKey("resident_pkgs.xml")) {
+            val resident = pkgs(setValues(entries["resident_pkgs.xml"]!!))
+            Prefs.setProtect(resident)
+            sb.append("常驻/后台保护 ${resident.size}；")
+        }
+
+        // 官方跨应用启动单应用设置：ALLOW=默认不落盘；ASK/ALLOW_LISTED/IGNORE 映射真实引擎。
+        if (entries.containsKey("launch_other_app_pkg_settings.xml")) {
+            val launchXml = entries["launch_other_app_pkg_settings.xml"]!!
+            val callers = ArrayList<String>()
+            var defaultAllow = 0
+            for (m in Regex("""<string\s+name="([^"]+)">(.*?)</string>""", RegexOption.DOT_MATCHES_ALL).findAll(launchXml)) {
+                val pkg = unescape(m.groupValues[1])
+                val value = unescape(m.groupValues[2]).trim().toIntOrNull()
+                if (!pkgRe.matches(pkg) || value == null) continue
+                when (value) {
+                    LaunchRules.SETTING_ALLOW -> defaultAllow++
+                    LaunchRules.SETTING_ASK, LaunchRules.SETTING_ALLOW_LISTED, LaunchRules.SETTING_IGNORE -> {
+                        callers.add(pkg)
+                        LaunchRules.setSetting(pkg, value)
+                    }
+                }
+            }
+            sb.append("跨应用启动 ${callers.distinct().size} / 跳过 $defaultAllow（默认 ALLOW）")
+            if (callers.isNotEmpty()) sb.append("（ASK/部分允许/拒绝）")
+            sb.append("；")
+        }
+
+        // 精细启动规则：当前引擎是黑名单模型，只保留 DENY；官方 ALLOW 的默认拦截+放行语义不可表达。
+        if (entries.containsKey("start_rules.xml")) {
+            val deny = ArrayList<String>()
+            var allow = 0
+            for (line in setValues(entries["start_rules.xml"]!!)) {
+                val p = line.trim().split(Regex("\\s+"))
+                if (p.size != 3) continue
+                when (p[0].uppercase()) {
+                    "DENY" -> {
+                        if ((p[1] == "*" || pkgRe.matches(p[1])) && pkgRe.matches(p[2])) deny.add("${p[2]}|${p[1]}")
+                    }
+                    "ALLOW" -> allow++
+                }
+            }
+            Rules.setFileList("/data/system/thanox_x/start_block_callers", deny)
+            sb.append("启动规则 DENY ${deny.size} / 跳过 $allow（ALLOW 语义未实现）；")
         }
 
         // 总开关/策略(thanos.xml)：功能开关与后台运行策略
