@@ -490,7 +490,7 @@ class OurActivityManager(private val b: P1IThanosBridge) : IActivityManager.Defa
         }
     }
 
-    /** 后台运行限制：true=该应用进 bg_restrict（禁止后台组件启动）。 */
+    /** 后台运行：true=该应用进 bg_restrict（锁屏/一键加速时不保留；不拦截后台启动）。 */
     override fun setPkgBgRestrictEnabled(pkg: Pkg?, enable: Boolean) {
         val name = pkg?.pkgName ?: return
         setMembership("bg_restrict", name, enable)

@@ -345,9 +345,7 @@ object ProcStartObserver {
     @Volatile private var lastRead = 0L
     @Volatile private var autoSet: Set<String> = emptySet()
     @Volatile private var lockSet: Set<String> = emptySet()
-    @Volatile private var bgSet: Set<String> = emptySet()
     @Volatile private var exemptSet: Set<String> = emptySet()      // 全局白名单/后台保护/前台豁免
-    @Volatile private var bgEnabled: Boolean = true                // 后台运行限制全局开关（false=整体放行）
     @Volatile private var autoEnabled: Boolean = true              // 后台启动全局开关（false=整体放行）
     @Volatile private var fgPkg: String = ""                        // 当前前台包名
 
@@ -377,9 +375,7 @@ object ProcStartObserver {
             lastRead = now
             autoSet = readPkgs("/data/system/thanox_x/autostart_block", "/data/local/tmp/thanox/autostart_block")
             lockSet = readPkgs("/data/system/thanox_x/applock_block")
-            bgSet = readPkgs("/data/system/thanox_x/bg_restrict")
             exemptSet = readPkgs("/data/system/thanox_x/exempt_pkgs")
-            bgEnabled = !offFlag("/data/system/thanox_x/bg_restrict_off")
             autoEnabled = !offFlag("/data/system/thanox_x/autostart_block_off")
             fgPkg = runCatching { java.io.File("/data/system/thanox_x/foreground_pkg").readText().trim() }.getOrDefault("")
         }
@@ -456,7 +452,7 @@ object ProcStartObserver {
             override fun beforeHookedMethod(param: MethodHookParam) {
                 try {
                     refresh()
-                    if (autoSet.isEmpty() && lockSet.isEmpty() && bgSet.isEmpty()) return
+                    if (autoSet.isEmpty() && lockSet.isEmpty()) return
                     val (pkg, type) = dataOf(param)
                     if (pkg == null) return
                     // 自豁免：引擎自身（含其 ContentProvider 冷启动）永不被本 hook 拦截
@@ -471,16 +467,6 @@ object ProcStartObserver {
                         var ok = false
                         runCatching { param.setResult(null); ok = true }
                         BlockGuard.log("applock|$pkg") { "[Thanox] blocked applock: $pkg type=$type setResult=$ok" }
-                        record("block", pkg, type, starterOf(param))
-                        return
-                    }
-                    // 后台运行限制：名单内禁止后台来源(service/broadcast/content provider)启动
-                    // 全局主开关关（bgEnabled=false）时整体放行，即便该应用在名单内
-                    if (bgEnabled && bgSet.contains(pkg) && isBg && !exempt) {
-                        if (BlockGuard.tripped("bg|$pkg")) return
-                        var ok = false
-                        runCatching { param.setResult(null); ok = true }
-                        BlockGuard.log("bg|$pkg") { "[Thanox] blocked bg-restrict: $pkg type=$type setResult=$ok" }
                         record("block", pkg, type, starterOf(param))
                         return
                     }
