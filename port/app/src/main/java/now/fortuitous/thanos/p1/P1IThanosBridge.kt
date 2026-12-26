@@ -54,6 +54,8 @@ import github.tornaco.android.thanos.core.n.NotificationRecord
 import github.tornaco.android.thanos.core.ops.IOps
 import github.tornaco.android.thanos.core.os.IServiceManager
 import github.tornaco.android.thanos.core.power.IPowerManager
+import github.tornaco.android.thanos.core.power.SeenWakeLock
+import github.tornaco.android.thanos.core.power.WakeLockStats
 import github.tornaco.android.thanos.core.pref.IPrefManager
 import github.tornaco.android.thanos.core.profile.IProfileManager
 import github.tornaco.android.thanos.core.profile.GlobalVar
@@ -1109,6 +1111,18 @@ class OurPowerManager : IPowerManager.Default() {
     override fun setPowerSaveModeEnabled(enable: Boolean) {
         Prefs.putBool(Prefs.KEY_ECO_SAVER, enable)
     }
+
+    // 唤醒锁拦截尚未实现引擎侧 hook；AIDL Default 桩对 List 返回 null，
+    // ViewModel 侧声明为非空会 NPE 闪退。此处返回空列表让页面正常打开（显示无数据），
+    // 不做假开关：isWakeLockBlockerEnabled 保持 Default=false、set 为 no-op。
+    override fun getSeenWakeLocksStats(includeHistory: Boolean, heldOnly: Boolean): MutableList<WakeLockStats> =
+        mutableListOf()
+
+    override fun getSeenWakeLocksForPkg(pkg: Pkg?, includeHistory: Boolean): MutableList<SeenWakeLock> =
+        mutableListOf()
+
+    override fun getSeenWakeLocks(includeHistory: Boolean): MutableList<SeenWakeLock> =
+        mutableListOf()
 }
 
 /**
