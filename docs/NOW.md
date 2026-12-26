@@ -6,7 +6,7 @@
 
 # NOW — Thanox 当前任务状态（会话先读这个，结束前更新它）
 
-Last updated: 2026-12-26（后台运行语义已对齐官方：仅清理，不拦启动）
+Last updated: 2026-12-26（首页磁贴在返回前台时重读功能开关）
 
 ## 目标与状态
 逐项复刻官方 Thanox Pro（包名 `com.tomcat927.thanox.pro`），以官方 UI 为唯一界面。官方源码固定参考副本：`C:\data\vscode\android\Thanox-upstream`（Tornaco/Thanox tag v8.4，commit `51e9419`）。
@@ -49,6 +49,7 @@ Last updated: 2026-12-26（后台运行语义已对齐官方：仅清理，不�
 - **一键加速遵守后台运行开关（2026-12-26）**：用户指出 MicroG RE 在「后台运行」显示打开但仍会被一键加速清理。根因是 `Rules.cleanBackground()` 只保留 `allow_pkgs`/`protect_pkgs`，未读 `bg_restrict`；而该页开关状态映射为“未进名单=打开”。修复 `1b58835` 后循环保留条件包含 `p !in bgRestricted`，与官方 tips（锁屏清理和一键加速均保留勾选项）一致。CI `51894138720` 绿；一加覆盖安装 `2026.12.26(3673684)`。只读核对：`bg_restrict` 无 `app.revanced.android.gms`，MicroG RE 当前 pid `28664`；是否被实际保留待用户点一键加速后核对 stats/logcat。
 - **后台运行语义收敛（2026-12-26）**：官方 `feature_desc_bg_restrict` 只承诺锁屏清理/一键加速保留，未承诺拦截 service/broadcast/provider 启动；官方 profile `kill-bg-app.json` 对“后台运行禁止列表”的行为是前台切换离开 6 秒后强停。原 `ProcStartObserver` 把 `bg_restrict` 当作后台进程启动黑名单，会导致关闭 MicroG RE 后无法被 YouTube/Morphe 关联启动。`0ea9071` 移除该误用，`autostart_block` 继续负责启动拦截。CI `51896086497` 绿，一加已装 `2026.12.26(3673702)`。尝试 root 直写 `bg_restrict` 关闭 MicroG RE 被设备 SELinux/权限拒绝（`magisk:s0` 读/写 `system_data_file` 名单失败），改由用户在 Thanox UI 手动关闭后核对。
 - **优先级 1–4 收尾（2026-12-26）**：应用稳定性维护假开关已移除；导入器补 `resident_pkgs` 与 `start_rules` DENY 子集；规则 DSL 支持顶层 if/else-if 安全分支。官方通知记录器接入 `NotifWakeHook` 的 NMS hook，记录文件为 `/data/system/thanox_x/notif_record_*`；开关、全部应用/每应用名单、分页/关键词/日期查询、统计和清空经 P1 bridge 映射；Toast/Clipboard 继续禁用并标注未实现。main HEAD `7b7ded5`，CI run `51923990354` success；Redmi 安装 `2026.12.26(3673969)` 后完整样本 UI 导入实测摘要为「规则变量 11；规则 导入 9 / 跳过 15（8 if/循环方言未实现；7 未支持 API/高风险动作）」，prefs 有 9 条规则和 11 个变量，规则 UI 显示启用 1/2/3/16/22/26、禁用 9/23/24。
+- **首页功能磁贴返回前台同步 `f8c3ef6`（2026-12-26）**：设置→功能开关关闭「隐匿」后，设备上 `PREF_KEY_FEATURE_FLAG_6=false` 已持久化，但 `NavViewModel2.onResume()` 原本只更新 resume 标记；首页 `loadFeatures()` 只在首次组合执行，返回后磁贴沿用旧 state。修复为 `onResume()` 重读过滤后的功能列表，`NavScreen`/`AllNewNavScreen` 共用生效。CI `51929521854` 绿；APK `2026.12.26(3674021)` 已装 Redmi 和一加。Redmi UI 实测：关闭隐匿→返回首页，隐私磁贴由 6 个变 5 个且「隐匿」消失；再开启→返回后恢复显示，开关状态已还原。
 
 ## 已知缺口 / 待定（勿造假开关）
 - **「设置 → 通用 → 应用稳定性维护」开关已移除**：引擎仍无对应实现，`IActivityManager.isAppStabilityUpKeepEnabled` 保留兼容层但不再被设置页消费；UI/SettingsState 已删除该字段与开关，避免假开关。
