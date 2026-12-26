@@ -104,6 +104,11 @@ class NavViewModel2 @Inject constructor(@ApplicationContext private val context:
     )
     val state = _state.asStateFlow()
 
+    override fun onResume() {
+        super.onResume()
+        loadFeatures()
+    }
+
     fun loadFeatures() {
         context.withThanos {
             val feats = PrebuiltFeatures.all {
