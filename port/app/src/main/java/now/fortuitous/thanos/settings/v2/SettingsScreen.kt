@@ -6,6 +6,8 @@ import android.content.Intent
 import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -47,6 +49,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
+import androidx.documentfile.provider.DocumentFile
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.elvishew.xlog.XLog
@@ -127,14 +130,6 @@ fun SettingsScreen() {
                 } else if (code == REQUEST_CODE_CREATE_LOG) {
                     vm.log(file)
                 }
-            }
-
-            storageHelper.onFileSelected = { code, files ->
-                XLog.d("storageHelper onFileSelected- $files")
-                val file = files.firstOrNull()
-                file?.let {
-                    vm.restore(file)
-                } ?: Toast.makeText(context, "Canceled.", Toast.LENGTH_SHORT).show()
             }
 
         }
@@ -798,6 +793,14 @@ private fun dataSettings(
 
     val storageHelper = LocalSimpleStorageHelper.current
 
+    val restoreDocumentLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        XLog.d("restore document selected: $uri")
+        val file = uri?.let { DocumentFile.fromSingleUri(context, it) }
+        file?.let(vm::restore) ?: Toast.makeText(context, "Canceled.", Toast.LENGTH_SHORT).show()
+    }
+
     val resetConfigDialog = rememberConfirmDialogState()
     ConfirmDialog(
         title = stringResource(R.string.pre_title_restore_default),
@@ -832,13 +835,12 @@ private fun dataSettings(
             title = stringResource(R.string.pre_title_restore),
             summary = stringResource(R.string.pre_sumary_restore),
             onClick = {
-                XLog.d("storageHelper openFilePicker")
-                if (subState.isSubscribed) storageHelper.openFilePicker(
-                    requestCode = 100,
-                    allowMultiple = false,
-                    initialPath = null,
-                    "application/zip"
-                ) else subscribeDialogState.show()
+                XLog.d("restore document picker")
+                if (subState.isSubscribed) {
+                    restoreDocumentLauncher.launch(arrayOf("application/zip"))
+                } else {
+                    subscribeDialogState.show()
+                }
             },
             preferences = listOf(
                 Preference.TextPreference(
