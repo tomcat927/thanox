@@ -79,8 +79,14 @@ class CleanupService : Service() {
                     val st = intent.getIntExtra("state", -1)
                     if (st == 1) runProfiles("headset_plug") else if (st == 0) runProfiles("headset_unplug")
                 }
-                android.bluetooth.BluetoothDevice.ACTION_ACL_CONNECTED -> runProfiles("bluetooth_connected")
-                android.bluetooth.BluetoothDevice.ACTION_ACL_DISCONNECTED -> runProfiles("bluetooth_disconnected")
+                android.bluetooth.BluetoothDevice.ACTION_ACL_CONNECTED -> runProfiles(
+                    "bluetooth_connected",
+                    mapOf("btConnectionStateChanged" to true, "btConnectionStateConnected" to true, "btConnectionStateDisconnected" to false)
+                )
+                android.bluetooth.BluetoothDevice.ACTION_ACL_DISCONNECTED -> runProfiles(
+                    "bluetooth_disconnected",
+                    mapOf("btConnectionStateChanged" to true, "btConnectionStateConnected" to false, "btConnectionStateDisconnected" to true)
+                )
             }
         }
     }

@@ -27,7 +27,11 @@ object SceneJson {
         val delay: Long,
         val condition: String,
         val actions: List<String>,
+        val branches: List<Branch> = emptyList(),
     )
+
+    /** 官方 if/else if 的最小分支模型；不支持嵌套块、else 和赋值。 */
+    data class Branch(val condition: String, val actions: List<String>)
 
     private const val OFFICIAL_PKG = "github.tornaco.android.thanos"
 
@@ -39,14 +43,17 @@ object SceneJson {
             val acts = ArrayList<String>()
             val aa = o.optJSONArray("actions") ?: JSONArray()
             for (j in 0 until aa.length()) acts.add(aa.optString(j))
+            val condition = o.optString("condition", "")
+            val branches = ifDialect(condition)
             out.add(
                 Rule(
                     name = o.optString("name", "rule"),
                     description = o.optString("description", ""),
                     priority = o.optInt("priority", 0),
                     delay = o.optLong("delay", 0L),
-                    condition = o.optString("condition", ""),
                     actions = acts,
+                    condition = condition,
+                    branches = branches,
                 )
             )
         }
@@ -59,18 +66,137 @@ object SceneJson {
             .distinct()
             .toList()
 
+    /** 只解析 `if(cond){actions} else if(cond){actions}`；返回 null 表示方言语法超出该子集。 */
+    private fun ifDialect(condition: String): List<Branch> {
+        val s = condition.trim()
+        if (!s.startsWith("if(")) return emptyList()
+        val branches = ArrayList<Branch>()
+        var i = 0
+        while (i < s.length) {
+            val isIf = s.startsWith("if(", i)
+            val isElseIf = s.startsWith("else if(", i)
+            if (!isIf && !isElseIf) return emptyList()
+            val open = s.indexOf('(', i)
+            val close = balanced(s, open, '(', ')') ?: return emptyList()
+            val cond = s.substring(open + 1, close).trim()
+            var j = close + 1
+            while (j < s.length && s[j].isWhitespace()) j++
+            if (j >= s.length || s[j] != '{') return emptyList()
+            val bodyEnd = balanced(s, j, '{', '}') ?: return emptyList()
+            val actions = branchActions(s.substring(j + 1, bodyEnd)) ?: return emptyList()
+            branches.add(Branch(cond, actions))
+            j = bodyEnd + 1
+            while (j < s.length && (s[j].isWhitespace() || s[j] == ';')) j++
+            if (j >= s.length) return branches
+            i = j
+        }
+        return branches
+    }
+
+    /** 返回闭合下标；引号内的括号/花括号不参与配对。 */
+    private fun balanced(s: String, start: Int, open: Char, close: Char): Int? {
+        if (start < 0 || start >= s.length || s[start] != open) return null
+        var depth = 0
+        var quote: Char? = null
+        var i = start
+        while (i < s.length) {
+            val c = s[i]
+            if (quote != null) {
+                if (c == '\\') i++
+                else if (c == quote) quote = null
+                continue
+            }
+            if (c == '"' || c == '\'') quote = c
+            else if (c == open) depth++
+            else if (c == close) {
+                depth--
+                if (depth == 0) return i
+            }
+            i++
+        }
+        return null
+    }
+
+    private fun branchActions(body: String): List<String>? {
+        val out = ArrayList<String>()
+        var quote: Char? = null
+        var start = 0
+        var i = 0
+        while (i < body.length) {
+            val c = body[i]
+            if (quote != null) {
+                if (c == '\\') i++
+                else if (c == quote) quote = null
+                continue
+            }
+            if (c == '"' || c == '\'') quote = c
+            if (c == ';') {
+                val part = body.substring(start, i).trim()
+                if (part.isNotEmpty() && !isSimpleAction(part)) return null
+                if (part.isNotEmpty()) out.add(part)
+                start = i + 1
+            }
+            i++
+        }
+        val tail = body.substring(start).trim()
+        if (tail.isNotEmpty()) {
+            if (!isSimpleAction(tail)) return null
+            out.add(tail)
+        }
+        return out
+    }
+
+    /** 分支动作不允许 `+` 拼接或嵌套方言；API 执行层仍有白名单。 */
+    private fun isSimpleAction(action: String): Boolean {
+        if (hasTopLevelPlus(action)) return false
+        return Regex("^([A-Za-z0-9_.]+)\\((.*)\\)$", RegexOption.DOT_MATCHES_ALL)
+            .matches(action) && action.startsWith("if(").not()
+    }
+
+    private fun hasTopLevelPlus(action: String): Boolean {
+        var quote: Char? = null
+        var i = 0
+        while (i < action.length) {
+            val c = action[i]
+            if (quote != null) {
+                if (c == '\\') i++
+                else if (c == quote) quote = null
+                continue
+            }
+            if (c == '"' || c == '\'') quote = c
+            else if (c == '+') return true
+            i++
+        }
+        return false
+    }
+
     fun run(ctx: Context, json: String, vars: Map<String, Any?> = emptyMap()): List<String> {
         val out = ArrayList<String>()
         for (r in parse(json)) {
-            val ok = try { eval(ctx, r.condition, vars) } catch (_: Throwable) { false }
-            if (!ok) { out.add("skip ${r.name}"); continue }
-            out.add("run ${r.name}")
-            if (r.delay > 0) {
-                out.add("delay ${r.name} ${r.delay}ms")
-                val app = ctx.applicationContext
-                Handler(app.mainLooper).postDelayed({ for (a in r.actions) exec(app, a, vars) }, r.delay)
+            if (r.branches.isNotEmpty()) {
+                val branch = r.branches.firstOrNull {
+                    try { eval(ctx, it.condition, vars) } catch (_: Throwable) { false }
+                }
+                if (branch == null) { out.add("skip ${r.name}"); continue }
+                out.add("run ${r.name}")
+                if (r.delay > 0) {
+                    out.add("delay ${r.name} ${r.delay}ms")
+                    val app = ctx.applicationContext
+                    Handler(app.mainLooper).postDelayed({ for (a in branch.actions) exec(app, a, vars) }, r.delay)
+                } else {
+                    for (a in branch.actions) out.add(exec(ctx, a, vars))
+                }
             } else {
-                for (a in r.actions) out.add(exec(ctx, a, vars))
+                val ok = try { eval(ctx, r.condition, vars) } catch (_: Throwable) { false }
+                if (!ok) { out.add("skip ${r.name}"); continue }
+                out.add("run ${r.name}")
+                if (r.delay > 0) {
+                    out.add("delay ${r.name} ${r.delay}ms")
+                    val app = ctx.applicationContext
+                    Handler(app.mainLooper).postDelayed({ for (a in r.actions) exec(app, a, vars) }, r.delay)
+                } else {
+                    for (a in r.actions) out.add(exec(ctx, a, vars))
+                }
             }
         }
         return out

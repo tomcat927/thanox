@@ -213,7 +213,15 @@ object ProfileRules {
         if (missing.isNotEmpty()) return "缺全局变量 " + missing.joinToString(",")
 
         val condition = try { SceneJson.parse(raw).firstOrNull()?.condition ?: "" } catch (_: Throwable) { return "rawJson 解析失败" }
-        if (Regex("""\b(if|for|foreach)\s*\(""").containsMatchIn(condition)) return "if/循环方言未实现"
+        if (Regex("""\b(for|foreach)\s*\(""").containsMatchIn(condition)) return "if/循环方言未实现"
+        val parsed = try { SceneJson.parse(raw).firstOrNull() } catch (_: Throwable) { null }
+        if (parsed != null && parsed.branches.isNotEmpty()) {
+            val allowed = Regex("^(ui\\.showShortToast|audio\\.setRingerMode|sh\\.exe|su\\.exe|killer\\.killPackage|activity\\.launchProcessForPackage)\\(.*\\)$")
+            val safe = parsed.branches.all { b -> b.actions.all { allowed.matches(it) } }
+            if (!safe) return "if/循环方言未实现"
+        } else if (parsed != null && parsed.branches.isEmpty() && Regex("""\bif\s*\(""").containsMatchIn(condition)) {
+            return "if/循环方言未实现"
+        }
         if (condition.contains("return")) return "条件内 return 未实现"
 
         // 包名本身可能包含 ".thanos."；API 检测只排除点/词字符前缀，避免误伤官方包名。
