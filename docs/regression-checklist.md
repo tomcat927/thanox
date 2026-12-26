@@ -10,6 +10,7 @@
 | 项 | 期望 | 结果 |
 |---|---|---|
 | 覆盖升级 | `install -r` 合并包覆盖现引擎，数据/LSPosed 身份保留 | ✅（`959e1eb` 真机验证；prefs/名单零迁移） |
+| 桌面入口 | `cmd package resolve-activity --brief -c android.intent.category.LAUNCHER -a android.intent.action.MAIN <pkg>` 解析到 `NavActivity` | ✅（2026-12-26 OnePlus `2ef961c6` / `115b29a` / CI `51890320397` / `2026.12.26(3673648)`：解析 `com.tomcat927.thanox.pro/now.fortuitous.thanos.main.NavActivity`；误装旧根 `:app` 引擎壳会只有 `LockActivity`） |
 | LSPosed legacy 装载 | 重启后 `Loading legacy module com.tomcat927.thanox.pro` → `hook loaded in android` → `XposedServer installed (methods=5)` → `StartRuleHook installed` | ✅（`406c865`+`c281527` 后多次重启验证） |
 | scope 四项 | `system` / `com.android.providers.settings` / `com.android.phone` / 自身 全部装载 | ✅（2026-12-24 整机重启：`hook loaded in com.android.providers.settings (pid=system_server)`、`hook loaded in com.android.phone (pid=3768)`、`device-id call getImeiForSlot` 拦截 GMS） |
 | 隐私弹窗 | 新 versionCode 首启弹「隐私协议」，点「确定」进首页 | ✅（`a972e72` 验证） |
