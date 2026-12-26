@@ -6,7 +6,7 @@
 
 # NOW — Thanox 当前任务状态（会话先读这个，结束前更新它）
 
-Last updated: 2026-12-25（官方 rule.db 情景规则可执行子集导入已实现并真机验证；一加耗电/云盘音乐清理已诊断）
+Last updated: 2026-12-26（首页状态卡已按老版/官方样式恢复圆环仪表与卡片容器）
 
 ## 目标与状态
 逐项复刻官方 Thanox Pro（包名 `com.tomcat927.thanox.pro`），以官方 UI 为唯一界面。官方源码固定参考副本：`C:\data\vscode\android\Thanox-upstream`（Tornaco/Thanox tag v8.4，commit `51e9419`）。
@@ -41,6 +41,7 @@ Last updated: 2026-12-25（官方 rule.db 情景规则可执行子集导入已�
 - **一加 `allow_pkgs` 收紧（用户指定，2026-12-25）**：已从 10 项收敛为 7 项，保留 `io.github.acedroidx.frp`、`app.revanced.android.gms`、`com.ncmcloud.player`、`com.iflytek.inputmethod`、`com.tencent.mm`、`org.autojs.autojs6`、`cn.ppps.forwarder`；移除 `com.mmbox.xbrowser`、`com.ctg.itrdc.clouddesk`、`com.yujian.ResideMenuDemo`。停应用后受控回写 `thanox_prefs.xml`，重启应用后 CleanupService 重建 `exempt_pkgs`，真机核对两者均为同一 7 项、守护进程运行。
 - **一加后台运行/后台启动收紧（用户指定，2026-12-25）**：备份后 `bg_restrict`/`autostart_block` 从坏损巨名单收敛为 110 个非白名单第三方包；7 项 `allow_pkgs` 白名单均不在拦截名单。真机核对：两文件均 110 行、110 unique、无 `om.*` 坏行、`bg_restrict_off`/`autostart_block_off` 哨兵不存在；Thanox 进程存活，`exempt_pkgs` 为同 7 项，`start_log` 22:50 仍在 block 非白名单包。修改前备份在设备 `/sdcard/Download/thanox_bak_*_20261225_2300.txt` 与 PC `%TEMP%\codex\oneplus-bg-config\`。UI 未强跳验证：核验时前台是 `com.ctg.itrdc.clouddesk`，遵守一加在用红线。
 - **一加配置快照已导 Notion（2026-12-26）**：只读快照经 `notion-mcp-setup` MCP `export_markdown` 导出，69 块写/读回一致，页面 [OnePlus Ace 3 Pro Thanox 配置快照 — 2026-12-26（含讯飞误杀排查）](https://app.notion.com/p/OnePlus-Ace-3-Pro-Thanox-2026-12-26-44204cb83503814a8d4dd6d66743a528)。基线：7 项 allow/exempt、`bg_restrict`/`autostart_block` 各 110、`task_clean_pkgs` 1051；`com.iflytek.inputmethod` 在 allow/exempt 且不在 task_clean。用户报告的讯飞误杀未复现，当前配置/代码不应杀输入法，待现场证据后再定位。本地导出稿在 `%TEMP%\codex\oneplus-thanox-notion-20261225\notion-export.md`。
+- **首页状态卡 UX 对齐（2026-12-26）**：参考老版复刻实现 `423329c^:app/src/main/java/com/tomcat927/thanox/pro/ui/HomeScreen.kt` 与 `OxCard`（20dp 圆角、`cardBg`），`48b8a50` 恢复 CPU 单环 + Mem/Swap 双环，`1e45e3e` 将 `NavHeaderContent` 卡片容器改为老版/官方的 20dp 圆角与 `cardBgColor`。CI `51880510121` 成功，APK `2026.12.26(3673556)` 安装 Redmi `bd6e7d6b`；首启隐私弹窗确认后截图核对：状态卡白底圆角、CPU 1%、Mem 41%、Swap 44%，图例与双环无重叠。
 
 ## 已知缺口 / 待定（勿造假开关）
 - **「设置 → 通用 → 应用稳定性维护」开关 = 假开关（待定）**：合并包官方 UI（`SettingsScreen.kt` generalSettings）把它渲染成可点击开关（实测 `checkable=true checked=false clickable=true`），但引擎**无对应实现**——`IActivityManager.isAppStabilityUpKeepEnabled` 走 `AIDL Default` 桩（读恒 false、setter 空操作），引擎里没有该功能键、也没有任何消费点，点开关不产生任何效果。这与本文件「不做假开关」约定冲突。**待定（用户 2026-12-25 指定记录）**：①隐藏该开关（从官方 UI 列表移除），或②后续实现引擎支持。决定前保持现状，但如实标注为「未实现」。
