@@ -2,6 +2,7 @@ package com.tomcat927.thanox.pro.xposed
 
 import android.content.Context
 import android.os.SystemClock
+import com.tomcat927.thanox.pro.core.NotificationRecords
 import de.robv.android.xposed.IXposedHookLoadPackage
 import de.robv.android.xposed.XC_MethodHook
 import de.robv.android.xposed.XposedBridge
@@ -259,6 +260,8 @@ object OpenAppAskHook {
 
 /** 通知亮屏：屏幕熄灭时收到通知自动点亮。 */
 object NotifWakeHook {
+    private val recentRecordKeys = ArrayDeque<Pair<String, Long>>()
+    private val recentRecordLock = Any()
     @Volatile private var lastRead = 0L
     @Volatile private var wakeApps: Set<String> = emptySet()
 
@@ -283,6 +286,47 @@ object NotifWakeHook {
         val cb = object : XC_MethodHook() {
             override fun afterHookedMethod(param: MethodHookParam) {
                 try {
+                    val notification = param.args.filterIsInstance<android.app.Notification>().firstOrNull()
+                    if (notification != null) {
+                        val pkg = param.args.filterIsInstance<String>().firstOrNull { it.contains('.') } ?: ""
+                        val id = notificationId(param)
+                        val user = userId(param)
+                        val notificationExtras = notification.extras
+                        val title = firstText(notificationExtras, "android.title", "android.title.big", "android.subText")
+                        val text = firstText(notificationExtras, "android.text", "android.bigText", "android.textLines")
+                        val dedupeKey = "$pkg|$user|$id|${notification.`when`}|$title|$text"
+                        val now = System.currentTimeMillis()
+                        val duplicate = synchronized(recentRecordLock) {
+                            recentRecordKeys.removeAll { it.second < now - 5_000L }
+                            if (recentRecordKeys.any { it.first == dedupeKey }) {
+                                true
+                            } else {
+                                recentRecordKeys.addLast(dedupeKey to now)
+                                if (recentRecordKeys.size > 64) recentRecordKeys.removeFirst()
+                                false
+                            }
+                        }
+                        if (!duplicate && NotificationRecords.recordingAllowed(pkg)) {
+                            val ticker = notification.tickerText?.toString().orEmpty()
+                            val channel = runCatching { notification.channelId }.getOrNull().orEmpty()
+                            val foreground =
+                                (notification.flags and android.app.Notification.FLAG_FOREGROUND_SERVICE) != 0
+                            val autoCancel = (notification.flags and android.app.Notification.FLAG_AUTO_CANCEL) != 0
+                            NotificationRecords.record(
+                                pkg,
+                                notification.`when`.takeIf { it > 0L } ?: System.currentTimeMillis(),
+                                user,
+                                id,
+                                title,
+                                text,
+                                ticker,
+                                channel,
+                                notification.visibility,
+                                foreground,
+                                autoCancel,
+                            )
+                        }
+                    }
                     if (!enabled()) return
                     // per-app 名单：非空则仅这些应用的通知亮屏
                     val apps = wakeApps()
@@ -324,6 +368,43 @@ object NotifWakeHook {
         // 兜底：字段 mContext
         runCatching { XposedHelpers.getObjectField(thisObj, "mContext") as? Context }.getOrNull()?.let { return it }
         return null
+    }
+
+    private fun userId(param: XC_MethodHook.MethodHookParam): Int {
+        val types = param.method.parameterTypes
+        val notificationIndex = types.indexOf(android.app.Notification::class.java)
+        if (notificationIndex < 0) return 0
+        val trailingIntIndex = types.drop(notificationIndex + 1)
+            .indexOfFirst { it == Int::class.javaPrimitiveType }
+            .takeIf { it >= 0 }
+            ?.plus(notificationIndex + 1)
+            ?: return 0
+        return param.args[trailingIntIndex] as? Int ?: 0
+    }
+
+    private fun notificationId(param: XC_MethodHook.MethodHookParam): Int {
+        val types = param.method.parameterTypes
+        val notificationIndex = types.indexOf(android.app.Notification::class.java)
+        if (notificationIndex < 0) return 0
+        for (i in notificationIndex - 1 downTo 0) {
+            if (types[i] == Int::class.javaPrimitiveType) {
+                return param.args[i] as? Int ?: 0
+            }
+        }
+        return 0
+    }
+
+    private fun firstText(extras: android.os.Bundle?, vararg keys: String): String {
+        if (extras == null) return ""
+        keys.forEach { key ->
+            val value = runCatching { extras.get(key) }.getOrNull()
+            val text = when (value) {
+                is CharSequence -> value.toString()
+                else -> null
+            }
+            if (!text.isNullOrBlank()) return text
+        }
+        return ""
     }
 }
 

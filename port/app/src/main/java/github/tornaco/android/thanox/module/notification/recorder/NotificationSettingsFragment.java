@@ -31,12 +31,9 @@ public class NotificationSettingsFragment extends BasePreferenceFragmentCompat {
 
         SwitchPreferenceCompat nrt = findPreference(getString(R.string.key_enable_nr_t));
         if (thanos.isServiceInstalled()) {
-            Objects.requireNonNull(nrt).setChecked(thanos.getNotificationManager().isNREnabled(NotificationRecord.Types.TYPE_TOAST));
-            nrt.setOnPreferenceChangeListener((preference, newValue) -> {
-                boolean checked = (boolean) newValue;
-                thanos.getNotificationManager().setNREnabled(NotificationRecord.Types.TYPE_TOAST, checked);
-                return true;
-            });
+            Objects.requireNonNull(nrt).setChecked(false);
+            nrt.setEnabled(false);
+            nrt.setSummary(getString(R.string.module_notification_recorder_unimplemented_summary));
         }
 
         SwitchPreferenceCompat nrn = findPreference(getString(R.string.key_enable_nr_n));
@@ -52,22 +49,16 @@ public class NotificationSettingsFragment extends BasePreferenceFragmentCompat {
         SwitchPreferenceCompat nrClip = findPreference(getString(R.string.key_enable_nr_clip));
         if (thanos.isServiceInstalled() && thanos.hasFeature(BuildProp.THANOX_FEATURE_EXT_N_RECORDER_CLIPBOARD)) {
             Objects.requireNonNull(nrClip).setVisible(true);
-            Objects.requireNonNull(nrClip).setChecked(thanos.getNotificationManager().isNREnabled(NotificationRecord.Types.TYPE_CLIPBOARD));
-            nrClip.setOnPreferenceChangeListener((preference, newValue) -> {
-                boolean checked = (boolean) newValue;
-                thanos.getNotificationManager().setNREnabled(NotificationRecord.Types.TYPE_CLIPBOARD, checked);
-                return true;
-            });
+            Objects.requireNonNull(nrClip).setChecked(false);
+            nrClip.setEnabled(false);
+            nrClip.setSummary(getString(R.string.module_notification_recorder_unimplemented_summary));
         }
 
         SwitchPreferenceCompat toastInfo = findPreference(getString(R.string.key_enable_toast_info));
         if (thanos.isServiceInstalled()) {
-            Objects.requireNonNull(toastInfo).setChecked(thanos.getNotificationManager().isShowToastAppInfoEnabled());
-            toastInfo.setOnPreferenceChangeListener((preference, newValue) -> {
-                boolean checked = (boolean) newValue;
-                thanos.getNotificationManager().setShowToastAppInfoEnabled(checked);
-                return true;
-            });
+            Objects.requireNonNull(toastInfo).setChecked(false);
+            toastInfo.setEnabled(false);
+            toastInfo.setSummary(getString(R.string.module_notification_recorder_unimplemented_summary));
         }
 
         Preference nrAppsPref = findPreference(getString(R.string.key_nr_apps));

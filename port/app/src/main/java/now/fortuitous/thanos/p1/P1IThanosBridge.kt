@@ -67,6 +67,7 @@ import github.tornaco.android.thanos.core.secure.ops.IAppOpsService
 import github.tornaco.android.thanos.core.wm.IWindowManager
 import com.tomcat927.thanox.pro.core.AppSet
 import com.tomcat927.thanox.pro.core.AppSets
+import com.tomcat927.thanox.pro.core.NotificationRecords
 import com.tomcat927.thanox.pro.core.Prefs
 import com.tomcat927.thanox.pro.core.ProfileRules as EngineProfileRules
 
@@ -867,25 +868,83 @@ class OurAudioManager : IAudioManager.Default() {
 }
 
 /**
- * INotificationManager 适配（2026-12-24 回归修复）：
- * Default 桩对 List 返回值给 null，官方记录器页 `withContext { ... }` 的非空断言直接
- * FATAL NPE（NotificationRecordPagingSource.kt:71）。合并包引擎端没有通知记录 hook，
- * 这里如实返回空集合：记录器页可打开、显示空列表，不再崩溃。
- * 通知亮屏等开关类方法沿用 Default（无 hook 消费，开关本身可持久化由 UI 层完成）。
+ * INotificationManager 适配：官方记录器页读写 `/data/system/thanox_x/notif_record_*`；
+ * hook 侧由 NotifWakeHook 落盘，本类负责 List 的空值兼容和开关映射。
  */
 class OurNotificationManager : INotificationManager.Default() {
     override fun getShowingNotificationRecordsForPackage(pkg: Pkg?): MutableList<NotificationRecord> =
         ArrayList()
-    override fun getAllNotificationRecordsByPage(start: Int, limit: Int): MutableList<NotificationRecord> =
-        ArrayList()
-    override fun getNotificationRecordsForPackage(packageName: String?): MutableList<NotificationRecord> =
-        ArrayList()
     override fun getAllNotificationRecordsByPageAndKeyword(
         start: Int, limit: Int, keyword: String?
-    ): MutableList<NotificationRecord> = ArrayList()
+    ): MutableList<NotificationRecord> = NotificationRecords.entries(
+        start, limit, keyword.orEmpty()
+    ).mapTo(ArrayList<NotificationRecord>()) { it.toNotificationRecord() }
     override fun getAllNotificationRecordsByPageAndKeywordInDateRange(
         start: Int, limit: Int, startTimeMills: Long, endTimeMills: Long, keyword: String?
-    ): MutableList<NotificationRecord> = ArrayList()
+    ): MutableList<NotificationRecord> = NotificationRecords.entries(
+        start, limit, keyword.orEmpty(), startTimeMills, endTimeMills
+    ).mapTo(ArrayList<NotificationRecord>()) { it.toNotificationRecord() }
+
+    override fun setPersistOnNewNotificationEnabled(enable: Boolean) {
+        NotificationRecords.setEnabled(enable)
+    }
+
+    override fun isPersistOnNewNotificationEnabled(): Boolean =
+        NotificationRecords.isEnabled()
+
+    override fun cleanUpPersistNotificationRecords() {
+        NotificationRecords.clear()
+    }
+
+    override fun getAllNotificationRecordsByPage(start: Int, limit: Int): MutableList<NotificationRecord> =
+        NotificationRecords.entries(start, limit)
+            .mapTo(ArrayList<NotificationRecord>()) { it.toNotificationRecord() }
+
+    override fun getNotificationRecordsForPackage(packageName: String?): MutableList<NotificationRecord> =
+        NotificationRecords.entries(0, Int.MAX_VALUE, pkgName = packageName)
+            .mapTo(ArrayList<NotificationRecord>()) { it.toNotificationRecord() }
+
+    override fun isNREnabled(type: Int): Boolean =
+        type == NotificationRecord.Types.TYPE_GENERAL_NOTIFICATION && NotificationRecords.isEnabled()
+
+    override fun setNREnabled(type: Int, enabled: Boolean) {
+        if (type == NotificationRecord.Types.TYPE_GENERAL_NOTIFICATION) {
+            NotificationRecords.setEnabled(enabled)
+        }
+    }
+
+    override fun setPersistAllPkgEnabled(enable: Boolean) {
+        NotificationRecords.setAllPkgsEnabled(enable)
+    }
+
+    override fun isPersistAllPkgEnabled(): Boolean =
+        NotificationRecords.isAllPkgsEnabled()
+
+    override fun setPkgNREnabled(pkg: Pkg?, enable: Boolean) {
+        val name = pkg?.pkgName ?: return
+        NotificationRecords.setPkgEnabled(name, enable)
+    }
+
+    override fun isPkgNREnabled(pkg: Pkg?): Boolean =
+        pkg?.pkgName?.let { NotificationRecords.selectedPkgs().contains(it) } ?: false
+
+    private fun NotificationRecords.LogEntry.toNotificationRecord(): NotificationRecord =
+        NotificationRecord.builder()
+            .id(notificationId)
+            .pkgName(pkgName)
+            .userId(userId)
+            .`when`(whenMills)
+            .creationTime(creationTime)
+            .title(title)
+            .content(content)
+            .tickerText(tickerText)
+            .channelId(channelId)
+            .notificationId(notificationIdText)
+            .visibility(visibility)
+            .type(NotificationRecord.Types.TYPE_GENERAL_NOTIFICATION)
+            .isForegroundService(foreground)
+            .isAutoCancel(autoCancel)
+            .build()
 }
 
 /**

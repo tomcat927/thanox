@@ -46,13 +46,13 @@
 | 项 | 期望 | 结果 |
 |---|---|---|
 | 设置页全部子页 | 功能开关/恢复工具/导入导出/关于 | ✅（2026-12-24 真机全子页走查：①「功能开关」24 项渲染+闸门闭环（关「一键加速」→flag 落盘+重启后首页格消失、重开→恢复；开关变化需重启 App 生效，属官方语义）；②设置页开关：全局白名单/尽力省电/启用自动配置/自动配置模板通知已接线（映射引擎 `Prefs` 的 `KEY_GLOBAL_WHITELIST`/`KEY_ECO_SAVER`/`KEY_AUTO_CONFIG`/`KEY_TEMPLATE_NOTIFY`，`bc019f0`+`607918c`；四开关均在 `v2026.12.25-3672250` 一加真机验证：UI 显示=pref 且逐个 tap 双向落盘）；**应用稳定性维护已移除（引擎无实现，不做假开关）**；③恢复工具子页 RecoveryUtilsActivity（恢复应用组件设置+手动说明）✅；④策略（启用自动配置/显示通知/模板设置/配置模板）；⑤数据（备份/恢复）；⑥外观（显示版本信息/显示包名/Dynamic color/Dark mode FOLLOW_SYSTEM）；⑦开发者（显示当前活动/流量详情/新版权限管理/Test New home screen/导出日志）——Test New home screen 开关实测落盘生效；⑧关于（应用信息 `2026.12.24, 3671025, thanox@tornaco:58e5`/群组/开放源代码许可/已订阅/Since 2016）。反馈弹窗（含导出日志按钮）正常 |
-| 运行记录 / 场景 | 列表 + 建场景 | ✅（**`cb3ff23` 修复后复测通过，2026-12-25**：①「通知中心→记录器」不再崩溃——页面正常打开、空列表干净渲染、无 FATAL（此前 `NotificationRecordPagingSource.kt:71` NPE 复现 2 次）；②「情景模式」列表不再永远转圈——空列表干净渲染；③规则保存诚实失败——新建→JSON→保存弹「语法错误：此版本未实现情景规则引擎（profile rule engine），无法保存规则」（`addRule` 回调 `onRuleAddFail`，不再静默）；④总开关双向持久化 `scenes_master_enabled` false↔true（映射引擎 CleanupService 场景执行总开关）；⑤情景模式编辑器/选择文件格式/更多选项菜单/退出确认均正常（2026-12-24 已验）。**如实标注**：情景规则引擎（RuleInfo DSL）在合并包未实现，规则无法真实保存/执行；通知记录引擎端无 hook，记录器恒为空列表。**Test New home screen 开关 ✅**：设置→开发者→开启→`NEW_HOME=true` 落盘→重启生效 `applyNewHome: true`（AllNewNavScreen 启用） |
+| 运行记录 / 场景 | 列表 + 建场景 | ✅（**`cb3ff23` 修复后复测通过，2026-12-25**：①「通知中心→记录器」不再崩溃——页面正常打开、空列表干净渲染、无 FATAL（此前 `NotificationRecordPagingSource.kt:71` NPE 复现 2 次）；②「情景模式」列表不再永远转圈——空列表干净渲染；③规则保存诚实失败——新建→JSON→保存弹「语法错误：此版本未实现情景规则引擎（profile rule engine），无法保存规则」（`addRule` 回调 `onRuleAddFail`，不再静默）；④总开关双向持久化 `scenes_master_enabled` false↔true（映射引擎 CleanupService 场景执行总开关）；⑤情景模式编辑器/选择文件格式/更多选项菜单/退出确认均正常（2026-12-24 已验）。**2026-12-26 更新**：官方通知记录器已接入 NMS hook 与文件后端；Toast/Clipboard 仍禁用并标注未实现。**Test New home screen 开关 ✅**：设置→开发者→开启→`NEW_HOME=true` 落盘→重启生效 `applyNewHome: true`（AllNewNavScreen 启用） |
 | 通知基线 | 无守护通知残留（POST_NOTIFICATIONS granted=false、appops ignore、importance NONE） | ✅（`a972e72` 后复查与基线一致） |
 
 ## 结论（滚动更新）
 - **单包全量回归收口（2026-12-25）**：全部条目 ✅；此前发现的 4 个 P1 桥缺口已修复（`d9897a4`+`cb3ff23`，CI `51623473814` success，APK `2026.12.24(3671542)`）并在真机复测通过：①应用集 CRUD 全链路（新建/添加成员/列表渲染/删除，落 `appsets_json`）；②记录器不再崩溃（空列表）；③情景模式列表不再转圈（空列表）；④规则保存诚实失败（弹「未实现规则引擎」）+ 总开关持久化 `scenes_master_enabled`。
 - **release 线（minify 合并包）一加验证（2026-12-25）**：`v2026.12.25-3672250` 在 OnePlus Ace 3 Pro（PJX110 / `2ef961c6` / A16）覆盖安装成功、数据保留、整机重启后装载链全绿（`Loading class ...HookEntry` → `hook loaded in android` → 9 hook → `XposedServer installed`）；设置页四开关（全局白名单/尽力省电/启用自动配置/模板通知）UI 显示=pref 且逐个 tap 双向落盘，已还原。`v2026.12.25-3672190` 首验暴露 minify 装载崩溃（`ClassNotFoundException: ...HookEntry`），proguard keep 修复 `db7e3d1`。
-- 如实标注的能力边界：情景规则引擎（RuleInfo DSL）与通知记录引擎在合并包未实现——前者保存时明确告知用户，后者显示空列表；不做假数据。设置页「应用稳定性维护」因引擎无实现已从 UI 移除，不保留可点击假开关。
+- 如实标注的能力边界：官方规则编辑保存仍诚实失败（导入侧只覆盖可执行子集）；通知记录器只支持一般通知，Toast/Clipboard 禁用；不做假数据。设置页「应用稳定性维护」因引擎无实现已从 UI 移除，不保留可点击假开关。
 - 历史缺口（v0.12.0 口径）见附录；根引擎 UI 已被官方 UI 替代，旧清单仅作参考。
 - 历史缺口（v0.12.0 口径）见附录；根引擎 UI 已被官方 UI 替代，旧清单仅作参考。
 

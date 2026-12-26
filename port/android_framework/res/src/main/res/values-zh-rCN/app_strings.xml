@@ -494,6 +494,7 @@
     <string name="module_notification_recorder_pref_title_enable_nr_for_all_apps">记录所有应用</string>
     <string name="module_notification_recorder_pref_title_enable_nr_t">记录应用吐司</string>
     <string name="module_notification_recorder_pref_title_enable_nr_clip">记录剪贴板</string>
+    <string name="module_notification_recorder_unimplemented_summary">本版本未实现</string>
 
     <string name="module_notification_recorder_reproduce">重现</string>
     <string name="module_notification_recorder_zoom">Zoom</string>
