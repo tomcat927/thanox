@@ -288,11 +288,13 @@ object OfficialImport {
 
     /** WAL 读出前已把 db/wal/shm 落到同目录同名文件，否则 SQLite 可能读到旧 checkpoint 数据。 */
     private fun importRuleDb(ctx: Context, dbFile: File, availableVars: Set<String>, sb: StringBuilder) {
-        val db = SQLiteDatabase.openDatabase(dbFile.absolutePath, null, SQLiteDatabase.OPEN_READONLY)
+        // 临时副本可写；先 checkpoint，避免 Android 对无 -wal/-shm 的 WAL 库做只读恢复时异常等待。
+        val db = SQLiteDatabase.openDatabase(dbFile.absolutePath, null, SQLiteDatabase.OPEN_READWRITE)
         var imported = 0
         var skipped = 0
         val reasons = LinkedHashMap<String, Int>()
         try {
+            runCatching { db.execSQL("PRAGMA wal_checkpoint(FULL)") }
             db.rawQuery(
                 "SELECT id, enabled, creationTime, lastUpdateTime, format, rawJson, author, versionCode " +
                     "FROM RuleRecord ORDER BY id", null
