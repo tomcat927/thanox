@@ -24,6 +24,7 @@ import github.tornaco.android.thanos.support.withThanos
 import github.tornaco.android.thanos.util.exportLogs
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import now.fortuitous.thanos.pref.AppPreference
 import java.io.File
@@ -198,55 +199,49 @@ class SettingsViewModel @Inject constructor(@ApplicationContext context: Context
 
     fun restore(pickedFile: DocumentFile) {
         XLog.d("storageHelper restore.")
-        val tmpDir = File(context.cacheDir, "restore_tmp")
-        try {
-            val tmpZipFile = File(
-                tmpDir,
-                String.format("tem_restore_%s.zip", System.currentTimeMillis())
-            )
-            Files.createParentDirs(tmpZipFile)
+        viewModelScope.launch(Dispatchers.IO) {
+            val tmpDir = File(context.cacheDir, "restore_tmp")
+            try {
+                val tmpZipFile = File(
+                    tmpDir,
+                    String.format("tem_restore_%s.zip", System.currentTimeMillis())
+                )
+                Files.createParentDirs(tmpZipFile)
 
-            val inputStream = pickedFile.openInputStream(context)
+                val inputStream = pickedFile.openInputStream(context)
 
-            if (inputStream == null) {
-                viewModelScope.launch {
+                if (inputStream == null) {
                     _restorePerformed.emit(RestoreResult.Failed("Unable to open file input: ${pickedFile.fullName}"))
+                    return@launch
                 }
-                return
-            }
 
-            inputStream.use { ins ->
-                tmpZipFile.outputStream().use { out -> ins.copyTo(out) }
-            }
+                inputStream.use { ins ->
+                    tmpZipFile.outputStream().use { out -> ins.copyTo(out) }
+                }
 
-            val head = ByteArray(2)
-            val n = tmpZipFile.inputStream().use { it.read(head) }
-            val isZip = n == 2 && head[0] == 'P'.code.toByte() && head[1] == 'K'.code.toByte()
-            val msg = if (isZip) {
-                // 官方 Thanox 备份 ZIP：解析 *_pkgs.xml / thanos.xml / pkg_sets_2.xml
-                OfficialImport.importFile(context, tmpZipFile)
-            } else {
-                // 兼容本工程旧版 JSON 备份
-                val text = tmpZipFile.readText(Charsets.UTF_8)
-                if (Backup.import(text)) "JSON 配置导入成功" else "解析失败：不是有效的 Thanox 备份文件"
-            }
-            if (msg.startsWith("解析失败") || msg.startsWith("未发现可导入名单")) {
-                viewModelScope.launch {
+                val head = ByteArray(2)
+                val n = tmpZipFile.inputStream().use { it.read(head) }
+                val isZip = n == 2 && head[0] == 'P'.code.toByte() && head[1] == 'K'.code.toByte()
+                val msg = if (isZip) {
+                    // 官方 Thanox 备份 ZIP：解析 *_pkgs.xml / thanos.xml / pkg_sets_2.xml
+                    OfficialImport.importFile(context, tmpZipFile)
+                } else {
+                    // 兼容本工程旧版 JSON 备份
+                    val text = tmpZipFile.readText(Charsets.UTF_8)
+                    if (Backup.import(text)) "JSON 配置导入成功" else "解析失败：不是有效的 Thanox 备份文件"
+                }
+                if (msg.startsWith("解析失败") || msg.startsWith("未发现可导入名单")) {
                     _restorePerformed.emit(RestoreResult.Failed(msg))
-                }
-            } else {
-                XLog.d("restore complete: $msg")
-                viewModelScope.launch {
+                } else {
+                    XLog.d("restore complete: $msg")
                     _restorePerformed.emit(RestoreResult.Success(msg))
                 }
-            }
-        } catch (e: Exception) {
-            XLog.e(e, "restore fail")
-            viewModelScope.launch {
+            } catch (e: Exception) {
+                XLog.e(e, "restore fail")
                 _restorePerformed.emit(RestoreResult.Failed(e.message ?: e.toString()))
+            } finally {
+                FileUtils.deleteDirQuiet(tmpDir)
             }
-        } finally {
-            FileUtils.deleteDirQuiet(tmpDir)
         }
     }
 

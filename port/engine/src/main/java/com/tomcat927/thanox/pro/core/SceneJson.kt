@@ -102,8 +102,11 @@ object SceneJson {
         while (i < s.length) {
             val c = s[i]
             if (quote != null) {
-                if (c == '\\') i++
-                else if (c == quote) quote = null
+                if (c == '\\') i += 2
+                else if (c == quote) {
+                    quote = null
+                    i++
+                }
                 continue
             }
             if (c == '"' || c == '\'') quote = c
@@ -125,8 +128,11 @@ object SceneJson {
         while (i < body.length) {
             val c = body[i]
             if (quote != null) {
-                if (c == '\\') i++
-                else if (c == quote) quote = null
+                if (c == '\\') i += 2
+                else if (c == quote) {
+                    quote = null
+                    i++
+                }
                 continue
             }
             if (c == '"' || c == '\'') quote = c
@@ -159,8 +165,11 @@ object SceneJson {
         while (i < action.length) {
             val c = action[i]
             if (quote != null) {
-                if (c == '\\') i++
-                else if (c == quote) quote = null
+                if (c == '\\') i += 2
+                else if (c == quote) {
+                    quote = null
+                    i++
+                }
                 continue
             }
             if (c == '"' || c == '\'') quote = c
