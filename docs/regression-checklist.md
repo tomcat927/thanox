@@ -22,9 +22,9 @@
 | 进程管理 | 「运行中 - N」真实进程/服务（`proc` op） | ✅（`154795a`：5 项真实应用 + trace count=74 svc=78） |
 | 后台启动（逐行开关） | 开关写 `autostart_block`（fileappend/filewrite） | ✅（op 取证：开飞书→+lark 行、关→移除且无丢失） |
 | 后台启动（全局开关） | 哨兵 `autostart_block_off`（filewrite/filedel） | ✅（关→生成内容 `1`、开→删除） |
-| 后台运行（逐行/全局） | 同构 `bg_restrict`/`bg_restrict_off` | ✅（2026-12-24 合并包真机：逐行点「核心破解」→`bg_restrict` 841→843 行、+`com.coderstory.toolkit`，再点回→841 行/toolkit 0；全局关→哨兵 `bg_restrict_off` 内容 `1`(1B)，开→哨兵删除） |
+| 后台运行（逐行/全局） | 同构 `bg_restrict`/`bg_restrict_off`；行开关打开=不在 `bg_restrict` | ✅（2026-12-24 合并包真机：逐行点「核心破解」→`bg_restrict` 841→843 行、+`com.coderstory.toolkit`，再点回→841 行/toolkit 0；全局关→哨兵 `bg_restrict_off` 内容 `1`(1B)，开→哨兵删除） |
 | 任务清理 / 智能冻结 | 勾选直写 `thanox_prefs.xml`（同进程 `Prefs`） | ✅（`959e1eb`：`task_clean_pkgs`/`freeze_pkgs` 直写核实） |
-| 一键加速 | 清理后台 + 白名单豁免 | ✅（2026-12-24 真机：点「加速」→运行数 39→34、内存 4.86→4.80GB；白名单 `io.github.acedroidx.frp` 存活 pid 6176。注：首次点击只唤醒屏幕，需再点一次） |
+| 一键加速 | 清理后台 + Toast「已经清理部分后台任务」，保留 `allow/protect` 和后台运行开关打开的应用 | ✅（2026-12-24 真机：点「加速」→运行数 39→34、内存 4.86→4.80GB；白名单 `io.github.acedroidx.frp` 存活 pid 6176。注：首次点击只唤醒屏幕，需再点一次。2026-12-26 修复 `1b58835`：`Rules.cleanBackground()` 补读 `bg_restrict`，勾选“后台运行”的应用在一键加速时保留） |
 | 权限管理 | 记录页 + `perm_log` | ✅（页面正常；perm_log 运行时追加 1 行已观察） |
 
 ## 三、隐私 / 应用浏览
@@ -80,7 +80,7 @@
 ## 二、加速入口
 | 入口 | 期望 | 结果 |
 |---|---|---|
-| 一键加速 | 清理后台 + Toast「已经清理部分后台任务」，白名单豁免 | ✅（2026-12-25 Redmi Note12 Turbo `bd6e7d6b` / `v2026.12.25-3672451` 真机 UI 实测）：官方 UI 只发隐式广播 `thanox.a.running_process.clear`，合并包原缺接收端；`23437aa`+`9a07ff3`（接收器移到引擎 core 包防 R8 改名）、`cf337e5`（隐式广播被 Android 8+ `Background execution not allowed` 拦 → `ThanosApp.onCreate` 动态注册 `ContextCompat.registerReceiver` + 接收器 1s 去重）。真实点击首页「一键加速」→ logcat `Force stopping`=5（com.huawei.hwid/org.autojs.autojs6/com.camel.corp.universalcopy/com.github.metacubex.clash.meta/zn.qhrzxfrz.hbdf.o），链路打通。白名单：`thanox_prefs.xml` 的 `allow_pkgs` 含 `io.github.acedroidx.frp`（此前会被一键加速误杀导致 adb 隧道断）；清理后 frp pid 14840 存活、`Force stopping io.github.acedroidx.frp`=0。注：`am broadcast` 从 shell(uid 2000) 发会被 `not exported` 拒绝，测试走 UI |
+| 一键加速 | 清理后台 + Toast「已经清理部分后台任务」，保留 `allow/protect` 和后台运行开关打开的应用 | ✅（2026-12-25 Redmi Note12 Turbo `bd6e7d6b` / `v2026.12.25-3672451` 真机 UI 实测）：官方 UI 只发隐式广播 `thanox.a.running_process.clear`，合并包原缺接收端；`23437aa`+`9a07ff3`（接收器移到引擎 core 包防 R8 改名）、`cf337e5`（隐式广播被 Android 8+ `Background execution not allowed` 拦 → `ThanosApp.onCreate` 动态注册 `ContextCompat.registerReceiver` + 接收器 1s 去重）。真实点击首页「一键加速」→ logcat `Force stopping`=5（com.huawei.hwid/org.autojs.autojs6/com.camel.corp.universalcopy/com.github.metacubex.clash.meta/zn.qhrzxfrz.hbdf.o），链路打通。白名单：`thanox_prefs.xml` 的 `allow_pkgs` 含 `io.github.acedroidx.frp`（此前会被一键加速误杀导致 adb 隧道断）；清理后 frp pid 14840 存活、`Force stopping io.github.acedroidx.frp`=0。注：`am broadcast` 从 shell(uid 2000) 发会被 `not exported` 拒绝，测试走 UI。2026-12-26 `1b58835` 补齐 `bg_restrict` 保留语义；一加已装 `2026.12.26(3673684)` |
 | 后台启动 | 页面：**官方大标题布局**——第一行 返回(arrow_back)+图标动作「启动记录/规则/搜索」，第二行 32sp「后台启动」；**无独立 hint 行**；「使用“后台启动”」开关条 ⓘ→弹窗「后台启动/允许选中的应用自启动、关联启动/确定」；使用卡+▽三方/≡默认+开关列表；列表行仅应用名(无副标题，行点击进详细记录)；🔍→**顶栏内搜索框**(自动聚焦+✕仅清空关键词；Back 退搜索) | ✅（**2026-12-22 对齐官方 8.4-row 顶部/文案（`20110bd`/`3e4b13a`/`520a875`/`08474fb`，CI `51075554199` 全绿）**：真机 Redmi Note 12 Turbo/23049RAD8C/`bd6e7d6b`/Android13 控件树核对——顶栏 `desc=Back/启动记录/规则/搜索`、32sp「后台启动」大标题、无 hint 行、开关条 `Info`；ⓘ 弹窗 texts=`后台启动/允许选中的应用自启动、关联启动/确定` 与官方一致；已移除列表行非官方副标题「查看该应用启动记录」。**2026-12-13 记录**：搜索框移入顶栏自动聚焦、Back 退搜索、开关默认允许、关闭某应用=禁止自启→写 `/data/system/thanox/autostart_block`(Xposed ProcessList 拦截)，真机验证通过） |
 | 后台运行 | 页面：**官方大标题两行**（Back arrow_back + 设置齿轮 + 搜索；第二行 32sp「后台运行」）；**无独立 hint 行**；「使用"后台运行"」开关条 ⓘ→弹窗「后台运行」+`feature_desc_bg_restrict` 长文案+「确定」；筛选 ▽三方/≡默认；开关列表(行仅应用名，回显已存状态) | ✅（**2026-12-22 对齐官方 8.4-row（`30e438d`，CI `51083008350` 全绿）**：真机 Redmi `bd6e7d6b` 控件树——顶栏 `desc=Back/设置/搜索`、32sp「后台运行」大标题、无 hint 行、开关条 `Info`；ⓘ 弹窗文案与官方逐字一致。**语义**：沿用本项目白名单模型（勾选=允许后台/免清理，默认未勾选=会被清理），与官方默认全允许不同属既定设计。**2026-12-12 记录**：主开关=真开关接 Features 持久化、关闭→首页入口闸停；齿轮→自动化页(清理策略)对齐官方 BgRestrictSettings） |
 | 任务清理 | 页面：标题+「任务清理名单」hint+使用卡+筛选+开关列表 | ✅（2026-12-12：使用卡 ⓘ 可点弹功能说明，对齐官方 Info；主开关接 Features 真启停；顶栏移除不可点假 ⚙，仅 ← 与 🔍，对齐官方任务清理页；行内仅应用名、去包名副标题，对齐官方 AioAppList 行） |
