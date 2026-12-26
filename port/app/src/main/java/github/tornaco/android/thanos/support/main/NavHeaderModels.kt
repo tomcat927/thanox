@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -36,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import github.tornaco.android.thanos.core.pm.AppInfo
+import github.tornaco.android.thanos.module.compose.common.theme.LocalThanoxColorSchema
 
 enum class MemType { MEMORY, SWAP }
 
@@ -66,7 +69,11 @@ fun NavHeaderContent(
     headerInfo: StatusHeaderInfo,
     onClick: () -> Unit = {},
 ) {
-    Card(modifier = modifier.fillMaxWidth().clickable { onClick() }) {
+    Card(
+        modifier = modifier.fillMaxWidth().clickable { onClick() },
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = LocalThanoxColorSchema.current.cardBgColor),
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
