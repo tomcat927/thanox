@@ -53,6 +53,7 @@ Last updated: 2026-12-26（乖巧模式/任务模糊 AIDL 桩接线）
 - **首页功能磁贴返回前台同步 `f8c3ef6`（2026-12-26）**：设置→功能开关关闭「隐匿」后，设备上 `PREF_KEY_FEATURE_FLAG_6=false` 已持久化，但 `NavViewModel2.onResume()` 原本只更新 resume 标记；首页 `loadFeatures()` 只在首次组合执行，返回后磁贴沿用旧 state。修复为 `onResume()` 重读过滤后的功能列表，`NavScreen`/`AllNewNavScreen` 共用生效。CI `51929521854` 绿；APK `2026.12.26(3674021)` 已装 Redmi 和一加。Redmi UI 实测：关闭隐匿→返回首页，隐私磁贴由 6 个变 5 个且「隐匿」消失；再开启→返回后恢复显示，开关状态已还原。
 - **乖巧模式/任务模糊 AIDL 桩接线 `c3baf1f`（2026-12-26）**：官方 UI 的 SmartStandby/RecentTaskBlur AIDL 16+4 个方法此前走 `IActivityManager.Default()` 空桩，导致开关读写不落盘。现映射为 `Prefs` 的 11 个 `smart_standby_*`/`recent_task_blur_*` 键，名单读写带 3s 缓存。CI `51939225134` 绿，APK `2026.12.26(3674111)` 已覆盖安装一加。设备 UI 切换验证因用户正在使用暂时未做；当前仅确认版本号 3674111 和首启隐私弹窗可确认。注意：本修复只接线 prefs，引擎侧还没有消费这些键的实际执行逻辑。
 - **一加 AdAway 后台配置（2026-12-26 21:47）**：`org.adaway` 加入 `autostart_block`、`bg_restrict`、`task_clean_pkgs`；`allow_pkgs`/`exempt_pkgs` 无该包。根因是 AdAway 6.1.4 通过 root/hosts 生效，无需常驻后台。核对结果：两个 `/data/system/thanox_x` 名单均含 `org.adaway`，`thanox_prefs.xml` 的 `task_clean_pkgs` 含该包，`allow_pkgs`/`exempt_pkgs` 不含。输入法已还原为讯飞。
+- **一加自定义白名单清理（2026-12-26 22:24）**：`one.yufz.hmspush`、`com.huawei.hwid` 设备上均未安装，属于旧配置残留，已从自定义白名单移除；剩余 `com.google.android.apps.photos`、`com.github.metacubex.clash.meta`、`com.camel.corp.universalcopy`。修改前备份在设备 `/data/local/tmp/thanox_prefs_before_remove_hmspush_hwid.xml`。
 
 ## 已知缺口 / 待定（勿造假开关）
 - **「设置 → 通用 → 应用稳定性维护」开关已移除**：引擎仍无对应实现，`IActivityManager.isAppStabilityUpKeepEnabled` 保留兼容层但不再被设置页消费；UI/SettingsState 已删除该字段与开关，避免假开关。
