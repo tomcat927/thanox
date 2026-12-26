@@ -59,11 +59,8 @@ class ThanosApp : MultipleModulesApp() {
         // 单 APK 合并（Phase 4.2）：原引擎 ThanoxApplication 的初始化并入这里（Prefs.init）。
         EngineInit.init(this)
 
-        // 一键加速：官方 UI（首页磁贴/进程页/QS/快捷方式）只发隐式广播
-        // thanox.a.running_process.clear。Android 8+ 会以
-        // "Background execution not allowed" 拦截投给清单接收器的隐式广播（Redmi A13 真机实测），
-        // 因此在此动态注册接收器（动态接收器不受该限制）；所有发送方都在本进程内，
-        // 进程存活即可收到。清单声明保留用于显式广播，接收器内部已按 1 秒去重避免双触发。
+        // 兼容旧入口/外部调用发送的 thanox.a.running_process.clear 隐式广播。
+        // 内部一键加速已改为 startForegroundService(CLEANUP_NOW)，不再依赖广播队列。
         ContextCompat.registerReceiver(
             this,
             OneKeyClearReceiver(),

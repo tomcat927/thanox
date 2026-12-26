@@ -25,7 +25,8 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.os.Bundle;
 
-import com.tomcat927.thanox.pro.core.OneKeyClearReceiver;
+import androidx.core.content.ContextCompat;
+import com.tomcat927.thanox.pro.core.CleanupService;
 
 import androidx.annotation.Nullable;
 import androidx.core.content.pm.ShortcutInfoCompat;
@@ -49,7 +50,7 @@ public class OneKeyBoostShortcutActivity extends Activity {
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         try {
-            sendBroadcast(OneKeyClearReceiver.intent(this));
+            ContextCompat.startForegroundService(this, CleanupService.cleanupIntent(this));
         } finally {
             finishAffinity();
             ActivityManager am = (ActivityManager) getSystemService(ACTIVITY_SERVICE);

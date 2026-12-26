@@ -14,6 +14,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.widget.Toast
 import androidx.core.content.ContextCompat
 import com.tomcat927.thanox.pro.LockActivity
 import kotlinx.coroutines.CoroutineScope
@@ -37,6 +38,10 @@ class CleanupService : Service() {
         const val CHANNEL = "thanox_guard"
         const val NOTIF_ID = 1001
         const val ACTION_CLEANUP_NOW = "com.tomcat927.thanox.pro.CLEANUP_NOW"
+
+        fun cleanupIntent(context: Context): Intent =
+            Intent(context, CleanupService::class.java)
+                .setAction(ACTION_CLEANUP_NOW)
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -374,8 +379,15 @@ class CleanupService : Service() {
     } catch (_: Throwable) { pkg }
 
     // ---- 清理 ----
-    private fun doCleanup(reason: String) {        val n = Rules.cleanBackground()
+    private fun doCleanup(reason: String) {
+        val n = Rules.cleanBackground()
         Stats.log("[$reason] 已清理 $n 个后台应用（白名单保留）")
+        if (reason == "手动") {
+            main.post {
+                val msg = if (n > 0) "已经清理部分后台任务（$n 个）" else "已经清理部分后台任务"
+                try { Toast.makeText(this, msg, Toast.LENGTH_SHORT).show() } catch (_: Throwable) {}
+            }
+        }
         updateNotif("最近清理 $n 个（$reason）")
     }
 

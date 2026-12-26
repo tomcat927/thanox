@@ -19,7 +19,8 @@ package now.fortuitous.thanos.main
 
 import android.app.Activity
 import com.elvishew.xlog.XLog
-import com.tomcat927.thanox.pro.core.OneKeyClearReceiver
+import androidx.core.content.ContextCompat
+import com.tomcat927.thanox.pro.core.CleanupService
 import github.tornaco.android.plugin.push.message.delegate.WechatPushDeleteMainActivity
 import github.tornaco.android.thanos.BuildProp
 import github.tornaco.android.thanos.core.app.ThanosManager
@@ -66,7 +67,10 @@ class PrebuiltFeatureLauncher(
                 PrebuiltFeatureIds.ID_ONE_KEY_CLEAR -> {
                     AppFeatureManager.withSubscriptionStatus(context) {
                         if (it) {
-                            context.sendBroadcast(OneKeyClearReceiver.intent(context))
+                            ContextCompat.startForegroundService(
+                                context,
+                                CleanupService.cleanupIntent(context)
+                            )
                             onProcessCleared()
                         } else {
                             throw AccessBlocked

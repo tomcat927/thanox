@@ -24,8 +24,9 @@ import android.content.res.Resources
 import android.os.SystemClock
 import android.text.format.Formatter
 import androidx.lifecycle.viewModelScope
+import androidx.core.content.ContextCompat
 import com.elvishew.xlog.XLog
-import com.tomcat927.thanox.pro.core.OneKeyClearReceiver
+import com.tomcat927.thanox.pro.core.CleanupService
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import github.tornaco.android.thanos.BuildProp
@@ -307,7 +308,10 @@ class ProcessManageViewModel @Inject constructor(@ApplicationContext private val
 
     fun clearBgTasks() {
         viewModelScope.launch {
-            context.sendBroadcast(OneKeyClearReceiver.intent(context))
+            ContextCompat.startForegroundService(
+                context,
+                CleanupService.cleanupIntent(context)
+            )
             updateLoadingState(true)
             delay(1000)
             refresh()
