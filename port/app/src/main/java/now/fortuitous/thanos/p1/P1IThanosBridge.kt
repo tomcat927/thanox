@@ -44,6 +44,7 @@ import github.tornaco.android.thanos.core.pm.PREBUILT_PACKAGE_SET_ID_SHORTCUT
 import github.tornaco.android.thanos.core.pm.PREBUILT_PACKAGE_SET_ID_SYSTEM
 import github.tornaco.android.thanos.core.pm.PREBUILT_PACKAGE_SET_ID_WHITELISTED
 import github.tornaco.android.thanos.core.IPluginLogger
+import github.tornaco.android.thanos.core.app.component.ComponentReplacement
 import github.tornaco.android.thanos.core.app.activity.IActivityStackSupervisor
 import github.tornaco.android.thanos.core.app.infinite.InfiniteZ
 import github.tornaco.android.thanos.core.app.usage.IUsageStatsManager
@@ -1414,6 +1415,12 @@ class OurActivityStackSupervisor : IActivityStackSupervisor.Default() {
         } catch (_: Throwable) {
         }
     }
+
+    // 移花接木（Activity Trampoline）尚未实现引擎侧 hook；Default 桩对 List 返回 null，
+    // TrampolineViewModel 里 Objects.requireNonNull() NPE → Rx onError 只打日志，
+    // isDataLoading 永远 true → 页面一直转圈。返回空列表让页面正常打开（显示无数据）。
+    override fun getComponentReplacements(): MutableList<ComponentReplacement> =
+        mutableListOf()
 }
 
 /**
