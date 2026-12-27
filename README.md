@@ -15,6 +15,7 @@
 - **微信代收、卡片模糊：无需复刻开发，不在范围**（用户决定）。现有 NotificationListener 降级实现/磁贴仅作参考，**不计入对齐目标**；真实 `com.tencent.mm` 来源捕获与系统 Recents 模糊也不再作为完成条件。
 - **应用锁：不需要（继续）开发/迭代，不在投入范围**（用户决定 2026-12-22）。现有实现（`LockActivity` PIN/系统锁屏验证 + Xposed 冷启动拦截 + 锁屏/任务移除/应用切换三档重新验证 + 解锁历史）**保留可用、不删除**，但不再作为对齐目标继续投入开发。
 - **最近打开的应用：降级占位实现，暂不继续开发**（用户决定 2026-12-26）。官方通过 system_server 侧 RecentTasks hook 持久记录启动/移除历史；本版引擎无独立 recent 读取 op，`getLastRecentUsedPackages` 用**当前运行进程按已运行时长升序**近似（`P1IThanosBridge.kt` 注释已声明占位），后台被清干净时列表自然为空。真实 recency 需在 Xposed 模块加 task 记录 op，投入大收益低，**暂不对齐**。
+- **设置页开发者开关「显示当前活动」「流量详情」：后端未实现，暂不开发**（用户决定 2026-12-26）。两开关分别走 `activityStackSupervisor.n` / `activityManager.n`（`IActivityManager.Default()` / `IActivityStackSupervisor.Default()` 桩未覆写，getter 恒 false、setter no-op），点开关立即弹回 false。官方实现：①显示当前活动 = system_server hook ActivityStackSupervisor + 悬浮窗显示前台 Activity 类名（纯开发者调试工具）；②流量详情 = hook 网络统计在进程页显示实时/累计流量（Android 系统设置已有同类）。均无后台管控价值，**不对齐**。
 - **达成度（"排除微信代收"口径，粗略估计、非精确度量）**：主页面视觉 ≈90%；真实功能（system_server Xposed hook）≈85%；若把微信代收等专有/Xposed 依赖项也计入，则总体 <90%。
 - **能力边界**：可实现的用 system_server 的 Xposed hook（+ 系统命令/接口）做成真功能；依赖专有接口/更深 hook 的（如 移花接木、乖巧模式）在 UI 明确标注「不支持」，**不做假开关**。
 - **明确按「不做等价/降级」处理、不计入完成度分母的项**：①`打开其他应用`跨应用启动控制——system_server hook 只能同步拦截，无系统级悬浮「询问」窗，本版为「询问=阻止」降级；②`经典双开`——官方为 InfiniteZ 专有系统分身，本版为跳系统双开设置降级入口；③`情景模式`——官方为 JSON + `condition` DSL 脚本（需内嵌 JS 引擎与全套 fact/API），本版为固定事件枚举降级（另有 JSON/脚本高级入口）；④`微信代收`、`卡片模糊`——用户确认无需复刻。
