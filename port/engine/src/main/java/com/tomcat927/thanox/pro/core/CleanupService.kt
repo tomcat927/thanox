@@ -116,7 +116,7 @@ class CleanupService : Service() {
         }
     }
     // 最近已即时处理过的包（避免 5s 兜底轮询重复强停/重复记日志）
-    private val handledAt = HashMap<String, Long>()
+    private val handledAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
     override fun onCreate() {
         super.onCreate()
