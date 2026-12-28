@@ -101,7 +101,10 @@ object Prefs {
     /** 清除所有应用锁的"免锁宽限"时间戳（锁屏后重新验证）。 */
     fun clearApplockUnlocks() {
         val e = sp.edit()
-        for (k in sp.all.keys) if (k.startsWith("applock_unlock_")) e.remove(k)
+        for (k in sp.all.keys) {
+            // 损坏的 prefs XML 会产生 null key；跳过并交给 remove 清理。
+            if (k != null && k.startsWith("applock_unlock_")) e.remove(k)
+        }
         e.apply()
     }
 
