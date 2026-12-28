@@ -6,7 +6,7 @@
 
 # NOW — Thanox 当前任务状态（会话先读这个，结束前更新它）
 
-Last updated: 2026-12-26（乖巧模式/任务模糊 AIDL 桩接线）
+Last updated: 2026-12-29（划卡即停→即时通道，一加真机验证）
 
 ## 目标与状态
 逐项复刻官方 Thanox Pro（包名 `com.tomcat927.thanox.pro`），以官方 UI 为唯一界面。官方源码固定参考副本：`C:\data\vscode\android\Thanox-upstream`（Tornaco/Thanox tag v8.4，commit `51e9419`）。
@@ -54,6 +54,7 @@ Last updated: 2026-12-26（乖巧模式/任务模糊 AIDL 桩接线）
 - **乖巧模式/任务模糊 AIDL 桩接线 `c3baf1f`（2026-12-26）**：官方 UI 的 SmartStandby/RecentTaskBlur AIDL 16+4 个方法此前走 `IActivityManager.Default()` 空桩，导致开关读写不落盘。现映射为 `Prefs` 的 11 个 `smart_standby_*`/`recent_task_blur_*` 键，名单读写带 3s 缓存。CI `51939225134` 绿，APK `2026.12.26(3674111)` 已覆盖安装一加。设备 UI 切换验证因用户正在使用暂时未做；当前仅确认版本号 3674111 和首启隐私弹窗可确认。注意：本修复只接线 prefs，引擎侧还没有消费这些键的实际执行逻辑。
 - **一加 AdAway 后台配置（2026-12-26 21:47）**：`org.adaway` 加入 `autostart_block`、`bg_restrict`、`task_clean_pkgs`；`allow_pkgs`/`exempt_pkgs` 无该包。根因是 AdAway 6.1.4 通过 root/hosts 生效，无需常驻后台。核对结果：两个 `/data/system/thanox_x` 名单均含 `org.adaway`，`thanox_prefs.xml` 的 `task_clean_pkgs` 含该包，`allow_pkgs`/`exempt_pkgs` 不含。输入法已还原为讯飞。
 - **一加自定义白名单清理（2026-12-26 22:24）**：`one.yufz.hmspush`、`com.huawei.hwid` 设备上均未安装，属于旧配置残留，已从自定义白名单移除；剩余 `com.google.android.apps.photos`、`com.github.metacubex.clash.meta`、`com.camel.corp.universalcopy`。修改前备份在设备 `/data/local/tmp/thanox_prefs_before_remove_hmspush_hwid.xml`。
+- **划卡即停改即时通道（2026-12-29，一加）**：`2e33dac` system_server 在 `onRecentTaskRemoved` 定向广播 `thanox.a.task.removed`（文件 `task_removed` 兜底保留）+ app `CleanupService` ~800ms 复核后强停记「划卡清理(即时)」；`560b6a2` handledAt 改 ConcurrentHashMap；`e0223df` 15s 防重窗口内轮询不再重复强停/日志。CI `52343533357` 绿，release `3677346`(2026.12.28) 已装一加。重启后 system_server(pid2918, 12-29 01:33 boot) 载新代码（`XposedServer installed`+`broadcast hooks=3`）。真机以 ATMS 移除 `com.zhisheng.weather` root task 触发同一 `onRecentTaskRemoved` 回调：logcat `Sending non-protected broadcast thanox.a.task.removed from system 2918`→`Force stopping com.zhisheng.weather`，stats 仅 1 条即时记录、无 5s 兜底重复，约 1.1s（含 800ms 复核）。一加 launcher 自动翻转、脚本合成上滑被判为回桌面，故未复制真实手指划卡；手指划卡走同一回调。
 
 ## 已知缺口 / 待定（勿造假开关）
 - **「设置 → 通用 → 应用稳定性维护」开关已移除**：引擎仍无对应实现，`IActivityManager.isAppStabilityUpKeepEnabled` 保留兼容层但不再被设置页消费；UI/SettingsState 已删除该字段与开关，避免假开关。
