@@ -108,6 +108,16 @@ class CleanupService : Service() {
         }
     }
 
+    // 划卡即时通道：system_server hook 在 RecentTasks 回调里推送包名（task_removed 文件仍作兜底）
+    private val taskRemovedReceiver = object : BroadcastReceiver() {
+        override fun onReceive(ctx: Context, intent: Intent) {
+            val pkg = intent.getStringExtra("thanox.a.task.removed.pkg")
+            if (!pkg.isNullOrBlank()) onSwipeEvent(pkg)
+        }
+    }
+    // 最近已即时处理过的包（避免 5s 兜底轮询重复强停/重复记日志）
+    private val handledAt = HashMap<String, Long>()
+
     override fun onCreate() {
         super.onCreate()
         Prefs.init(this)
@@ -129,6 +139,14 @@ class CleanupService : Service() {
             addAction(Intent.ACTION_PACKAGE_RESTARTED)
         }
         ContextCompat.registerReceiver(this, pkgAddedReceiver, pf, ContextCompat.RECEIVER_NOT_EXPORTED)
+        try {
+            ContextCompat.registerReceiver(
+                this, taskRemovedReceiver,
+                IntentFilter("thanox.a.task.removed"),
+                ContextCompat.RECEIVER_EXPORTED
+            )
+        } catch (_: Throwable) {
+        }
         scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
         startPolling()
         Stats.log("守护服务已启动")
@@ -146,6 +164,7 @@ class CleanupService : Service() {
     override fun onDestroy() {
         try { unregisterReceiver(sysReceiver) } catch (_: Throwable) {}
         try { unregisterReceiver(pkgAddedReceiver) } catch (_: Throwable) {}
+        try { unregisterReceiver(taskRemovedReceiver) } catch (_: Throwable) {}
         cancelPending()
         cancelPendingKill()
         cancelPendingFreeze()
@@ -230,6 +249,45 @@ class CleanupService : Service() {
     }
 
     // ---- 划卡即停 / 前台场景轮询 ----
+    /**
+     * 即时划卡处理：hook 推送事件后延迟 ~800ms（等 recents 落定 + 防抖）再做一次复核并强停。
+     * 所有老防护保留：范围/白名单/后台保护/前台/有声通知VPN跳过/复核读不到或仍在都不杀。
+     */
+    private fun onSwipeEvent(pkg: String) {
+        scope?.launch {
+            val swipeOn = Prefs.getBool(Prefs.KEY_SWIPE_ENABLED, false)
+            val freezeOnRemove = Prefs.getBool(Prefs.KEY_FREEZE_TASK_REMOVED, false)
+            if (!swipeOn && !freezeOnRemove) return@launch
+            delay(800)
+            val now = System.currentTimeMillis()
+            if (now - (handledAt[pkg] ?: 0L) < 4000L) return@launch
+            if (pkg == packageName) return@launch
+            val global = Prefs.getStr(Prefs.KEY_SWIPE_SCOPE, "watch") == "global"
+            val allow = Prefs.allow()
+            val protect = Prefs.protect()
+            if (allow.contains(pkg) || protect.contains(pkg)) return@launch
+            if (AppOps.protectedSystemPkgs().contains(pkg)) return@launch
+            val inScope = if (global) thirdPartyCached().contains(pkg) else Prefs.taskClean().contains(pkg)
+            if (!inScope) return@launch
+            if (pkg == Recents.foregroundPkg()) return@launch
+            if (TaskClean.skipped().contains(pkg)) return@launch
+            // 强停前复核：读不到最近任务(null) 或 仍在列表 → 不杀（陈旧事件/又被重开）
+            val rec = Recents.packagesOrNull() ?: return@launch
+            if (rec.contains(pkg)) return@launch
+            handledAt[pkg] = now
+            if (swipeOn) {
+                AppOps.forceStop(listOf(pkg))
+                Stats.log(if (global) "划卡清理(即时·全局)：$pkg" else "划卡清理(即时)：$pkg")
+            }
+            if (freezeOnRemove && Prefs.freeze().contains(pkg)) {
+                if (Freeze.method() == Freeze.METHOD_SUSPEND) AppOps.suspendApp(pkg) else AppOps.disableApp(pkg)
+                Stats.log("划卡冻结(即时)：$pkg（${Freeze.methodLabel()}）")
+            }
+            // 同步抹掉兜底文件里的同名事件，防止 5s 轮询重复处理
+            runCatching { XposedFiles.remove("task_removed", pkg) }
+        }
+    }
+
     private fun startPolling() {
         scope?.launch {
             // 划卡即停检测：knownRecents=上一轮已知在最近任务的包；missing=连续缺席计数（防误杀）
@@ -286,7 +344,8 @@ class CleanupService : Service() {
                                     } else {
                                         watch.contains(p) && !allow.contains(p) && !protect.contains(p)
                                     }
-                                    if (eligible && !skipped.contains(p)) victims.add(p)
+                                    if (eligible && !skipped.contains(p) &&
+                                        (System.currentTimeMillis() - (handledAt[p] ?: 0L) > 5000L)) victims.add(p)
                                 }
                                 if (victims.isNotEmpty()) {
                                     // 强停前用一次全新读取复核：仍在最近任务里的（上一轮可能被截断漏读）一律不杀
@@ -304,7 +363,8 @@ class CleanupService : Service() {
                             if (freezeOnRemove) {
                                 val fz = Prefs.freeze()
                                 for ((p, cnt) in missing.toList()) {
-                                    if (cnt < threshold || p == packageName || p == fgNow || !fz.contains(p)) continue
+                                    if (cnt < threshold || p == packageName || p == fgNow || !fz.contains(p) ||
+                                        (System.currentTimeMillis() - (handledAt[p] ?: 0L) <= 5000L)) continue
                                     if (Freeze.method() == Freeze.METHOD_SUSPEND) AppOps.suspendApp(p) else AppOps.disableApp(p)
                                     Stats.log("划卡冻结：$p（${Freeze.methodLabel()}）")
                                     missing.remove(p)

@@ -36,6 +36,12 @@ object XposedServer {
     private const val EXTRA_REQ = "req"
     const val MAGIC = 0x5448414E4F58L
     const val MAGIC_INT = 0x54484E58
+    private const val ACTION_TASK_REMOVED = "thanox.a.task.removed"
+    private const val ACTION_TASK_REMOVED_PKG = "thanox.a.task.removed.pkg"
+    // RecentTasks 回调可能在持 WM 锁时触发；广播必须走独立线程发，避免 AMS/WM 锁序问题
+    private val pushExec = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+        java.lang.Thread(r, "thanox-swipe-push").also { it.isDaemon = true }
+    }
     private val dbgKbg = java.util.concurrent.atomic.AtomicInteger(0)
     private val dbgPm = java.util.concurrent.atomic.AtomicInteger(0)
     private val dbgOps = java.util.concurrent.atomic.AtomicInteger(0)
@@ -198,6 +204,7 @@ object XposedServer {
                         val f = java.io.File("/data/system/thanox_x/task_removed")
                         if (f.length() > 64 * 1024) f.writeText(pkg + "\n") else f.appendText(pkg + "\n")
                         trace("task removed $pkg")
+                        pushTaskRemoved(pkg)
                     }
                 }
             } catch (t: Throwable) {
@@ -224,6 +231,26 @@ object XposedServer {
                 ?: runCatching { XposedHelpers.getObjectField(task, "baseIntent") as? android.content.Intent }.getOrNull())
             it?.component?.packageName ?: it?.`package`
         } catch (_: Throwable) { null }
+    }
+
+    /** 即时把划卡事件推给 app（文件保留作兜底）。在独立线程发送，回调只做入队。 */
+    private fun pushTaskRemoved(pkg: String) {
+        try {
+            pushExec.execute {
+                try {
+                    val ctx = sysCtx() ?: return@execute
+                    ctx.sendBroadcast(
+                        android.content.Intent(ACTION_TASK_REMOVED)
+                            .setPackage("com.tomcat927.thanox.pro")
+                            .addFlags(android.content.Intent.FLAG_RECEIVER_FOREGROUND)
+                            .putExtra(ACTION_TASK_REMOVED_PKG, pkg)
+                    )
+                } catch (t: Throwable) {
+                    XposedBridge.log(t)
+                }
+            }
+        } catch (_: Throwable) {
+        }
     }
 
     /** 过滤 getRecentTasks 返回的 ParceledListSlice：最近任务排除名单（当前前台应用不隐藏）。 */
